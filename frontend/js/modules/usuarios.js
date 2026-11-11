@@ -51,6 +51,7 @@ export function mostrarFoto(contenedor, usuario) {
   const imagen = document.createElement('img');
   imagen.alt = '';
   imagen.decoding = 'async';
+  imagen.loading = 'lazy';
   imagen.referrerPolicy = 'no-referrer';
 
   imagen.addEventListener('error', () => {

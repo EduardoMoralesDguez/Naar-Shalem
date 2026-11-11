@@ -1,11 +1,13 @@
+import {fileURLToPath} from 'node:url';
+import {temporary,chromium} from './lib/browser.mjs';
 import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
 import { spawn } from 'node:child_process';
 import WebSocket from 'ws';
 import assert from 'node:assert/strict';
-const root=new URL('../frontend/',import.meta.url).pathname;
-const output=fs.mkdtempSync('/tmp/naar-ui-');
+const root=fileURLToPath(new URL('../frontend/',import.meta.url));
+const output=temporary('naar-ui-');
 const setup=`
 window.fixture={actor:null,listener:null,progress:[],saves:0,
  users:[{id_usuario:'d0000000-0000-4000-8000-000000000004',nombres:'Ezequiel Eduardo',apellido:'Morales Dominguez',rol:'directiva',unidad:'Jaspe',clase:null,es_activo:true,version_perfil:1},
@@ -23,7 +25,8 @@ async remove(paths){for(const p of paths)if(!window.fixture.users.some(u=>u.foto
 const auth=`export async function iniciarSesion(){window.fixture.emit(0)}
 export async function cerrarSesion(){window.fixture.actor=null;window.fixture.listener('SIGNED_OUT',null)}
 export async function obtenerMiPerfil(){return {...window.fixture.users[window.fixture.actor]}}`;
-const catalogo=`import {firmarFotos} from './fotos.js';
+const catalogo=`export function invalidarCatalogo(){}
+import {firmarFotos} from './fotos.js';
 export async function obtenerUsuarios(){const f=window.fixture;return firmarFotos(f.users.filter(u=>f.actor===0||u.es_activo).map(u=>({...u,color_clase:f.org?.clases.find(c=>c.id_clase===f.org.integrantes.find(i=>i.id_usuario===u.id_usuario)?.id_clase)?.color_distintivo,es_directiva:u.rol==='directiva',rol:f.actor===0||u===f.users[f.actor]?u.rol:null})));}
 export async function obtenerProgreso(id,cobraCuotas){window.fixture.progress.push({id,cobraCuotas});return {asistencia:{porcentaje:50,asistencias:2,justificados:0,total_registros:4},cuotas:{porcentaje:50,semanas_pagadas:2,semanas_registradas:4,total_pagado:20}};}
 export async function obtenerEspecialidades(){return []}`;
@@ -86,18 +89,18 @@ const server=http.createServer((req,res)=>{
  if(mocks[url]){res.setHeader('Content-Type','text/javascript');return res.end(mocks[url]);}
  const p=path.join(root,url==='/'?'index.html':url);
  if(!p.startsWith(root)||!fs.existsSync(p)){res.statusCode=404;return res.end('missing');}
- let data=fs.readFileSync(p);if(p.endsWith('.html'))data=data.toString().replace(/<script src="[^"]*supabase[^>]+><\/script>/,'<script>'+setup+'</script>');
+ let data=fs.readFileSync(p);if(p.endsWith('.html'))data=data.toString().replace(/<script(?: defer)? src="[^"]*supabase[^>]+><\/script>/,'<script>'+setup+'</script>');
  res.setHeader('Content-Type',p.endsWith('.html')?'text/html':p.endsWith('.css')?'text/css':p.endsWith('.js')?'text/javascript':'image/png');res.end(data);
 });
 await new Promise(r=>server.listen(8098,'127.0.0.1',r));
-const chrome=spawn(process.env.CHROMIUM_PATH||'/usr/bin/chromium',['--headless','--no-sandbox','--disable-dev-shm-usage','--remote-debugging-port=9238','--user-data-dir='+output+'/chrome','about:blank'],{stdio:'ignore'});
+const chrome=spawn(chromium(),['--headless','--no-sandbox','--disable-dev-shm-usage','--remote-debugging-port=9238','--user-data-dir='+output+'/chrome','about:blank'],{stdio:'ignore',windowsHide:true});
 let pages;
 for(let i=0;i<100;i++){try{pages=await (await fetch('http://127.0.0.1:9238/json')).json();break;}catch{await new Promise(r=>setTimeout(r,100));}}
 const ws=new WebSocket(pages[0].webSocketDebuggerUrl);await new Promise(r=>ws.on('open',r));let seq=0;const jobs=new Map();
 ws.on('message',raw=>{const m=JSON.parse(raw);if(m.id){const j=jobs.get(m.id);jobs.delete(m.id);m.error?j.reject(m.error):j.resolve(m.result)}else if(m.method==='Runtime.exceptionThrown')console.error(JSON.stringify(m.params.exceptionDetails));else if(m.method==='Page.javascriptDialogOpening')void send('Page.handleJavaScriptDialog',{accept:true,promptText:'Motivo de prueba'})});
 function send(method,params={}){return new Promise((resolve,reject)=>{const id=++seq;const timer=setTimeout(()=>reject(new Error('CDP timeout: '+method)),15000);jobs.set(id,{resolve:r=>{clearTimeout(timer);resolve(r)},reject:e=>{clearTimeout(timer);reject(e)}});ws.send(JSON.stringify({id,method,params}))})}
 async function evaluate(expression){const r=await send('Runtime.evaluate',{expression,awaitPromise:true,returnByValue:true,userGesture:true});if(r.exceptionDetails)throw new Error(JSON.stringify(r.exceptionDetails));return r.result.value;}
-async function waitFor(expr){for(let i=0;i<100;i++){if(await evaluate(expr))return;await new Promise(r=>setTimeout(r,40));}throw new Error('Timeout: '+expr)}
+async function waitFor(expr){for(let i=0;i<100;i++){try{if(await evaluate(expr))return;}catch(e){if(!e.message.includes('Cannot read properties of null'))throw e;}await new Promise(r=>setTimeout(r,40));}throw new Error('Timeout: '+expr)}
 async function shot(name){const r=await send('Page.captureScreenshot',{format:'png'});fs.writeFileSync(output+'/'+name+'.png',Buffer.from(r.data,'base64'))}
 try {
 await send('Page.enable');await send('Runtime.enable');await send('Network.enable');

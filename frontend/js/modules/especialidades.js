@@ -53,6 +53,7 @@ function crearInsignia(especialidad) {
     imagen.width = 80;
     imagen.height = 80;
     imagen.decoding = 'async';
+    imagen.loading = 'lazy';
 
     imagen.addEventListener('error', () => {
       imagen.hidden = true;

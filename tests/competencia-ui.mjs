@@ -1,11 +1,13 @@
+import {fileURLToPath} from 'node:url';
+import {temporary,chromium} from './lib/browser.mjs';
 import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
 import { spawn } from 'node:child_process';
 import WebSocket from 'ws';
 import assert from 'node:assert/strict';
-const root=new URL('../frontend/',import.meta.url).pathname;
-const output=fs.mkdtempSync('/tmp/naar-ui-');
+const root=fileURLToPath(new URL('../frontend/',import.meta.url));
+const output=temporary('naar-ui-');
 const setup=`
 window.fixture={actor:null,listener:null,progress:[],saves:0,
  users:[{id_usuario:'d0000000-0000-4000-8000-000000000004',nombres:'Ezequiel Eduardo',apellido:'Morales Dominguez',rol:'directiva',unidad:'Jaspe',clase:null,es_activo:true,version_perfil:1},
@@ -21,7 +23,8 @@ async remove(paths){for(const p of paths)if(!window.fixture.users.some(u=>u.foto
 const auth=`export async function iniciarSesion(){window.fixture.emit(0)}
 export async function cerrarSesion(){window.fixture.actor=null;window.fixture.listener('SIGNED_OUT',null)}
 export async function obtenerMiPerfil(){return {...window.fixture.users[window.fixture.actor]}}`;
-const catalogo=`import {firmarFotos} from './fotos.js';
+const catalogo=`export function invalidarCatalogo(){}
+import {firmarFotos} from './fotos.js';
 export async function obtenerUsuarios(){const f=window.fixture;return firmarFotos(f.users.filter(u=>f.actor===0||u.es_activo).map(u=>({...u,color_clase:'#13854a',es_directiva:u.rol==='directiva',rol:f.actor===0||u===f.users[f.actor]?u.rol:null})));}
 export async function obtenerProgreso(id,cobraCuotas){window.fixture.progress.push({id,cobraCuotas});return {asistencia:{porcentaje:50,asistencias:2,justificados:0,total_registros:4},cuotas:{porcentaje:50,semanas_pagadas:2,semanas_registradas:4,total_pagado:20}};}
 export async function obtenerEspecialidades(){return []}`;
@@ -65,7 +68,7 @@ const f=window.fixture;
 const criterios=['Biblia','Puntualidad','Versículo','Cuadernillo','Limpieza','Asistencia','Cuota'].map((nombre,i)=>({id:'k'+i,nombre,valor:5,activo:true,fuente:i<5?'manual':i===5?'asistencia':'cuota'}));
 function init(){if(f.cp)return;f.cp={epoca:'epoca',finanzas:{periodos:[],cargos:[],integrantes:[]},api_version:22,admin:true,id_ciclo:'ciclo',anio:2026,hoy:'2026-10-16',desde:'2026-10-01',hasta:'2026-10-16',version_config:1,justificados:true,criterios,unidades:[{id:'u',nombre:'Diamante'}],reuniones:[{id:'meeting-1',nombre:'Reunión regular',fecha:'2026-10-16',hora:'09:00',guardada:false}],periodos:[],cortes:[],bitacora:[],estadisticas:[{criterio:'Biblia',integrantes:[{id_usuario:f.users[1].id_usuario,nombre:'Ana Pérez',puntos:5}]}],estadisticas_consejeros:[{criterio:'Puntualidad',integrantes:[{id_usuario:f.users[3].id_usuario,nombre:'Laura Mendoza',puntos:5}]}],resultados:{unidades:[{id_unidad:'u',nombre:'Diamante',puntos:40}],individual:[{id_usuario:f.users[1].id_usuario,nombre:'Ana Pérez',puntos:20}],destacados:[{id_usuario:f.users[1].id_usuario,nombre:'Ana Pérez'}]},anual:{unidades:[{id_unidad:'u',nombre:'Diamante',puntos:40}],individual:[]}};
 f.captura={id:'meeting-1',nombre:'Reunión regular',fecha:'2026-10-16',version:0,version_reunion:1,version_config:1,cerrada:false,criterios:structuredClone(criterios),integrantes:f.users.filter(u=>u.rol!=='directiva').map(u=>({id_usuario:u.id_usuario,nombre:u.nombres+' '+u.apellido,id_unidad:u.unidad,unidad:u.unidad||'Sin unidad',rol:u.rol,asistencia:'asistencia',cobra:u.rol!=='consejero',cumplidos:[],automaticos:[]})),extras:[]};f.captura.integrantes[0].asistencia=null;f.cp.periodo_cuota='periodo';f.cp.finanzas={periodos:[{id:'periodo'}],cargos:f.captura.integrantes.filter(u=>u.cobra).map(u=>({id_usuario:u.id_usuario,periodo:'periodo',importe:1000,pagado:0})),integrantes:f.captura.integrantes.filter(u=>u.cobra).map(u=>({...u,version:1})),ingresos:[]};}
-export async function obtenerCompetencia(reunion=null,desde=null,hasta=null){init();const p=structuredClone(f.cp);p.admin=f.actor===0;p.desde=desde||p.desde;p.hasta=hasta||p.hasta;p.captura=reunion?structuredClone(f.captura):null;p.historial_puntos=f.captura.integrantes.map(u=>({...u,reunion:'meeting-1',fecha:'2026-10-16',reunion_nombre:'Regular',puntos:5}));if(p.captura){p.captura.version_reunion=f.meeting.version;p.captura.guardada=f.captura.version>0;p.captura.puede_reabrir=!!f.captura.puntaje_cerrado;p.captura.cerrada ||= !!f.captura.puntaje_cerrado;}
+export async function obtenerCompetencia(reunion=null,desde=null,hasta=null,seccion='todo'){init();f.lecturas ||= [];f.lecturas.push({reunion,seccion});const p=structuredClone(f.cp);p.admin=f.actor===0;p.desde=desde||p.desde;p.hasta=hasta||p.hasta;p.captura=reunion?structuredClone(f.captura):null;p.historial_puntos=f.captura.integrantes.map(u=>({...u,reunion:'meeting-1',fecha:'2026-10-16',reunion_nombre:'Regular',puntos:5}));if(p.captura){p.captura.version_reunion=f.meeting.version;p.captura.guardada=f.captura.version>0;p.captura.puede_reabrir=!!f.captura.puntaje_cerrado;p.captura.cerrada ||= !!f.captura.puntaje_cerrado;}
 if(!p.admin){p.criterios=[];p.resultados.individual=[];p.anual=null;if(p.captura){p.captura.cerrada=true;p.captura.solo_lectura=true;p.captura.integrantes=p.captura.integrantes.filter(u=>u.id_unidad===f.users[f.actor].unidad);}}
 p.publicacion=f.cp.cortes.length||p.ciclo_finalizado?{nombre:p.ciclo_finalizado?'Ciclo 2026':'Octubre',desde:p.desde,hasta:p.hasta,anual:!!p.ciclo_finalizado,publicado_hasta:f.publicacionHasta||new Date(Date.now()+86400000).toISOString()}:null;
 if(p.publicacion)p.publicados={unidades:p.resultados.unidades,top_ordenado:[{id_usuario:f.users[1].id_usuario,nombre:'Ana Pérez',puntos:20}],consejeros:[{id_usuario:f.users[3].id_usuario,nombre:'Laura Mendoza',puntos:15}]};return p;}
@@ -78,23 +81,24 @@ const server=http.createServer((req,res)=>{
  if(mocks[url]){res.setHeader('Content-Type','text/javascript');return res.end(mocks[url]);}
  const p=path.join(root,url==='/'?'index.html':url);
  if(!p.startsWith(root)||!fs.existsSync(p)){res.statusCode=404;return res.end('missing');}
- let data=fs.readFileSync(p);if(p.endsWith('.html'))data=data.toString().replace(/<script src="[^"]*supabase[^>]+><\/script>/,'<script>'+setup+'</script>');
+ let data=fs.readFileSync(p);if(p.endsWith('.html'))data=data.toString().replace(/<script(?: defer)? src="[^"]*supabase[^>]+><\/script>/,'<script>'+setup+'</script>');
  res.setHeader('Content-Type',p.endsWith('.html')?'text/html':p.endsWith('.css')?'text/css':p.endsWith('.js')?'text/javascript':'image/png');res.end(data);
 });
 await new Promise(r=>server.listen(8100,'127.0.0.1',r));
-const chrome=spawn(process.env.CHROMIUM_PATH||'/usr/bin/chromium',['--headless','--no-sandbox','--disable-dev-shm-usage','--remote-debugging-port=9240','--user-data-dir='+fs.mkdtempSync('/tmp/naar-competencia-chrome-'),'about:blank'],{stdio:'ignore'});
+const chrome=spawn(chromium(),['--headless','--no-sandbox','--disable-dev-shm-usage','--remote-debugging-port=9240','--user-data-dir='+temporary('naar-competencia-chrome-'),'about:blank'],{stdio:'ignore',windowsHide:true});
 let pages;
 for(let i=0;i<100;i++){try{pages=await (await fetch('http://127.0.0.1:9240/json')).json();break;}catch{await new Promise(r=>setTimeout(r,100));}}
 const ws=new WebSocket(pages[0].webSocketDebuggerUrl);await new Promise(r=>ws.on('open',r));let seq=0;const jobs=new Map();
 ws.on('message',raw=>{const m=JSON.parse(raw);if(m.id){const j=jobs.get(m.id);jobs.delete(m.id);m.error?j.reject(m.error):j.resolve(m.result)}else if(m.method==='Page.javascriptDialogOpening')void send('Page.handleJavaScriptDialog',{accept:true,promptText:'Motivo de prueba'})});
 function send(method,params={}){return new Promise((resolve,reject)=>{const id=++seq;jobs.set(id,{resolve,reject});ws.send(JSON.stringify({id,method,params}))})}
 async function evaluate(expression){const r=await send('Runtime.evaluate',{expression,awaitPromise:true,returnByValue:true,userGesture:true});if(r.exceptionDetails)throw new Error(JSON.stringify(r.exceptionDetails));return r.result.value;}
-async function waitFor(expr){for(let i=0;i<100;i++){if(await evaluate(expr))return;await new Promise(r=>setTimeout(r,40));}throw new Error('Timeout: '+expr)}
+async function waitFor(expr){for(let i=0;i<100;i++){try{if(await evaluate(expr))return;}catch(e){if(!e.message.includes('Cannot read properties of null'))throw e;}await new Promise(r=>setTimeout(r,40));}throw new Error('Timeout: '+expr)}
 async function shot(name){await new Promise(r=>setTimeout(r,220));const r=await send('Page.captureScreenshot',{format:'png'});fs.writeFileSync(output+'/'+name+'.png',Buffer.from(r.data,'base64'))}
 try{
 await send('Page.enable');await send('Runtime.enable');await send('Emulation.setDeviceMetricsOverride',{width:1440,height:1000,deviceScaleFactor:1,mobile:false});
 await send('Page.navigate',{url:'http://127.0.0.1:8100/'});await waitFor("document.getElementById('panelLogin')&&!document.getElementById('panelLogin').hidden");
 await evaluate('fixture.emit(0)');await waitFor("!document.getElementById('inicio').hidden");
+assert.equal(await evaluate("document.getElementById('vistaCompetencia')"),null);
 assert.equal(await evaluate("document.querySelectorAll('#inicio a[href=\"#cuotas\"]').length"),0);
 assert.ok(await evaluate("document.querySelector('#inicio a[href=\"#competencia\"]').textContent.includes('Asistencia, cuotas y puntos por reunión')"));
 await evaluate("location.hash='competencia/puntaje'");await waitFor("document.getElementById('cpGuardar')&&!document.getElementById('cpCampos').disabled");
@@ -118,8 +122,8 @@ await evaluate("Object.defineProperty(navigator,'onLine',{configurable:true,get:
 await evaluate("fixture.meeting.version++;Object.defineProperty(navigator,'onLine',{configurable:true,get:()=>true});document.getElementById('cpActualizar').click()");await waitFor("document.getElementById('cpPendientes').textContent.includes('Cambió el pase')&&!document.getElementById('cpCampos').disabled");
 assert.equal(await evaluate("fixture.captura.version"),2);
 await evaluate("document.querySelector('#cpPendientes button').click()");await waitFor("document.getElementById('cpPendientes').hidden&&!document.getElementById('cpCampos').disabled");
-await evaluate("document.getElementById('cpPorReunion').click()");assert.equal(await evaluate("document.getElementById('cpHistorialPuntos').hidden"),false);assert.ok(await evaluate("document.querySelector('#cpHistorialPuntos tfoot')!==null"));await shot('puntos-por-reunion');
-await evaluate("document.getElementById('cpPorCriterio').click()");await shot('puntos-criterios-extras');
+await evaluate("document.getElementById('cpPorReunion').click()");await waitFor("!document.getElementById('cpCampos').disabled && !!document.querySelector('#cpHistorialPuntos tfoot')");assert.equal(await evaluate("document.getElementById('cpHistorialPuntos').hidden"),false);assert.ok(await evaluate("document.querySelector('#cpHistorialPuntos tfoot')!==null"));await shot('puntos-por-reunion');
+await evaluate("document.getElementById('cpPorCriterio').click()");await waitFor("!document.getElementById('cpCampos').disabled && !!document.getElementById('cpGuardar')");await shot('puntos-criterios-extras');
 assert.equal(await evaluate("document.getElementById('cpEstadoPuntaje').textContent"),'Guardado ✓');
 assert.equal(await evaluate("document.getElementById('cpCerrar').disabled"),false);
 await evaluate("document.getElementById('cpCerrar').click()");await waitFor("document.getElementById('cpReabrir')&&!document.getElementById('cpCampos').disabled");
@@ -160,5 +164,12 @@ await evaluate("Object.defineProperty(navigator,'onLine',{configurable:true,get:
 await evaluate("[...document.querySelectorAll('[data-cp-unidad]')].find(b=>b.getAttribute('aria-pressed')==='false').click();document.getElementById('cpGuardar').click()");await waitFor("document.getElementById('cpConexion').textContent.includes('2 pendientes')&&!document.getElementById('cpCampos').disabled");
 await evaluate("Object.defineProperty(navigator,'onLine',{configurable:true,get:()=>true});document.getElementById('cpActualizar').click()");await waitFor("document.getElementById('cpConexion').textContent.includes('Sin pendientes')&&!document.getElementById('cpCampos').disabled");
 assert.equal(await evaluate('fixture.captura.version'),versionInicial+2);
-console.log('Competencia UI OK: navegación uniforme, preparación conjunta, captura offline, sincronización, lectura por unidad, totales, reaperturas y Top permanente. Capturas: '+output);
+// Un año con muchas reuniones sigue necesitando solamente listado + detalle seleccionado.
+await evaluate("location.hash='inicio'");await waitFor("!document.getElementById('inicio').hidden");
+await evaluate("fixture.cp.reuniones.push(...Array.from({length:80},(_,i)=>({id:'extra-'+i,nombre:'Otra reunión',fecha:'2026-12-01',guardada:false})));fixture.lecturas=[];location.hash='competencia/puntaje'");
+await waitFor("document.getElementById('cpGuardar')&&!document.getElementById('cpCampos').disabled");
+assert.equal(await evaluate('fixture.lecturas.length'),2);
+assert.deepEqual(await evaluate('fixture.lecturas.map(x=>x.reunion)'),[null,'meeting-1']);
+assert.equal(await evaluate("import('/js/services/competencia-local.js').then(m=>m.estadoCompetenciaLocal()).then(d=>Object.keys(d.competencia.capturas).length)"),1);
+console.log('Competencia UI OK: navegación uniforme, carga acotada con 81 reuniones, captura offline, sincronización, lectura por unidad, totales, reaperturas y Top permanente. Capturas: '+output);
 }catch(e){console.error(await evaluate('document.body.innerText'));await shot('error');console.error(output);throw e;}finally{ws.close();chrome.kill();server.close();}

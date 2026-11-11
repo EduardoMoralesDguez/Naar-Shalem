@@ -12,7 +12,7 @@
   <link rel="stylesheet" href="css/perfiles.css">
   <link rel="stylesheet" href="css/portal.css">
   <link rel="stylesheet" href="css/panel.css">
-  <script src="vendor/supabase-2.49.8.js"></script>
+  <script defer src="vendor/supabase-2.49.8.js"></script>
 </head>
 <body>
   <section id="panelLogin" class="login" aria-labelledby="tituloLogin" hidden>
@@ -25,7 +25,7 @@
     </div>
 
     <div class="login-formulario">
-      <img src="img/LogoNS.png" alt="Naar-Shalem" class="login-logo" width="130">
+      <img src="img/logo-390.webp" alt="Naar-Shalem" class="login-logo" width="130">
       <span class="sobre-titulo">BIENVENIDO AL CLUB</span>
       <h1 id="tituloLogin">Tu próxima aventura<br>comienza aquí.</h1>
       <p class="texto-suave">Inicia sesión para entrar a tu espacio.</p>
@@ -82,7 +82,7 @@
       </a>
 
       <a class="marca" href="#inicio" aria-label="Naar-Shalem, inicio">
-        <img src="img/LogoNS.png" alt="" width="76">
+        <img src="img/logo-390.webp" alt="" width="76">
         <strong>Naar-Shalem</strong>
       </a>
 
@@ -103,7 +103,7 @@
     <div id="aplicacion" hidden>
       <button id="panelSombra" class="panel-sombra" type="button" aria-label="Cerrar menú"></button>
       <aside id="panelLateral" class="panel-lateral" aria-label="Menú principal">
-        <a class="panel-marca" href="#inicio"><img src="img/LogoNS.png" alt="" width="40"><span>Naar-Shalem<small>Portal del club</small></span></a>
+        <a class="panel-marca" href="#inicio"><img src="img/logo-390.webp" alt="" width="40"><span>Naar-Shalem<small>Portal del club</small></span></a>
         <label class="panel-buscar"><span class="sr-only">Buscar módulo</span><input id="panelBuscar" type="search" placeholder="Buscar módulo" autocomplete="off"></label>
         <span class="panel-grupo">Tu espacio</span>
         <nav>
@@ -134,6 +134,9 @@
         <h2 class="titulo-seccion">Módulos</h2>
 
         <div class="menu-grid">
+          <a href="#calendario" class="modulo"><span class="modulo-icono" aria-hidden="true">▦</span><span class="sobre-titulo">VIDA DEL CLUB</span><h2>Calendario</h2><p>Reuniones, prácticas y eventos del club.</p><strong>Ver calendario →</strong></a>
+          <a href="#organizacion" class="modulo"><span class="modulo-icono" aria-hidden="true">◇</span><span class="sobre-titulo">EL CLUB</span><h2>Organización</h2><p>Unidades, clases y ciclos.</p><strong>Entrar al módulo →</strong></a>
+          <a href="#competencia" class="modulo"><span class="modulo-icono" aria-hidden="true">★</span><span class="sobre-titulo">VIDA DEL CLUB</span><h2>Competencia</h2><p>Asistencia, cuotas y puntos por reunión.</p><strong>Entrar →</strong></a>
           <a href="#integrantes" class="modulo">
             <span class="modulo-icono" aria-hidden="true">◉</span>
             <span class="sobre-titulo">COMUNIDAD</span>
@@ -341,7 +344,7 @@
         <p id="adminError" role="alert" class="mensaje" hidden></p>
 
         <form id="adminFormulario" class="editor-formulario">
-          <fieldset id="adminCampos" class="editor-layout">
+          <fieldset id="adminCampos" class="editor-layout" disabled>
             <div class="editor-foto">
               <span class="sobre-titulo">FOTO DEL INTEGRANTE</span>
               <span id="fotoPreview" class="foto-preview" aria-hidden="true">NS</span>
@@ -396,7 +399,7 @@
             <a id="cancelarEdicion" href="#integrantes" class="boton-volver">
               Cancelar
             </a>
-            <button id="adminGuardar" class="boton-principal" type="submit">
+            <button id="adminGuardar" class="boton-principal" type="submit" disabled>
               Guardar integrante
             </button>
           </div>

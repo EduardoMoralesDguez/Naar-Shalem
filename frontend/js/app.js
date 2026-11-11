@@ -1,14 +1,11 @@
+import * as modulos from './lib/carga-modulos.js';
 import {actualizarPanel} from './lib/panel.js';
 import {pendientesPuntajes} from './services/competencia-local.js';
 import {obtenerPuntajePerfil,obtenerPublicacion} from './services/competencia.js';
-import {abrirCompetencia,reiniciarCompetencia,puedeSalirCompetencia} from './modules/competencia.js';
 import {pendientesAsistencias} from './services/asistencias-offline.js';
 import {configurarColores} from './lib/colores.js';
-import { abrirOrganizacion, reiniciarOrganizacion, puedeSalirOrganizacion } from './modules/organizacion.js';
 // frontend/js/app.js
-import { abrirCalendario, reiniciarCalendario, puedeSalirCalendario } from './modules/calendario.js';
 import { SUPABASE_URL } from './config.js';
-import { reiniciarCuotas, puedeSalirCuotas, pendientesCuotas } from './modules/cuotas.js';
 import { localCuotas, recordarCuenta, olvidarCuenta, cuentaRecordada } from './lib/cuotas-local.js';
 import { obtenerSupabase } from './lib/supabase.js';
 
@@ -18,7 +15,7 @@ import {
   obtenerMiPerfil,
 } from './services/auth.js';
 
-import { obtenerUsuarios } from './services/catalogo.js';
+import { obtenerUsuarios, invalidarCatalogo } from './services/catalogo.js';
 
 import {
   obtenerIntegranteEditable,
@@ -33,11 +30,7 @@ import {
   nombreRol,
 } from './modules/usuarios.js';
 
-import {
-  abrirEditor,
-  reiniciarEditor,
-  puedeSalir,
-} from './modules/integrantes-admin.js';
+
 
 import {
   reiniciarProgreso,
@@ -52,6 +45,30 @@ import {
 
 
 const $ = id => document.getElementById(id);
+
+
+const reiniciarCompetencia=()=>modulos.competencia.reiniciar();
+const reiniciarOrganizacion=()=>modulos.organizacion.reiniciar();
+const reiniciarCalendario=()=>modulos.calendario.reiniciar();
+const reiniciarEditor=()=>modulos.editor.reiniciar();
+const reiniciarCuotas=()=>modulos.cuotas.reiniciar();
+const puedeSalirCompetencia=()=>modulos.competencia.puedeSalir();
+const puedeSalirOrganizacion=()=>modulos.organizacion.puedeSalir();
+const puedeSalirCalendario=()=>modulos.calendario.puedeSalir();
+const puedeSalir=()=>modulos.editor.puedeSalir();
+const puedeSalirCuotas=()=>modulos.cuotas.puedeSalir();
+const pendientesCuotas=async id=>id?(await localCuotas(id)).cola.length:0;
+async function abrirModulo(nombre,funcion,id,args){
+ const rev=vistaRevision;
+ const m=await modulos[nombre].cargar();
+ if(rev!==vistaRevision)return;
+ $(id).hidden=false;
+ return m[funcion](...args);
+}
+const abrirCompetencia=(...args)=>abrirModulo('competencia','abrirCompetencia','vistaCompetencia',args);
+const abrirOrganizacion=(...args)=>abrirModulo('organizacion','abrirOrganizacion','vistaOrganizacion',args);
+const abrirCalendario=(...args)=>abrirModulo('calendario','abrirCalendario','vistaCalendario',args);
+const abrirEditor=(...args)=>abrirModulo('editor','abrirEditor','editor',args);
 
 const vistas = [
   'inicio',
@@ -84,12 +101,13 @@ function aviso(texto) {
 }
 
 function ocultarVistas() {
-  vistas.forEach(id => $(id).hidden = true);
+  vistas.forEach(id => { if($(id))$(id).hidden = true; });
   reiniciarProgreso();
   reiniciarEspecialidades();
 }
 
 function limpiar() {
+  invalidarCatalogo();
   authRevision += 1;
   vistaRevision += 1;
   perfil = null;
@@ -122,6 +140,7 @@ function estado(texto, reintentar = false) {
 
 function cuenta() {
   configurarColores(usuarios);
+  window.dispatchEvent(new Event('integrantes-actualizados'));
   if(navigator.onLine&&sesion?.user.id) void localCuotas(sesion.user.id,d=>{d.colores=usuarios.map(u=>({id_usuario:u.id_usuario,color_clase:u.color_clase,clase:u.clase,unidad:u.unidad,es_directiva:u.es_directiva,rol:u.rol}));});
   const usuario = usuarios.find(
     integrante => integrante.id_usuario === perfil.id_usuario
@@ -202,16 +221,16 @@ async function renderRuta(forzar = false) {
       void cargarAnuncioCompetencia(actual);
       $('inicio').hidden = false;
     } else if (ruta.startsWith('competencia')) {
-      $('vistaCompetencia').hidden = false;
+
       await abrirCompetencia(perfil,ruta.split('/')[1],sesion.user.id,ruta.split('/')[2]||null);
     } else if (ruta === 'organizacion') {
-      $('vistaOrganizacion').hidden = false;
-      await abrirOrganizacion(perfil, async () => { const rev = authRevision; const lista = await obtenerUsuarios(); if (rev !== authRevision) return; usuarios = lista; cuenta(); }, async () => {
+
+      await abrirOrganizacion(perfil, async () => { const rev = authRevision; const lista = await obtenerUsuarios(true); if (rev !== authRevision) return; usuarios = lista; cuenta(); }, async () => {
         if ((await pendientesCuotas(sesion.user.id))+(await pendientesAsistencias(sesion.user.id))+(await pendientesPuntajes(sesion.user.id))) throw new Error('Sincroniza o resuelve tus cuotas, asistencias y puntajes pendientes antes de iniciar otro ciclo.');
       });
 
     } else if (ruta === 'calendario') {
-      $('vistaCalendario').hidden = false;
+
       await abrirCalendario(perfil);
 
     } else if (ruta === 'integrantes') {
@@ -224,7 +243,7 @@ async function renderRuta(forzar = false) {
 
       await abrirEditor(ruta.split('/')[1] || null, async id => {
         const revision = authRevision;
-        const lista = await obtenerUsuarios();
+        const lista = await obtenerUsuarios(true);
 
         if (revision !== authRevision) return;
 
@@ -332,7 +351,7 @@ async function aplicarSesion(nueva, forzar = false) {
     const cache = !navigator.onLine ? await localCuotas(sesion.user.id) : null;
     if (cache && !cache.perfil) throw new Error('Abre la app con conexión antes de usar este dispositivo sin internet.');
     const propio = cache ? cache.perfil : await obtenerMiPerfil();
-    const lista = cache ? [{...propio,color_clase:cache.colores?.find(u=>u.id_usuario===propio.id_usuario)?.color_clase}] : await obtenerUsuarios();
+    const lista = [{...propio,color_clase:cache?.colores?.find(u=>u.id_usuario===propio.id_usuario)?.color_clase}];
     if (actual !== authRevision) return;
 
     perfil = propio;
@@ -350,6 +369,12 @@ async function aplicarSesion(nueva, forzar = false) {
     $('barraSesion').hidden = false;
     $('aplicacion').hidden = false;
 
+    // La sesión no depende del directorio ni de la firma de todas sus fotos.
+    // Compartimos la consulta en curso si la ruta también necesita integrantes.
+    if(!cache)void obtenerUsuarios().then(lista=>{
+      if(actual!==authRevision)return;
+      usuarios=lista;cuenta();
+    }).catch(error=>{if(actual===authRevision)console.error('Directorio:',error);});
     await renderRuta(true);
   } catch (error) {
     if (actual !== authRevision) return;
@@ -479,6 +504,7 @@ $('estadoPerfil').addEventListener('click', async () => {
     if (actual !== authRevision) return;
 
     await cambiarEstado(vigente, !usuario.es_activo);
+    invalidarCatalogo();
 
     if (actual !== authRevision) return;
 

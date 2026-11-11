@@ -46,7 +46,7 @@ button:disabled { opacity: .55; cursor: wait; }
   display: none;
   background:
     linear-gradient(0deg, #171a53d9, #292c9820),
-    url('../img/login/portada.jpg') center/cover,
+    url('../img/login/portada.webp') center/cover,
     var(--club-azul);
 }
 

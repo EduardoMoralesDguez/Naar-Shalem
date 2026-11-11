@@ -4,9 +4,6 @@ import {colorearNombre,colorHex,colorearAvatar,ordenarIntegrantes} from '../lib/
 import { obtenerOrganizacion,guardarOrganizacion } from '../services/organizacion.js';
 const $=id=>document.getElementById(id);
 const css=document.createElement('link');css.rel='stylesheet';css.href=new URL('../../css/organizacion.css',import.meta.url).href;document.head.append(css);
-const entrada=document.createElement('a');entrada.href='#organizacion';entrada.className='modulo';
-entrada.innerHTML='<span class="modulo-icono" aria-hidden="true">◇</span><span class="sobre-titulo">EL CLUB</span><h2>Organización</h2><p>Unidades, clases y ciclos.</p><strong>Entrar al módulo →</strong>';
-document.querySelector('#inicio .menu-grid').append(entrada);
 const vista=document.createElement('section');vista.id='vistaOrganizacion';vista.className='vista';vista.hidden=true;
 vista.innerHTML=`<span class="sobre-titulo">EL CLUB</span><h1>Organización</h1>
 <div class="org-toolbar"><label>Ciclo<select id="orgCiclo"></select></label><button id="orgActualizar" class="boton-volver">Actualizar</button></div>

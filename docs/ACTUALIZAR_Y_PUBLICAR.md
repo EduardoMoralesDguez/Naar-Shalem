@@ -1,0 +1,89 @@
+# Actualizar Supabase y publicar en Vercel
+
+Actualización del 11 de noviembre de 2026. Los cambios están preparados en el repositorio; esta tarea no ejecutó SQL contra tu Supabase ni publicó en Vercel.
+
+## 1. Revisar qué tiene tu base actual
+
+Entra en tu proyecto de Supabase → SQL Editor → nueva consulta. Ejecuta:
+
+```sql
+SELECT version
+FROM privado.migraciones
+ORDER BY version;
+```
+
+- Si ya aparece `024_capitanes_fotos`, aplica únicamente `database/migrations/025_lecturas_por_vista.sql`.
+- Si la última es `023_captura_capitan`, aplica primero `024_capitanes_fotos.sql` y después `025_lecturas_por_vista.sql`.
+- Si faltan versiones anteriores, aplica únicamente las faltantes en orden numérico. Comprueba toda la lista, no solo el número mayor.
+- Si la tabla no existe, no ejecutes el instalador encima de tus datos: primero hay que identificar qué esquema tiene esa base. Conserva el resultado/error para revisar el estado.
+- Si aparece `025_lecturas_por_vista`, esta actualización ya está registrada.
+
+No necesitas compartir contraseñas, claves secretas ni credenciales PostgreSQL para hacer esta comprobación.
+
+## 2. Aplicar la actualización
+
+1. Antes de actualizar, conserva un respaldo de la base que contiene tus datos y pide a quienes estén capturando que sincronicen sus pendientes.
+2. Abre `database/migrations/025_lecturas_por_vista.sql` en este repositorio.
+3. Copia el archivo completo en una consulta nueva del SQL Editor del proyecto correcto y ejecútalo. Si estás en 023, ejecuta primero 024 según el paso anterior.
+4. Verifica que termine sin errores y repite la consulta del paso 1: debe aparecer `025_lecturas_por_vista`.
+5. Después publica el frontend nuevo. La base conserva las RPC anteriores, por lo que el frontend viejo puede seguir funcionando mientras se completa el despliegue.
+
+025 añade lecturas optimizadas y conserva las funciones anteriores. No borra miembros, pagos, asistencias ni puntajes. El frontend nuevo requiere 025; desplegarlo antes produciría errores de RPC inexistente. No hace falta ejecutar `supabase/schema.sql` para actualizar tu base actual.
+
+## 3. Revisar la conexión
+
+Comprueba `frontend/js/config.js`: `SUPABASE_URL` debe ser la URL de tu proyecto y `SUPABASE_PUBLIC_KEY` su clave publicable/anon. Si ya funciona con tu base, conserva esos valores. No pongas `service_role` ni claves secretas en ese archivo.
+
+Este frontend usa un archivo de configuración estático. Crear variables en el panel de Vercel no cambia ese archivo: el build no las sustituye automáticamente.
+
+## 4. Publicar
+
+1. Sube estos cambios a la rama del repositorio que quieras probar.
+2. En Vercel, importa ese repositorio (o abre el proyecto existente).
+3. Mantén **Root Directory en la raíz del repositorio**, no en `frontend`.
+4. Usa **Framework Preset: Other**. El `vercel.json` incluido define instalación `npm ci`, build `npm run build` y salida `frontend`. Retira overrides del panel que contradigan esos valores.
+5. Despliega y abre la URL HTTPS resultante.
+6. En Supabase → Authentication → URL Configuration, configura **Site URL** con el dominio final y añade las URLs de redirección que uses para autenticación. Para pruebas, autoriza las URLs de preview necesarias. Esto importa especialmente para los enlaces enviados por correo; no añade por sí mismo una pantalla de recuperación de contraseña.
+7. En una PWA ya instalada, cierra todas sus ventanas y vuelve a abrir con conexión para permitir la actualización del service worker. Si todavía muestra una versión anterior, espera a que descargue la actualización y vuelve a cerrar/abrir. No borres los datos del sitio si hay capturas pendientes.
+
+Documentación oficial: [configuración de Vercel](https://vercel.com/docs/project-configuration/vercel-json) y [URLs de Supabase Auth](https://supabase.com/docs/guides/auth/redirect-urls).
+
+## 5. Comprobar antes de usar con el club
+
+1. Inicia sesión como directiva y abre una reunión de prueba.
+2. Revisa asistentes, cuotas y puntajes; guarda una unidad y comprueba el resultado.
+3. Abre otra cuenta de capitán/conquistador y confirma que solo tiene las acciones y datos autorizados.
+4. Con conexión, abre cada reunión que necesitarás sin internet y espera a que termine de cargar. Ahora se prepara la reunión consultada, no todas las del año.
+5. Desconecta el teléfono, guarda una captura de prueba, recupera conexión con la app abierta y comprueba que se sincroniza una sola vez. Usa datos de prueba para esta comprobación.
+6. Prueba Clasificación, Criterios, Cortes, Estadísticas e Historial financiero. Estas vistas se consultan cuando las abres.
+7. Verifica el funcionamiento en los teléfonos reales que usará el club. Las pruebas locales no certifican Safari/iOS ni la latencia de tu Supabase alojado.
+
+## Qué hacer con las migraciones y otros scripts
+
+| Archivo/carpeta | Uso | ¿Se ejecuta para esta actualización? |
+| --- | --- | --- |
+| `database/migrations/001…024` | Historial de cambios, actualización de bases antiguas y pruebas de regresión. | Solo las que falten en tu base. No volver a ejecutar todas. |
+| `database/migrations/025_lecturas_por_vista.sql` | Esta optimización. | Sí, si ya tienes 001–024 y no aparece 025. |
+| `supabase/schema.sql` | Instalador consolidado de 001–025 para una base nueva y vacía. | No, tu base ya existe. |
+| `database/schema.sql` | Esquema inicial histórico usado para reconstrucción y pruebas. | No en tu base existente. |
+| `database/admin/` | Operaciones manuales: vincular cuentas o limpiar datos. | No como parte del despliegue. Los scripts de limpieza borran información. |
+| `scripts/build-sw.mjs` | Genera el cache de recursos de la PWA. | Vercel lo ejecuta con `npm run build`. |
+| `scripts/consolidar-schema.mjs` | Regenera el instalador nuevo en una base local temporal. | Solo desarrollo, después de cambiar migraciones. |
+| `tests/` y `scripts/verificar-proyecto.mjs` | Validan lógica, permisos, interfaz y archivos. | Desarrollo/CI, no durante el uso del sitio. |
+
+Conserva las migraciones en Git: las pruebas y el generador del esquema consolidado dependen de ellas. No consumen consultas ni ralentizan tu app por estar en el repositorio. Vercel publica únicamente `frontend`, por lo que SQL, pruebas y scripts administrativos no se sirven como archivos de la web.
+
+## Optimizaciones entregadas y evidencia
+
+- Competencia sincroniza operaciones pendientes sin volver a descargar todas las reuniones. Una prueba con **81 reuniones** confirma **dos lecturas de Competencia al abrir captura**: listado y detalle seleccionado. Esta cifra no cuenta las consultas de otros servicios.
+- La RPC nueva calcula las estadísticas, clasificación, historial y bitácora solo cuando corresponde a la vista solicitada. La captura de directiva incluye únicamente los cargos y versiones de la reunión en lugar de todo el historial financiero. Las RPC antiguas siguen disponibles para clientes previos.
+- El JSON de captura pasó de aproximadamente **10,6 KB a 5,0 KB** en el fixture SQL local. No es una medición de latencia ni de transferencia comprimida de producción.
+- Directorio, presentación y colores se obtienen en una RPC paginada; antes eran tres. Se conserva la lectura hasta página vacía para respetar límites del servidor. Hay caché de 30 segundos en memoria, invalidada al cambiar sesión o guardar miembros/organización.
+- La sesión muestra la aplicación sin esperar a descargar/fotofirmar el directorio. Los módulos grandes y su DOM/CSS se inicializan al abrirlos.
+- Logo visible: **673 699 → 20 560 bytes**. Portada: **253 604 → 176 776 bytes**. Insignias reducidas conservando sus rutas; imágenes de perfiles e insignias usan carga diferida. El original del logo y la portada se conservan, pero no son los usados por el login nuevo.
+- Iconos PWA con tamaños 192 y 512; el cache ya no precarga el logo original de 674 KB. El hash del service worker es reproducible entre Windows/Linux.
+- Configuración de Vercel versionada; JS/CSS sin nombres versionados revalidan su caché HTTP para evitar mezclar versiones.
+
+Validación: `npm test` (17 suites), `npm run test:ui` (Calendario, Organización y Competencia), `npm run build` y `npm run check`. Las suites de interfaz funcionan con Chrome/Edge/Chromium en Windows o Linux; se puede indicar otro ejecutable mediante `CHROMIUM_PATH`.
+
+No se ha medido el proyecto alojado. El historial financiero completo y las consultas de reportes amplios todavía pueden crecer con los datos: medir planes de ejecución y tiempos reales será el criterio para paginarlos o añadir índices, sin recortar registros visibles arbitrariamente. Push, cuadernillos y otros requisitos pendientes siguen siendo desarrollo funcional separado de esta optimización.

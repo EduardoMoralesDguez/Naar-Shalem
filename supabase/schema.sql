@@ -1,4 +1,4 @@
--- Naar-Shalem: instalación NUEVA, estado final de 001–024.
+-- Naar-Shalem: instalación NUEVA, estado final de 001–025.
 -- Generado desde catálogos PostgreSQL por scripts/consolidar-schema.mjs.
 -- No ejecutar sobre una instalación existente. No incluye personas ni movimientos de prueba.
 -- Supabase proporciona auth.uid(), auth.users, roles anon/authenticated y Storage.
@@ -497,6 +497,87 @@ AS $function$
  ) ELSE false END;
 $function$;
 
+CREATE OR REPLACE FUNCTION privado.competencia_base_025(p_reunion uuid DEFAULT NULL::uuid, p_desde date DEFAULT NULL::date, p_hasta date DEFAULT NULL::date, p_seccion text DEFAULT 'todo'::text)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ STABLE SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+DECLARE ciclo UUID; anio INTEGER; es_admin BOOLEAN; hoy DATE:=(now() AT TIME ZONE 'America/Mexico_City')::date;
+ desde DATE; hasta DATE; r privado.reuniones%ROWTYPE; h privado.competencia_hojas%ROWTYPE; criterios JSONB; justificados BOOLEAN; captura JSONB; publicado privado.competencia_cortes%ROWTYPE;
+BEGIN
+ IF privado.mi_id() IS NULL THEN RAISE EXCEPTION 'Inicia sesión.' USING ERRCODE='42501'; END IF;
+ es_admin:=privado.es_directiva();
+ SELECT id_ciclo,c.anio INTO ciclo,anio FROM public.ciclos c WHERE es_activo;
+ IF ciclo IS NULL THEN RAISE EXCEPTION 'No hay ciclo activo.' USING ERRCODE='22023'; END IF;
+ desde:=coalesce(p_desde,(SELECT max(c.hasta)+1 FROM privado.competencia_cortes c WHERE c.id_ciclo=ciclo),greatest(make_date(anio,1,1),least(date_trunc('month',hoy)::date,make_date(anio,12,1))));
+ IF p_desde IS NULL AND desde>make_date(anio,12,31) THEN desde:=make_date(anio,1,1); END IF;
+ hasta:=coalesce(p_hasta,greatest(desde,least(hoy,make_date(anio,12,31))));
+ IF desde<make_date(anio,1,1) OR hasta>make_date(anio,12,31) OR hasta<desde THEN RAISE EXCEPTION 'Selecciona fechas del ciclo actual.' USING ERRCODE='22023'; END IF;
+ IF NOT es_admin THEN
+  IF p_reunion IS NOT NULL THEN RAISE EXCEPTION 'Solo directiva captura puntajes.' USING ERRCODE='42501'; END IF;
+  SELECT * INTO publicado FROM privado.competencia_cortes c WHERE c.id_ciclo=ciclo AND c.publicado_hasta>now() ORDER BY c.creado_en DESC,c.id LIMIT 1;
+  RETURN jsonb_build_object('admin',false,'id_ciclo',ciclo,'anio',anio,'hoy',hoy,'desde',publicado.desde,'hasta',publicado.hasta,'captura',NULL,
+   'reuniones','[]'::jsonb,'unidades','[]'::jsonb,'cortes','[]'::jsonb,'criterios','[]'::jsonb,'bitacora','[]'::jsonb,
+   'mi_puntaje',public.competencia_perfil(privado.mi_id()),'publicacion',CASE WHEN publicado.id IS NOT NULL THEN jsonb_build_object('nombre',publicado.nombre,'desde',publicado.desde,'hasta',publicado.hasta,'hasta_publicacion',publicado.publicado_hasta) END,
+   'resultados',privado.competencia_ranking(ciclo,publicado.desde,publicado.hasta,false),
+   'estadisticas',privado.competencia_estadisticas(ciclo,publicado.desde,publicado.hasta,false));
+ END IF;
+ IF p_reunion IS NOT NULL THEN
+  IF NOT es_admin THEN RAISE EXCEPTION 'Solo directiva captura puntajes.' USING ERRCODE='42501'; END IF;
+  SELECT * INTO r FROM privado.reuniones WHERE id=p_reunion AND id_ciclo=ciclo AND tipo='regular' AND NOT eliminado AND estado<>'anulada';
+  IF r.id IS NULL THEN RAISE EXCEPTION 'Reunión no disponible.' USING ERRCODE='22023'; END IF;
+  SELECT * INTO h FROM privado.competencia_hojas WHERE reunion=r.id;
+  SELECT coalesce(h.criterios,(SELECT jsonb_agg(to_jsonb(k) ORDER BY k.fuente,k.nombre) FROM privado.competencia_criterios k WHERE activo),'[]'::jsonb),
+   coalesce(h.justificados,c.justificados) INTO criterios,justificados FROM privado.competencia_config c;
+  captura:=jsonb_build_object('id',r.id,'nombre',r.nombre,'fecha',r.fecha,'version',coalesce(h.version,0),'version_reunion',r.version,
+   'version_config',(SELECT version FROM privado.competencia_config),'criterios',criterios,'justificados',justificados,
+   'cerrada',EXISTS(SELECT 1 FROM privado.competencia_cortes c WHERE c.id_ciclo=ciclo AND r.fecha BETWEEN c.desde AND c.hasta),
+   'integrantes',coalesce((SELECT jsonb_agg(jsonb_build_object('id_usuario',u.id_usuario,'nombre',u.nombres||' '||u.apellido,'id_unidad',c.id_unidad,'unidad',c.unidad,
+    'rol',coalesce(m.rol,u.rol),'asistencia',privado.competencia_asistencia(r.id,u.id_usuario),'cumplidos',CASE WHEN m.automaticos_corte IS NOT NULL THEN coalesce(m.cumplidos,'{}'::uuid[]) ELSE ARRAY(SELECT (k->>'id')::uuid FROM jsonb_array_elements(criterios) k WHERE (k->>'id')::uuid=ANY(m.cumplidos) AND privado.competencia_presencial(r.id,u.id_usuario,coalesce(m.rol,u.rol),k)) END,'automaticos',coalesce(to_jsonb(m.automaticos_corte),(SELECT jsonb_agg(k->>'id') FROM jsonb_array_elements(criterios) k WHERE k->>'fuente'<>'manual' AND privado.competencia_auto(r.id,u.id_usuario,k->>'fuente',justificados)),'[]'::jsonb),
+    'cobra',EXISTS(SELECT 1 FROM privado.cuota_cargos cc JOIN privado.cuota_periodos pp ON pp.id=cc.periodo WHERE cc.periodo=r.periodo_cuota AND cc.id_usuario=u.id_usuario AND NOT pp.cancelado)
+   ) ORDER BY c.unidad,u.apellido,u.nombres,u.id_usuario) FROM privado.convocados_asistencia c JOIN public.usuarios u USING(id_usuario)
+   LEFT JOIN privado.competencia_marcas m ON m.reunion=c.reunion AND m.id_usuario=c.id_usuario WHERE c.reunion=r.id),'[]'::jsonb),
+   'extras',coalesce((SELECT jsonb_agg(to_jsonb(e) ORDER BY e.id) FROM privado.competencia_extras e WHERE e.reunion=r.id),'[]'::jsonb));
+ END IF;
+ RETURN jsonb_build_object('admin',es_admin,'id_ciclo',ciclo,'anio',anio,'hoy',hoy,'desde',desde,'hasta',hasta,'captura',captura,
+  'version_config',CASE WHEN es_admin THEN (SELECT version FROM privado.competencia_config) END,
+  'justificados',CASE WHEN es_admin THEN (SELECT c.justificados FROM privado.competencia_config c) END,
+  'criterios',CASE WHEN es_admin THEN (SELECT jsonb_agg(to_jsonb(k) ORDER BY k.fuente,k.nombre) FROM privado.competencia_criterios k) ELSE '[]'::jsonb END,
+  'reuniones',CASE WHEN es_admin THEN coalesce((SELECT jsonb_agg(jsonb_build_object('id',rr.id,'nombre',rr.nombre,'fecha',rr.fecha,'hora',rr.hora,'guardada',hh.reunion IS NOT NULL) ORDER BY rr.fecha DESC,rr.hora,rr.numero)
+    FROM privado.reuniones rr LEFT JOIN privado.competencia_hojas hh ON hh.reunion=rr.id WHERE rr.id_ciclo=ciclo AND rr.tipo='regular' AND NOT rr.eliminado AND NOT rr.importada AND rr.estado<>'anulada'),'[]'::jsonb) ELSE '[]'::jsonb END,
+  'unidades',coalesce((SELECT jsonb_agg(jsonb_build_object('id',id_unidad,'nombre',nombre) ORDER BY nombre) FROM public.unidades WHERE id_ciclo=ciclo AND es_activa),'[]'::jsonb),
+  'cortes',CASE WHEN p_seccion='todo' OR p_seccion IN ('resultados','cortes') THEN coalesce((SELECT jsonb_agg(jsonb_build_object('id',id,'nombre',nombre,'desde',c.desde,'hasta',c.hasta,'unidades',privado.competencia_ranking(ciclo,c.desde,c.hasta,false)->'unidades') ORDER BY c.hasta DESC) FROM privado.competencia_cortes c WHERE c.id_ciclo=ciclo),'[]'::jsonb) ELSE '[]'::jsonb END,
+  'periodos',CASE WHEN p_seccion='todo' OR p_seccion='cortes' THEN coalesce((SELECT jsonb_agg(to_jsonb(p) ORDER BY p.desde DESC) FROM privado.competencia_periodos p WHERE p.id_ciclo=ciclo),'[]'::jsonb) ELSE '[]'::jsonb END,
+  'estadisticas',CASE WHEN p_seccion='todo' OR p_seccion='estadisticas' THEN privado.competencia_estadisticas(ciclo,desde,hasta,true) ELSE '[]'::jsonb END,
+  'estadisticas_consejeros',CASE WHEN p_seccion='todo' OR p_seccion='estadisticas' THEN privado.competencia_estadisticas(ciclo,desde,hasta,true,true) ELSE '[]'::jsonb END,
+  'resultados',CASE WHEN p_seccion='todo' OR p_seccion='resultados' THEN privado.competencia_ranking(ciclo,desde,hasta,es_admin) ELSE '{}'::jsonb END,
+  'anual',CASE WHEN p_seccion='todo' OR p_seccion='resultados' THEN CASE WHEN es_admin THEN privado.competencia_ranking(ciclo,make_date(anio,1,1),make_date(anio,12,31),true) ELSE NULL END ELSE '{}'::jsonb END,
+  'bitacora',CASE WHEN p_seccion='todo' OR p_seccion='bitacora' THEN CASE WHEN es_admin THEN coalesce((SELECT jsonb_agg(jsonb_build_object('id',o.id,'fecha',o.fecha,'accion',o.accion,'autor',coalesce(u.nombres||' '||u.apellido,'Directiva')) ORDER BY o.fecha DESC,o.id)
+   FROM privado.competencia_operaciones o LEFT JOIN privado.cuentas_miembros cm ON cm.auth_id=o.auth_id LEFT JOIN public.usuarios u USING(id_usuario) WHERE o.datos->>'id_ciclo'=ciclo::text),'[]'::jsonb) ELSE '[]'::jsonb END ELSE '[]'::jsonb END);
+END $function$;
+
+CREATE OR REPLACE FUNCTION privado.competencia_cierre_025(p_reunion uuid DEFAULT NULL::uuid, p_desde date DEFAULT NULL::date, p_hasta date DEFAULT NULL::date, p_seccion text DEFAULT 'todo'::text)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ STABLE SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+DECLARE p JSONB; h privado.competencia_hojas%ROWTYPE; bloqueado BOOLEAN; BEGIN
+ p:=privado.competencia_lectura_025(p_reunion,p_desde,p_hasta,p_seccion);
+ p:=p||jsonb_build_object('api_version',21);
+ p:=jsonb_set(p,'{reuniones}',coalesce((SELECT jsonb_agg(x||jsonb_build_object('puntaje_cerrado',coalesce(hh.cerrado,false)) ORDER BY n)
+ FROM jsonb_array_elements(p->'reuniones') WITH ORDINALITY a(x,n) LEFT JOIN privado.competencia_hojas hh ON hh.reunion=(x->>'id')::uuid),'[]'::jsonb));
+ IF p_reunion IS NOT NULL AND p->'captura'<>'null'::jsonb THEN
+ SELECT * INTO h FROM privado.competencia_hojas WHERE reunion=p_reunion;
+ bloqueado:=coalesce((p->'captura'->>'cerrada')::boolean,false);
+ p:=jsonb_set(p,'{captura}',(p->'captura')||jsonb_build_object('puntaje_cerrado',coalesce(h.cerrado,false),'guardada',h.reunion IS NOT NULL,
+ 'cerrada',bloqueado OR coalesce(h.cerrado,false),
+ 'puede_reabrir',privado.es_directiva() AND NOT bloqueado AND coalesce(h.cerrado,false)));
+ END IF;
+ RETURN p;
+END $function$;
+
 CREATE OR REPLACE FUNCTION privado.competencia_detalle(p_ciclo uuid, p_desde date, p_hasta date)
  RETURNS TABLE(fecha date, id_usuario uuid, id_unidad uuid, nombre text, unidad text, puntos bigint, rol text, criterio text, fuente text, criterio_id uuid)
  LANGUAGE sql
@@ -692,6 +773,76 @@ DECLARE ciclo UUID; anio INTEGER; anterior privado.competencia_operaciones%ROWTY
  UPDATE privado.competencia_cortes SET publicado_hasta=least(publicado_hasta,now()) WHERE id_ciclo=ciclo;
  ELSE PERFORM privado.competencia_guardar_019(p_operacion,p_accion,p_datos); RETURN; END IF;
  INSERT INTO privado.competencia_operaciones(id,auth_id,accion,datos) VALUES(p_operacion,auth.uid(),p_accion,p_datos);
+END $function$;
+
+CREATE OR REPLACE FUNCTION privado.competencia_integrada_025(p_reunion uuid DEFAULT NULL::uuid, p_desde date DEFAULT NULL::date, p_hasta date DEFAULT NULL::date, p_seccion text DEFAULT 'todo'::text)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ STABLE SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+DECLARE p JSONB; BEGIN
+ p:=privado.competencia_cierre_025(p_reunion,p_desde,p_hasta,p_seccion)||jsonb_build_object('api_version',22);
+ IF p_reunion IS NOT NULL THEN p:=jsonb_set(p,'{captura,unidades_guardadas}',to_jsonb(coalesce((SELECT unidades_guardadas FROM privado.competencia_hojas WHERE reunion=p_reunion),'{}'::text[])));END IF;
+ IF p_reunion IS NOT NULL AND privado.es_directiva() THEN
+ p:=p||jsonb_build_object('periodo_cuota',(SELECT periodo_cuota FROM privado.reuniones WHERE id=p_reunion),'pase',public.reunion_panel(p_reunion),'finanzas',CASE WHEN p_seccion='todo' THEN public.cuotas_panel() ELSE privado.cuotas_reunion_025(p_reunion) END,'epoca',(SELECT token FROM privado.cuota_epoca));
+ END IF;
+ RETURN p;
+END $function$;
+
+CREATE OR REPLACE FUNCTION privado.competencia_lectura_025(p_reunion uuid DEFAULT NULL::uuid, p_desde date DEFAULT NULL::date, p_hasta date DEFAULT NULL::date, p_seccion text DEFAULT 'todo'::text)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ STABLE SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+#variable_conflict use_column
+DECLARE p JSONB; pub JSONB; resultado JSONB; ciclo UUID; anio INTEGER; actor public.usuarios%ROWTYPE; r privado.reuniones%ROWTYPE; h privado.competencia_hojas%ROWTYPE; criterios JSONB; desde DATE; hasta DATE; BEGIN
+ SELECT * INTO actor FROM public.usuarios WHERE id_usuario=privado.mi_id();
+ IF actor.id_usuario IS NULL THEN RAISE EXCEPTION 'Inicia sesión.' USING ERRCODE='42501'; END IF;
+ SELECT c.id_ciclo,c.anio INTO ciclo,anio FROM public.ciclos c WHERE es_activo;
+ IF p_seccion IN ('todo','resultados') THEN pub:=public.competencia_publicacion(); END IF;
+ IF actor.rol='directiva' THEN
+ p:=privado.competencia_base_025(p_reunion,p_desde,p_hasta,p_seccion);
+ p:=p||jsonb_build_object('ciclo_finalizado',EXISTS(SELECT 1 FROM privado.competencia_finales WHERE id_ciclo=ciclo));
+ IF (p->>'ciclo_finalizado')::boolean AND p->'captura'<>'null'::jsonb THEN p:=jsonb_set(p,'{captura,cerrada}','true'); END IF;
+ -- Cada celda es un total por reunión, con la unidad histórica de ese pase.
+ IF p_seccion IN ('todo','historial') THEN
+ p:=p||jsonb_build_object('historial_puntos',coalesce((SELECT jsonb_agg(to_jsonb(t) ORDER BY fecha,nombre) FROM (
+ SELECT r.id reunion,r.fecha,r.nombre reunion_nombre,m.id_usuario,m.nombre,m.id_unidad,m.unidad,
+ coalesce((SELECT sum((k->>'valor')::int) FROM jsonb_array_elements(h.criterios) k WHERE CASE WHEN k->>'fuente'='manual' THEN (k->>'id')::uuid=ANY(m.cumplidos) AND (m.automaticos_corte IS NOT NULL OR privado.competencia_presencial(r.id,m.id_usuario,m.rol,k)) ELSE CASE WHEN m.automaticos_corte IS NOT NULL THEN (k->>'id')::uuid=ANY(m.automaticos_corte) ELSE privado.competencia_auto(r.id,m.id_usuario,k->>'fuente',h.justificados) END END),0)
+ +coalesce((SELECT sum(e.puntos) FROM privado.competencia_extras e WHERE e.reunion=r.id AND e.id_usuario=m.id_usuario),0) puntos
+ FROM privado.competencia_marcas m JOIN privado.competencia_hojas h ON h.reunion=m.reunion JOIN privado.reuniones r ON r.id=m.reunion WHERE h.id_ciclo=ciclo AND NOT r.eliminado AND r.estado<>'anulada') t),'[]'::jsonb));
+ END IF;
+ ELSE
+ p:=jsonb_build_object('admin',false,'id_ciclo',ciclo,'anio',anio,'hoy',(now() AT TIME ZONE 'America/Mexico_City')::date,'desde',make_date(anio,1,1),'hasta',make_date(anio,12,31),'cortes','[]'::jsonb,'periodos','[]'::jsonb,'criterios','[]'::jsonb,'bitacora','[]'::jsonb,'unidades','[]'::jsonb,'captura',NULL,'historial_puntos','[]'::jsonb,
+ 'reuniones',coalesce((SELECT jsonb_agg(jsonb_build_object('id',id,'nombre',nombre,'fecha',fecha,'hora',hora,'guardada',EXISTS(SELECT 1 FROM privado.competencia_hojas h WHERE h.reunion=r.id)) ORDER BY fecha DESC,hora DESC,numero DESC) FROM privado.competencia_reuniones_visibles() r),'[]'::jsonb));
+ IF p_reunion IS NOT NULL THEN
+ SELECT * INTO r FROM privado.competencia_reuniones_visibles() WHERE id=p_reunion;
+ IF r.id IS NULL THEN RAISE EXCEPTION 'Solo puedes ver la última reunión calificada de tu unidad y las posteriores.' USING ERRCODE='42501'; END IF;
+ SELECT * INTO h FROM privado.competencia_hojas WHERE reunion=r.id;
+ criterios:=coalesce(h.criterios,(SELECT jsonb_agg(to_jsonb(k) ORDER BY fuente,nombre) FROM privado.competencia_criterios k WHERE activo),'[]'::jsonb);
+ p:=p||jsonb_build_object('captura',jsonb_build_object('id',r.id,'nombre',r.nombre,'fecha',r.fecha,'cerrada',true,'solo_lectura',true,'criterios',criterios,'extras','[]'::jsonb,
+ 'integrantes',coalesce((SELECT jsonb_agg(jsonb_build_object('id_usuario',u.id_usuario,'nombre',u.nombres||' '||u.apellido,'id_unidad',c.id_unidad,'unidad',c.unidad,'rol',coalesce(m.rol,u.rol),'asistencia',privado.competencia_asistencia(r.id,u.id_usuario),
+ 'cumplidos',CASE WHEN h.reunion IS NULL THEN '{}'::uuid[] ELSE ARRAY(SELECT (k->>'id')::uuid FROM jsonb_array_elements(criterios) k WHERE (k->>'id')::uuid=ANY(m.cumplidos) AND (m.automaticos_corte IS NOT NULL OR privado.competencia_presencial(r.id,u.id_usuario,coalesce(m.rol,u.rol),k))) END,
+ 'automaticos',CASE WHEN h.reunion IS NULL THEN '{}'::uuid[] ELSE coalesce(m.automaticos_corte,ARRAY(SELECT (k->>'id')::uuid FROM jsonb_array_elements(criterios) k WHERE k->>'fuente'<>'manual' AND privado.competencia_auto(r.id,u.id_usuario,k->>'fuente',h.justificados))) END,
+ 'cobra',EXISTS(SELECT 1 FROM privado.cuota_cargos WHERE periodo=r.periodo_cuota AND id_usuario=u.id_usuario),
+ 'extras_puntos',coalesce((SELECT sum(e.puntos) FROM privado.competencia_extras e WHERE e.reunion=r.id AND e.id_usuario=u.id_usuario),0))) FROM privado.convocados_asistencia c JOIN public.usuarios u USING(id_usuario) LEFT JOIN privado.competencia_marcas m ON m.reunion=c.reunion AND m.id_usuario=c.id_usuario
+ WHERE c.reunion=r.id AND (actor.id_unidad IS NOT NULL AND c.id_unidad=actor.id_unidad OR actor.id_unidad IS NULL AND c.id_usuario=actor.id_usuario)),'[]'::jsonb)));
+ END IF;
+ -- Siempre hay Top 15 en curso, sin puntuación ni posición. No acepta filtros arbitrarios para inferirlos.
+ IF p_seccion IN ('todo','resultados') THEN
+ resultado:=privado.competencia_ranking(ciclo,make_date(anio,1,1),make_date(anio,12,31),false);
+ p:=p||jsonb_build_object('resultados',resultado||jsonb_build_object('unidades','[]'::jsonb),'estadisticas','[]'::jsonb,'mi_puntaje',public.competencia_perfil(actor.id_usuario));
+ END IF;
+ END IF;
+ IF pub IS NOT NULL THEN
+ desde:=(pub->>'desde')::date;hasta:=(pub->>'hasta')::date;
+ resultado:=privado.competencia_ranking(ciclo,desde,hasta,true);
+ -- Solo durante la publicación se muestran puntuaciones y orden del Top 15 y consejeros.
+ p:=p||jsonb_build_object('publicados',resultado-'individual','estadisticas_publicadas',privado.competencia_estadisticas(ciclo,desde,hasta,false));
+ END IF;
+ RETURN p||jsonb_build_object('publicacion',pub);
 END $function$;
 
 CREATE OR REPLACE FUNCTION privado.competencia_panel_019(p_reunion uuid DEFAULT NULL::uuid, p_desde date DEFAULT NULL::date, p_hasta date DEFAULT NULL::date)
@@ -931,6 +1082,26 @@ AS $function$ DECLARE ciclo UUID; total INTEGER; pagadas INTEGER; dinero BIGINT;
  FROM privado.cuota_cargos c JOIN privado.cuota_periodos p ON p.id=c.periodo WHERE c.id_usuario=p_usuario AND p.id_ciclo=ciclo AND NOT p.cancelado AND p.fecha<=(now() AT TIME ZONE 'America/Mexico_City')::date;
  SELECT coalesce(sum(importe),0) INTO dinero FROM privado.cuota_ingresos WHERE id_usuario=p_usuario AND id_ciclo=ciclo AND NOT anulado;
  RETURN jsonb_build_object('total_pagado',dinero/100.0,'semanas_pagadas',pagadas,'semanas_registradas',total,'porcentaje',CASE WHEN total=0 THEN 0 ELSE round(100.0*pagadas/total) END);
+END $function$;
+
+CREATE OR REPLACE FUNCTION privado.cuotas_reunion_025(p_reunion uuid)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ STABLE SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+DECLARE r privado.reuniones%ROWTYPE; BEGIN
+ IF NOT privado.es_directiva() THEN RAISE EXCEPTION 'Solo directiva.' USING ERRCODE='42501'; END IF;
+ SELECT rr.* INTO r FROM privado.reuniones rr JOIN public.ciclos c USING(id_ciclo)
+ WHERE rr.id=p_reunion AND c.es_activo AND NOT rr.eliminado AND rr.estado<>'anulada';
+ IF r.id IS NULL THEN RAISE EXCEPTION 'Reunión no disponible.' USING ERRCODE='22023'; END IF;
+ RETURN jsonb_build_object(
+ 'periodos',coalesce((SELECT jsonb_agg(to_jsonb(p)) FROM privado.cuota_periodos p WHERE p.id=r.periodo_cuota AND NOT p.cancelado),'[]'::jsonb),
+ 'integrantes',coalesce((SELECT jsonb_agg(jsonb_build_object('id_usuario',u.id_usuario,'version',coalesce(q.version,1)))
+ FROM privado.convocados_asistencia u LEFT JOIN privado.cuota_cuentas q ON q.id_usuario=u.id_usuario AND q.id_ciclo=r.id_ciclo WHERE u.reunion=r.id),'[]'::jsonb),
+ 'cargos',coalesce((SELECT jsonb_agg(jsonb_build_object('id_usuario',c.id_usuario,'periodo',c.periodo,'pagado',
+ coalesce((SELECT sum(a.importe) FROM privado.cuota_aplicaciones a WHERE a.periodo=c.periodo AND a.id_usuario=c.id_usuario),0)))
+ FROM privado.cuota_cargos c JOIN privado.cuota_periodos p ON p.id=c.periodo WHERE c.periodo=r.periodo_cuota AND NOT p.cancelado),'[]'::jsonb));
 END $function$;
 
 CREATE OR REPLACE FUNCTION privado.editar_unidad(p_id uuid)
@@ -1870,6 +2041,25 @@ DECLARE pub JSONB; ciclo UUID; BEGIN
  RETURN pub||jsonb_build_object('puntos',coalesce((SELECT sum(puntos) FROM privado.competencia_filas(ciclo,(pub->>'desde')::date,(pub->>'hasta')::date) WHERE id_unidad=p_unidad),0));
 END $function$;
 
+CREATE OR REPLACE FUNCTION public.competencia_vista(p_reunion uuid DEFAULT NULL::uuid, p_desde date DEFAULT NULL::date, p_hasta date DEFAULT NULL::date, p_seccion text DEFAULT 'todo'::text)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ STABLE SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+DECLARE p jsonb; f jsonb; u public.usuarios%ROWTYPE; r privado.reuniones%ROWTYPE; BEGIN
+IF p_seccion IS NULL OR p_seccion NOT IN ('todo','puntaje','historial','resultados','criterios','cortes','estadisticas','bitacora','finanzas','inicio') THEN
+ RAISE EXCEPTION 'Vista desconocida.' USING ERRCODE='22023'; END IF;
+IF p_seccion NOT IN ('todo','puntaje') THEN p_reunion:=NULL; END IF;
+p:=privado.competencia_integrada_025(p_reunion,p_desde,p_hasta,p_seccion);
+SELECT * INTO u FROM public.usuarios WHERE id_usuario=privado.mi_id();
+SELECT * INTO r FROM privado.reuniones WHERE id=p_reunion;
+IF u.rol='capitan' AND u.id_unidad IS NOT NULL AND r.id_ciclo=u.id_ciclo AND NOT r.eliminado AND r.estado<>'anulada' AND EXISTS(SELECT 1 FROM jsonb_array_elements(p->'captura'->'integrantes') x WHERE x->>'id_unidad'=u.id_unidad::text) THEN
+p:=jsonb_set(p,'{captura,version_reunion}',to_jsonb(r.version));
+f:=public.cuotas_panel();
+p:=p||jsonb_build_object('capitan_captura',r.fecha=(now() AT TIME ZONE 'America/Mexico_City')::date AND NOT coalesce((p->'captura'->>'puntaje_cerrado')::boolean,false),'capitan_justifica',r.fecha=(now() AT TIME ZONE 'America/Mexico_City')::date,'periodo_cuota',r.periodo_cuota,'epoca',(SELECT token FROM privado.cuota_epoca),'finanzas',jsonb_build_object('periodos',coalesce((SELECT jsonb_agg(x) FROM jsonb_array_elements(f->'periodos') x WHERE x->>'id'=r.periodo_cuota::text),'[]'),'cargos',coalesce((SELECT jsonb_agg(jsonb_build_object('id_usuario',x->'id_usuario','periodo',x->'periodo','pagado',x->'pagado')) FROM jsonb_array_elements(f->'cargos') x WHERE x->>'periodo'=r.periodo_cuota::text),'[]'),'integrantes',coalesce((SELECT jsonb_agg(jsonb_build_object('id_usuario',x->'id_usuario','version',x->'version')) FROM jsonb_array_elements(f->'integrantes') x),'[]')));
+END IF;RETURN p||jsonb_build_object('vista_version',25,'seccion',p_seccion);END $function$;
+
 CREATE OR REPLACE FUNCTION public.cuotas_operar(p_operacion uuid, p_accion text, p_datos jsonb)
  RETURNS jsonb
  LANGUAGE plpgsql
@@ -2005,6 +2195,17 @@ DECLARE p JSONB; BEGIN
  p:=privado.cuotas_resumen_019(p_usuario);
  RETURN CASE WHEN privado.es_directiva() THEN p ELSE jsonb_build_object('porcentaje',p->'porcentaje') END;
 END $function$;
+
+CREATE OR REPLACE FUNCTION public.directorio_completo()
+ RETURNS TABLE(id_usuario uuid, nombres text, apellido text, rol text, unidad text, clase text, url_foto text, foto_path text, es_activo boolean, es_directiva boolean, cobra_cuotas boolean, color_clase text)
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+ SELECT d.*,u.rol='directiva',u.rol IN ('conquistador','capitan','subcapitan'),c.color_distintivo::text
+ FROM public.directorio_portal() d JOIN public.usuarios u USING(id_usuario)
+ LEFT JOIN public.clases c ON c.id_clase=u.id_clase;
+$function$;
 
 CREATE OR REPLACE FUNCTION public.directorio_integrantes()
  RETURNS TABLE(id_usuario uuid, nombres text, apellido text, url_foto text, unidad text, clase text, rol text)
@@ -3329,67 +3530,69 @@ INSERT INTO public.especialidades ("id_especialidad","nombre","url_imagen") VALU
 
 INSERT INTO privado.competencia_config ("id","version","justificados") VALUES ('true','1','true');
 
-INSERT INTO privado.competencia_criterios ("id","nombre","fuente","valor","activo","solo_conquistadores") VALUES ('37f8d127-78d6-412d-a87b-3a914220842d','Biblia','manual','5','true','false');
+INSERT INTO privado.competencia_criterios ("id","nombre","fuente","valor","activo","solo_conquistadores") VALUES ('9c4d0d89-bbd2-44d9-84fd-f982771cf1ce','Biblia','manual','5','true','false');
 
-INSERT INTO privado.competencia_criterios ("id","nombre","fuente","valor","activo","solo_conquistadores") VALUES ('197cd1c2-7640-44a7-a8b3-8c3da297d70c','Puntualidad','manual','5','true','false');
+INSERT INTO privado.competencia_criterios ("id","nombre","fuente","valor","activo","solo_conquistadores") VALUES ('4e3b506f-42bd-48c6-8f23-bc7315fe1a1f','Puntualidad','manual','5','true','false');
 
-INSERT INTO privado.competencia_criterios ("id","nombre","fuente","valor","activo","solo_conquistadores") VALUES ('222af395-67bd-4cf8-a8e2-4a3bc18ea096','Versículo','manual','5','true','false');
+INSERT INTO privado.competencia_criterios ("id","nombre","fuente","valor","activo","solo_conquistadores") VALUES ('8c55d577-9802-4b39-aafb-cf6b1c09ca00','Versículo','manual','5','true','false');
 
-INSERT INTO privado.competencia_criterios ("id","nombre","fuente","valor","activo","solo_conquistadores") VALUES ('d05f8e3c-94a6-4e73-a34c-11f88e36eb53','Limpieza','manual','5','true','false');
+INSERT INTO privado.competencia_criterios ("id","nombre","fuente","valor","activo","solo_conquistadores") VALUES ('17fed936-9f9b-4ec9-99a4-39f896666bf1','Limpieza','manual','5','true','false');
 
-INSERT INTO privado.competencia_criterios ("id","nombre","fuente","valor","activo","solo_conquistadores") VALUES ('27bb59b7-c7bd-482b-bd4f-5e66bd608905','Asistencia','asistencia','5','true','false');
+INSERT INTO privado.competencia_criterios ("id","nombre","fuente","valor","activo","solo_conquistadores") VALUES ('37199d56-0de0-41e1-b545-2790daa2ef5e','Asistencia','asistencia','5','true','false');
 
-INSERT INTO privado.competencia_criterios ("id","nombre","fuente","valor","activo","solo_conquistadores") VALUES ('64b25040-1851-4da7-9096-2b0bf028dd55','Cuota','cuota','5','true','false');
+INSERT INTO privado.competencia_criterios ("id","nombre","fuente","valor","activo","solo_conquistadores") VALUES ('c47e61cb-7eb4-4242-a250-b34a47d114bd','Cuota','cuota','5','true','false');
 
-INSERT INTO privado.competencia_criterios ("id","nombre","fuente","valor","activo","solo_conquistadores") VALUES ('dbedb533-2b3b-4d39-9ee7-3085788545ff','Cuadernillo','manual','5','true','true');
+INSERT INTO privado.competencia_criterios ("id","nombre","fuente","valor","activo","solo_conquistadores") VALUES ('4f76a0ac-c037-4107-91cb-a82a4baa5fe3','Cuadernillo','manual','5','true','true');
 
-INSERT INTO privado.migraciones ("version","aplicada_en") VALUES ('001_cuentas_y_datos_privados','2026-11-05T03:23:41.9+00:00');
+INSERT INTO privado.migraciones ("version","aplicada_en") VALUES ('001_cuentas_y_datos_privados','2026-11-11T13:40:11.549-06:00');
 
-INSERT INTO privado.migraciones ("version","aplicada_en") VALUES ('002_login_rls','2026-11-05T03:23:41.932+00:00');
+INSERT INTO privado.migraciones ("version","aplicada_en") VALUES ('002_login_rls','2026-11-11T13:40:11.595-06:00');
 
-INSERT INTO privado.migraciones ("version","aplicada_en") VALUES ('003_directorio_compartido','2026-11-05T03:23:41.99+00:00');
+INSERT INTO privado.migraciones ("version","aplicada_en") VALUES ('003_directorio_compartido','2026-11-11T13:40:11.658-06:00');
 
-INSERT INTO privado.migraciones ("version","aplicada_en") VALUES ('004_administrar_integrantes','2026-11-05T03:23:41.993+00:00');
+INSERT INTO privado.migraciones ("version","aplicada_en") VALUES ('004_administrar_integrantes','2026-11-11T13:40:11.663-06:00');
 
-INSERT INTO privado.migraciones ("version","aplicada_en") VALUES ('005_portal_y_fotos','2026-11-05T03:23:41.998+00:00');
+INSERT INTO privado.migraciones ("version","aplicada_en") VALUES ('005_portal_y_fotos','2026-11-11T13:40:11.672-06:00');
 
-INSERT INTO privado.migraciones ("version","aplicada_en") VALUES ('006_asistencias','2026-11-05T03:23:42.004+00:00');
+INSERT INTO privado.migraciones ("version","aplicada_en") VALUES ('006_asistencias','2026-11-11T13:40:11.68-06:00');
 
-INSERT INTO privado.migraciones ("version","aplicada_en") VALUES ('007_reuniones','2026-11-05T03:23:42.012+00:00');
+INSERT INTO privado.migraciones ("version","aplicada_en") VALUES ('007_reuniones','2026-11-11T13:40:11.691-06:00');
 
-INSERT INTO privado.migraciones ("version","aplicada_en") VALUES ('008_matriz_asistencias','2026-11-05T03:23:42.036+00:00');
+INSERT INTO privado.migraciones ("version","aplicada_en") VALUES ('008_matriz_asistencias','2026-11-11T13:40:11.714-06:00');
 
-INSERT INTO privado.migraciones ("version","aplicada_en") VALUES ('009_pases_por_reunion','2026-11-05T03:23:42.04+00:00');
+INSERT INTO privado.migraciones ("version","aplicada_en") VALUES ('009_pases_por_reunion','2026-11-11T13:40:11.72-06:00');
 
-INSERT INTO privado.migraciones ("version","aplicada_en") VALUES ('010_cuotas','2026-11-05T03:23:42.094+00:00');
+INSERT INTO privado.migraciones ("version","aplicada_en") VALUES ('010_cuotas','2026-11-11T13:40:11.739-06:00');
 
-INSERT INTO privado.migraciones ("version","aplicada_en") VALUES ('011_calendario','2026-11-05T03:23:42.131+00:00');
+INSERT INTO privado.migraciones ("version","aplicada_en") VALUES ('011_calendario','2026-11-11T13:40:11.77-06:00');
 
-INSERT INTO privado.migraciones ("version","aplicada_en") VALUES ('012_tipos_actividades','2026-11-05T03:23:42.145+00:00');
+INSERT INTO privado.migraciones ("version","aplicada_en") VALUES ('012_tipos_actividades','2026-11-11T13:40:11.784-06:00');
 
-INSERT INTO privado.migraciones ("version","aplicada_en") VALUES ('013_cierre_cuotas','2026-11-05T03:23:42.191+00:00');
+INSERT INTO privado.migraciones ("version","aplicada_en") VALUES ('013_cierre_cuotas','2026-11-11T13:40:11.808-06:00');
 
-INSERT INTO privado.migraciones ("version","aplicada_en") VALUES ('014_organizacion','2026-11-05T03:23:42.199+00:00');
+INSERT INTO privado.migraciones ("version","aplicada_en") VALUES ('014_organizacion','2026-11-11T13:40:11.818-06:00');
 
-INSERT INTO privado.migraciones ("version","aplicada_en") VALUES ('015_perfiles_unidades','2026-11-05T03:23:42.217+00:00');
+INSERT INTO privado.migraciones ("version","aplicada_en") VALUES ('015_perfiles_unidades','2026-11-11T13:40:11.837-06:00');
 
-INSERT INTO privado.migraciones ("version","aplicada_en") VALUES ('016_asistencias_offline_colores','2026-11-05T03:23:42.219+00:00');
+INSERT INTO privado.migraciones ("version","aplicada_en") VALUES ('016_asistencias_offline_colores','2026-11-11T13:40:11.84-06:00');
 
-INSERT INTO privado.migraciones ("version","aplicada_en") VALUES ('017_altas_reuniones_pendientes','2026-11-05T03:23:42.225+00:00');
+INSERT INTO privado.migraciones ("version","aplicada_en") VALUES ('017_altas_reuniones_pendientes','2026-11-11T13:40:11.848-06:00');
 
-INSERT INTO privado.migraciones ("version","aplicada_en") VALUES ('018_competencia','2026-11-05T03:23:42.231+00:00');
+INSERT INTO privado.migraciones ("version","aplicada_en") VALUES ('018_competencia','2026-11-11T13:40:11.857-06:00');
 
-INSERT INTO privado.migraciones ("version","aplicada_en") VALUES ('019_competencia_resultados','2026-11-05T03:23:42.254+00:00');
+INSERT INTO privado.migraciones ("version","aplicada_en") VALUES ('019_competencia_resultados','2026-11-11T13:40:11.89-06:00');
 
-INSERT INTO privado.migraciones ("version","aplicada_en") VALUES ('020_competencia_integrada','2026-11-05T03:23:42.293+00:00');
+INSERT INTO privado.migraciones ("version","aplicada_en") VALUES ('020_competencia_integrada','2026-11-11T13:40:11.908-06:00');
 
-INSERT INTO privado.migraciones ("version","aplicada_en") VALUES ('021_cierre_puntajes','2026-11-05T03:23:42.309+00:00');
+INSERT INTO privado.migraciones ("version","aplicada_en") VALUES ('021_cierre_puntajes','2026-11-11T13:40:11.923-06:00');
 
-INSERT INTO privado.migraciones ("version","aplicada_en") VALUES ('022_reunion_unificada','2026-11-05T03:23:42.321+00:00');
+INSERT INTO privado.migraciones ("version","aplicada_en") VALUES ('022_reunion_unificada','2026-11-11T13:40:11.929-06:00');
 
-INSERT INTO privado.migraciones ("version","aplicada_en") VALUES ('023_captura_capitan','2026-11-05T03:23:42.332+00:00');
+INSERT INTO privado.migraciones ("version","aplicada_en") VALUES ('023_captura_capitan','2026-11-11T13:40:11.935-06:00');
 
-INSERT INTO privado.migraciones ("version","aplicada_en") VALUES ('024_capitanes_fotos','2026-11-05T03:23:42.34+00:00');
+INSERT INTO privado.migraciones ("version","aplicada_en") VALUES ('024_capitanes_fotos','2026-11-11T13:40:11.942-06:00');
+
+INSERT INTO privado.migraciones ("version","aplicada_en") VALUES ('025_lecturas_por_vista','2026-11-11T13:40:11.948-06:00');
 
 INSERT INTO privado.cuota_epoca DEFAULT VALUES;
 
@@ -3655,6 +3858,10 @@ REVOKE ALL ON FUNCTION "privado"."competencia_asistencia"(p_reunion uuid, p_usua
 
 REVOKE ALL ON FUNCTION "privado"."competencia_auto"(p_reunion uuid, p_usuario uuid, p_fuente text, p_justificados boolean) FROM PUBLIC,anon,authenticated;
 
+REVOKE ALL ON FUNCTION "privado"."competencia_base_025"(p_reunion uuid, p_desde date, p_hasta date, p_seccion text) FROM PUBLIC,anon,authenticated;
+
+REVOKE ALL ON FUNCTION "privado"."competencia_cierre_025"(p_reunion uuid, p_desde date, p_hasta date, p_seccion text) FROM PUBLIC,anon,authenticated;
+
 REVOKE ALL ON FUNCTION "privado"."competencia_detalle"(p_ciclo uuid, p_desde date, p_hasta date) FROM PUBLIC,anon,authenticated;
 
 REVOKE ALL ON FUNCTION "privado"."competencia_detalle_abierto"(p_ciclo uuid, p_desde date, p_hasta date) FROM PUBLIC,anon,authenticated;
@@ -3666,6 +3873,10 @@ REVOKE ALL ON FUNCTION "privado"."competencia_filas"(p_ciclo uuid, p_desde date,
 REVOKE ALL ON FUNCTION "privado"."competencia_guardar_019"(p_operacion uuid, p_accion text, p_datos jsonb) FROM PUBLIC,anon,authenticated;
 
 REVOKE ALL ON FUNCTION "privado"."competencia_guardar_020"(p_operacion uuid, p_accion text, p_datos jsonb) FROM PUBLIC,anon,authenticated;
+
+REVOKE ALL ON FUNCTION "privado"."competencia_integrada_025"(p_reunion uuid, p_desde date, p_hasta date, p_seccion text) FROM PUBLIC,anon,authenticated;
+
+REVOKE ALL ON FUNCTION "privado"."competencia_lectura_025"(p_reunion uuid, p_desde date, p_hasta date, p_seccion text) FROM PUBLIC,anon,authenticated;
 
 REVOKE ALL ON FUNCTION "privado"."competencia_panel_019"(p_reunion uuid, p_desde date, p_hasta date) FROM PUBLIC,anon,authenticated;
 
@@ -3686,6 +3897,8 @@ REVOKE ALL ON FUNCTION "privado"."cuota_visible"(p_usuario uuid, p_ciclo uuid) F
 REVOKE ALL ON FUNCTION "privado"."cuotas_panel_019"() FROM PUBLIC,anon,authenticated;
 
 REVOKE ALL ON FUNCTION "privado"."cuotas_resumen_019"(p_usuario uuid) FROM PUBLIC,anon,authenticated;
+
+REVOKE ALL ON FUNCTION "privado"."cuotas_reunion_025"(p_reunion uuid) FROM PUBLIC,anon,authenticated;
 
 REVOKE ALL ON FUNCTION "privado"."editar_unidad"(p_id uuid) FROM PUBLIC,anon,authenticated;
 
@@ -3799,6 +4012,10 @@ REVOKE ALL ON FUNCTION "public"."competencia_unidad"(p_unidad uuid) FROM PUBLIC,
 
 GRANT EXECUTE ON FUNCTION "public"."competencia_unidad"(p_unidad uuid) TO "authenticated";
 
+REVOKE ALL ON FUNCTION "public"."competencia_vista"(p_reunion uuid, p_desde date, p_hasta date, p_seccion text) FROM PUBLIC,anon,authenticated;
+
+GRANT EXECUTE ON FUNCTION "public"."competencia_vista"(p_reunion uuid, p_desde date, p_hasta date, p_seccion text) TO "authenticated";
+
 REVOKE ALL ON FUNCTION "public"."cuotas_operar"(p_operacion uuid, p_accion text, p_datos jsonb) FROM PUBLIC,anon,authenticated;
 
 GRANT EXECUTE ON FUNCTION "public"."cuotas_operar"(p_operacion uuid, p_accion text, p_datos jsonb) TO "authenticated";
@@ -3810,6 +4027,10 @@ GRANT EXECUTE ON FUNCTION "public"."cuotas_panel"() TO "authenticated";
 REVOKE ALL ON FUNCTION "public"."cuotas_resumen"(p_usuario uuid) FROM PUBLIC,anon,authenticated;
 
 GRANT EXECUTE ON FUNCTION "public"."cuotas_resumen"(p_usuario uuid) TO "authenticated";
+
+REVOKE ALL ON FUNCTION "public"."directorio_completo"() FROM PUBLIC,anon,authenticated;
+
+GRANT EXECUTE ON FUNCTION "public"."directorio_completo"() TO "authenticated";
 
 REVOKE ALL ON FUNCTION "public"."directorio_integrantes"() FROM PUBLIC,anon,authenticated;
 

@@ -1,0 +1,17 @@
+// El menú vive en HTML; cada vista crea su DOM/CSS al abrirse por primera vez.
+function modulo(importar,reiniciar,puedeSalir){
+ let cargado,promesa;
+ return {
+  cargar(){
+   if(!promesa)promesa=importar().then(m=>(cargado=m)).catch(error=>{promesa=null;throw error;});
+   return promesa;
+  },
+  reiniciar(){cargado?.[reiniciar]();},
+  puedeSalir(){return cargado?.[puedeSalir]()??true;},
+ };
+}
+export const calendario=modulo(()=>import('../modules/calendario.js'),'reiniciarCalendario','puedeSalirCalendario');
+export const organizacion=modulo(()=>import('../modules/organizacion.js'),'reiniciarOrganizacion','puedeSalirOrganizacion');
+export const editor=modulo(()=>import('../modules/integrantes-admin.js'),'reiniciarEditor','puedeSalir');
+export const cuotas=modulo(()=>import('../modules/cuotas.js'),'reiniciarCuotas','puedeSalirCuotas');
+export const competencia=modulo(async()=>{const [m]=await Promise.all([import('../modules/competencia.js'),cuotas.cargar()]);return m;},'reiniciarCompetencia','puedeSalirCompetencia');

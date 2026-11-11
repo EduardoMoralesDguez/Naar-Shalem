@@ -45,6 +45,8 @@ export function reiniciarEditor() {
   guardando = false;
 
   form.reset();
+  $('adminCampos').disabled = true;
+  $('adminGuardar').disabled = true;
   $('fotoPreview').textContent = 'NS';
   $('adminError').hidden = true;
 }

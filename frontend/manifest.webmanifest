@@ -7,5 +7,18 @@
   "background_color": "#f5f5fc",
   "theme_color": "#302a9e",
   "lang": "es-MX",
-  "icons": [{ "src": "img/LogoNS.png", "type": "image/png", "sizes": "any", "purpose": "any" }]
+  "icons": [
+    {
+      "src": "img/icon-192.png",
+      "type": "image/png",
+      "sizes": "192x192",
+      "purpose": "any"
+    },
+    {
+      "src": "img/icon-512.png",
+      "type": "image/png",
+      "sizes": "512x512",
+      "purpose": "any"
+    }
+  ]
 }

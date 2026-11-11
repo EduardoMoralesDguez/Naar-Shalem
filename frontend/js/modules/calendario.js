@@ -11,9 +11,6 @@ const tipos = { regular: 'Reunión regular', practica: 'Prácticas', parcial: 'R
 const abarca = (a, fecha) => a.fecha <= fecha && (a.fecha_fin || a.fecha) >= fecha;
 const estilo = document.createElement('link');
 estilo.rel = 'stylesheet'; estilo.href = new URL('../../css/calendario.css', import.meta.url).href; document.head.append(estilo);
-const entrada = document.createElement('a'); entrada.href = '#calendario'; entrada.className = 'modulo';
-entrada.innerHTML = '<span class="modulo-icono" aria-hidden="true">▦</span><span class="sobre-titulo">VIDA DEL CLUB</span><h2>Calendario</h2><p>Reuniones, prácticas y eventos del club.</p><strong>Ver calendario →</strong>';
-document.querySelector('#inicio .menu-grid').prepend(entrada);
 const vista = document.createElement('section'); vista.id = 'vistaCalendario'; vista.className = 'vista'; vista.hidden = true;
 vista.innerHTML = `
  <span class="sobre-titulo">ORGANIZA EL CLUB</span><h1>Calendario</h1>

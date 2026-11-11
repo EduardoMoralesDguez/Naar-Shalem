@@ -63,9 +63,9 @@ Reabrir un corte retira publicación, archiva resultado anterior y conserva capt
 
 ## PWA, conflictos y recuperación
 
-Abrir con internet antes de la reunión prepara datos accesibles. El SW almacena archivos estáticos del mismo origen, nunca respuestas Supabase. IndexedDB conserva datos operativos por cuenta/proyecto. Guardar es necesario: marcas no guardadas solo viven en pantalla. La sesión recordada permite el acceso offline restringido; el servidor revalida permisos al enviar.
+Abre con internet cada reunión que usarás antes de desconectarte y espera a que termine de cargar. Desde 025 se prepara solo la reunión consultada; entrar al módulo no descarga todas las reuniones del año. El SW almacena archivos estáticos del mismo origen, nunca respuestas Supabase. IndexedDB conserva datos operativos por cuenta/proyecto. Guardar es necesario: marcas no guardadas solo viven en pantalla. La sesión recordada permite el acceso offline restringido; el servidor revalida permisos al enviar.
 
-Preparación al entrar y reintento al recuperar conexión con la app abierta. No hay Background Sync con la aplicación cerrada ni push. Cierres, criterios, cortes y acciones del capitán requieren conexión. Las colas anteriores de asistencia/cuotas se conservan para que no se pierdan operaciones de teléfonos todavía sin actualizar.
+Las vistas de resultados e históricos se preparan al consultarlas. La sincronización envía las operaciones pendientes y reintenta al recuperar conexión con la app abierta; no vuelve a preparar todo el historial. No hay Background Sync con la aplicación cerrada ni push. Cierres, criterios, cortes y acciones del capitán requieren conexión. Las colas anteriores de asistencia/cuotas se conservan para que no se pierdan operaciones de teléfonos todavía sin actualizar.
 
 Cada operación usa UUID estable, versión y época de datos. Reintentar tras perder respuesta no duplica ingresos. Se permite guardar distintas unidades offline; editar de nuevo una unidad pendiente exige sincronizarla. Conflictos conservan el intento y bloquean la secuencia dependiente. Revisar el servidor antes de descartar y recapturar. Un cambio de cuenta/ciclo o limpieza no permite reenviar operaciones inválidas como si fueran nuevas.
 

@@ -14,6 +14,8 @@ Portal del Club de Conquistadores. Frontend estático con JavaScript (módulos E
 
 No están completos cuadernillos/tareas, otorgamiento de insignias, biblioteca, retos, turnos de programa, preinscripción, mapa ni push. La [auditoría y matriz de cumplimiento](docs/AUDITORIA.md) distingue lo probado de lo pendiente. Las [reglas operativas](docs/OPERACION.md) documentan permisos, cálculos, históricos y resolución de conflictos.
 
+La actualización de rendimiento y los pasos para Supabase/Vercel están en [Actualizar y publicar](docs/ACTUALIZAR_Y_PUBLICAR.md). El frontend actual requiere la migración **025**.
+
 ## Estructura
 
 ```text
@@ -32,7 +34,7 @@ docs/                operación y auditoría técnica
 
 ## Instalar y ejecutar
 
-Requisitos de desarrollo: Node 22 o posterior, npm y Python 3 para el servidor estático opcional. Las pruebas de interfaz usan Chromium en `/usr/bin/chromium` y WebSocket/CDP. No hay comprobación de TypeScript porque el proyecto no usa TypeScript.
+Requisitos de desarrollo: Node 22 o posterior, npm y Python 3 para el servidor estático opcional. Las pruebas de interfaz usan Chrome/Edge/Chromium y WebSocket/CDP en Windows o Linux; `CHROMIUM_PATH` permite elegir otro ejecutable. No hay comprobación de TypeScript porque el proyecto no usa TypeScript.
 
 ```bash
 npm ci
@@ -80,7 +82,7 @@ Los buckets `integrantes-fotos` y `unidades-fotos` se conservan privados para mo
 
 ### Base existente y scripts históricos
 
-Conservar los datos existentes: no ejecutar el maestro encima. Consultar `privado.migraciones` y aplicar únicamente migraciones faltantes en orden. El estado consolidado corresponde a **001–024**. Si ya aplicaste 023, ejecuta únicamente **`database/migrations/024_capitanes_fotos.sql`**. Convierte subcapitanes a capitanes sin cambiar sus UUID ni movimientos y admite hasta dos capitanes activos por unidad. Cierra sesión y vuelve a entrar después.
+Conservar los datos existentes: no ejecutar el maestro encima. Consultar `privado.migraciones` y aplicar únicamente migraciones faltantes en orden. El estado consolidado corresponde a **001–025**. Si ya aplicaste 024, ejecuta únicamente **`database/migrations/025_lecturas_por_vista.sql`**. Si estás en 023, aplica primero 024 y después 025. La nueva versión añade lecturas por pantalla y directorio unificado; conserva las operaciones y RPC anteriores. Aplica SQL antes de desplegar el frontend.
 
 `database/schema.sql` y `database/migrations/` se conservan como referencia histórica y para probar equivalencia/upgrades. En la secuencia histórica, 002 requiere vincular previamente una directiva después de 001; el maestro elimina ese paso intermedio de instalación. Las migraciones incluyen importaciones de modelos anteriores que no se necesitan al iniciar vacío.
 
@@ -88,7 +90,7 @@ Los cuatro archivos `database/admin/` son herramientas manuales, fuera de la ins
 
 ## Publicar en Vercel
 
-Importar el repositorio y seleccionar la rama a probar. Configuración recomendada: raíz del proyecto en el repositorio, preset **Other**, instalación `npm ci`, build `npm run build`, directorio de salida **frontend**. No hace falta fallback SPA porque las rutas usan `#`. Mantener juntos HTML, JS, CSS, `vendor`, imágenes, manifest y SW. La configuración de Vercel está en el panel; no se afirma que exista un `vercel.json` en este repositorio.
+Importar el repositorio y seleccionar la rama a probar. Configuración recomendada: raíz del proyecto en el repositorio, preset **Other**, instalación `npm ci`, build `npm run build`, directorio de salida **frontend**. No hace falta fallback SPA porque las rutas usan `#`. Mantener juntos HTML, JS, CSS, `vendor`, imágenes, manifest y SW. El `vercel.json` incluido configura esos valores y la revalidación de JS/CSS/SW. Revisa que el panel no tenga overrides incompatibles.
 
 Git y Vercel no ejecutan SQL automáticamente. Configurar en Supabase las URLs permitidas de la publicación. Tras desplegar, cerrar todas las ventanas de la PWA y volver a abrir con conexión. No borrar IndexedDB si hay capturas pendientes. La interfaz debe conservar «Siervo de Dios», «Un sentimiento que se lleva en el corazón», azul `#292C98`, oro `#FFCA00`, rojo `#FF1A10` y blanco.
 

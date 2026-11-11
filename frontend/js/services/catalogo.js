@@ -4,21 +4,26 @@ import { firmarFotos } from './fotos.js';
 import { obtenerSupabase } from '../lib/supabase.js';
 import { consultarTodasLasFilas } from '../lib/consultas.js';
 
-export async function obtenerUsuarios() {
+let enCurso=null,memoria=null,vence=0,revision=0;
+export function invalidarCatalogo(){revision++;enCurso=null;memoria=null;vence=0;}
+export function obtenerUsuarios(forzar=false) {
+  if(forzar)invalidarCatalogo();
+  if(memoria&&Date.now()<vence)return Promise.resolve(memoria);
+  if(enCurso)return enCurso;
+  const actual=revision;
+  const solicitud=cargarUsuarios().then(filas=>{if(actual===revision){memoria=filas;vence=Date.now()+30000;}return filas;}).finally(()=>{if(enCurso===solicitud)enCurso=null;});
+  enCurso=solicitud;return solicitud;
+}
+async function cargarUsuarios() {
   const filas = await consultarTodasLasFilas(() =>
     obtenerSupabase()
-      .rpc('directorio_portal')
+      .rpc('directorio_completo')
       .order('nombres')
       .order('apellido')
       .order('id_usuario')
   );
 
-  const presentacion = await consultarTodasLasFilas(() => obtenerSupabase()
-    .rpc('presentacion_integrantes').order('id_usuario'));
-  const colores = await consultarTodasLasFilas(() => obtenerSupabase().rpc('colores_integrantes').order('id_usuario'));
-  const porColor = new Map(colores.map(c=>[c.id_usuario,c.color_clase]));
-  const porId = new Map(presentacion.map(p => [p.id_usuario, p]));
-  return firmarFotos(filas.map(u => ({ ...u, ...porId.get(u.id_usuario), color_clase:porColor.get(u.id_usuario) })));
+  return firmarFotos(filas);
 }
 
 export async function obtenerProgreso(idUsuario, cobraCuotas = true) {
