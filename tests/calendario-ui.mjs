@@ -96,7 +96,7 @@ async function waitFor(expr){for(let i=0;i<100;i++){try{if(await evaluate(expr))
 async function shot(name){const r=await send('Page.captureScreenshot',{format:'png'});fs.writeFileSync(output+'/'+name+'.png',Buffer.from(r.data,'base64'))}
 try {
 await send('Page.enable');await send('Runtime.enable');await send('Emulation.setDeviceMetricsOverride',{width:1440,height:950,deviceScaleFactor:1,mobile:false});
-await send('Page.navigate',{url:'http://127.0.0.1:8098/'});await waitFor('window.fixture&&fixture.listener');
+await send('Page.navigate',{url:'http://127.0.0.1:8098/#login'});await waitFor('window.fixture&&fixture.listener');
 await waitFor("!document.getElementById('panelLogin').hidden");
 await shot('login-desktop');
 await evaluate('fixture.emit(0)');await waitFor("!document.getElementById('inicio').hidden");

@@ -15,3 +15,5 @@ export const organizacion=modulo(()=>import('../modules/organizacion.js'),'reini
 export const editor=modulo(()=>import('../modules/integrantes-admin.js'),'reiniciarEditor','puedeSalir');
 export const cuotas=modulo(()=>import('../modules/cuotas.js'),'reiniciarCuotas','puedeSalirCuotas');
 export const competencia=modulo(async()=>{const [m]=await Promise.all([import('../modules/competencia.js'),cuotas.cargar()]);return m;},'reiniciarCompetencia','puedeSalirCompetencia');
+
+export const solicitudes=modulo(()=>import('../modules/solicitudes.js'),'reiniciarSolicitudes','puedeSalirSolicitudes');

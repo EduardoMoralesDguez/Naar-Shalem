@@ -1,0 +1,33 @@
+import assert from 'node:assert/strict';
+import {historical} from '../scripts/lib/database.mjs';
+const db=await historical(31),one=async(q,a=[])=>(await db.query(q,a)).rows[0];
+try{
+ await db.exec("set role anon");
+ await db.query("insert into solicitudes_ingreso(nombre_tutor,nombre_menor,edad,telefono,correo) values('Tutor Prueba','Ana Pérez',12,'2291234567','tutor@example.com')");
+ await assert.rejects(one('select * from solicitudes_ingreso'),e=>e.code==='42501');
+ await assert.rejects(db.exec("update solicitudes_ingreso set estado='Aceptada'"),e=>e.code==='42501');
+ await assert.rejects(db.exec("delete from solicitudes_ingreso"),e=>e.code==='42501');
+ await assert.rejects(db.query("insert into solicitudes_ingreso(nombre_tutor,nombre_menor,edad,telefono,correo,sitio_web) values('Tutor Prueba','Spam Prueba',12,'2291234567','tutor@example.com','spam')"));
+ await assert.rejects(db.query("insert into solicitudes_ingreso(nombre_tutor,nombre_menor,edad,telefono,correo,estado) values('Tutor Prueba','Spam Prueba',12,'2291234567','tutor@example.com','Aceptada')"),e=>e.code==='42501');
+ assert.deepEqual((await one('select directiva_publicada() p')).p,[]);
+ await assert.rejects(one('select admin_directiva_publica()'),e=>e.code==='42501');
+ await db.exec("reset role;select set_config('request.jwt.claim.sub','f0000000-0000-4000-8000-000000000004',false);set role authenticated");
+ const s=await one('select * from solicitudes_ingreso');
+ const args=[s.id,'Aceptar','Ana','Pérez'];
+ const id=(await one('select admin_resolver_solicitud($1,$2,$3,$4) id',args)).id;
+ assert.equal((await one('select admin_resolver_solicitud($1,$2,$3,$4) id',args)).id,id);
+ assert.equal((await one('select estado from solicitudes_ingreso where id=$1',[s.id])).estado,'Aceptada');
+ await db.query("select admin_publicar_directivo('d0000000-0000-4000-8000-000000000004','Director','2291234567',NULL,true)");
+ assert.equal((await one('select directiva_publicada() p')).p[0].telefono,'2291234567');
+ await db.exec('reset role');
+ const u=await one('select * from usuarios where id_usuario=$1',[id]);assert.equal(u.id_ciclo,null);assert.equal(u.rol,'conquistador');
+ assert.equal((await one('select count(*)::int n from privado.inscripciones where id_usuario=$1',[id])).n,0);
+ assert.equal((await one('select count(*)::int n from privado.cuentas_miembros where id_usuario=$1',[id])).n,0);
+ assert.equal((await one('select nombre_tutor from privado.usuarios_contacto where id_usuario=$1',[id])).nombre_tutor,'Tutor Prueba');
+ const cuenta=crypto.randomUUID();await db.query('insert into auth.users(id) values($1)',[cuenta]);await db.query('select privado.vincular_cuenta($1,$2)',[id,cuenta]);await db.query("select set_config('request.jwt.claim.sub',$1,false)",[cuenta]);await db.exec('set role authenticated');
+ assert.equal((await db.query('select * from solicitudes_ingreso')).rows.length,0);
+ await assert.rejects(one('select admin_resolver_solicitud($1,$2,$3,$4)',args),e=>e.code==='42501');
+ await assert.rejects(one('select admin_directiva_publica()'),e=>e.code==='42501');
+ await db.exec('reset role;set role anon');assert.equal((await one('select directiva_publicada() p')).p.length,1);
+ console.log('Portada SQL OK: inserción anónima sin lectura, honeypot, permisos Directiva, aceptación idempotente, perfil sin cuenta/ciclo y directorio público explícito.');
+}finally{await db.close();}

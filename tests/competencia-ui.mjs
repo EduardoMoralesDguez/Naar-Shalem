@@ -106,7 +106,7 @@ async function waitFor(expr){for(let i=0;i<100;i++){try{if(await evaluate(expr))
 async function shot(name){await new Promise(r=>setTimeout(r,220));const r=await send('Page.captureScreenshot',{format:'png'});fs.writeFileSync(output+'/'+name+'.png',Buffer.from(r.data,'base64'))}
 try{
 await send('Page.enable');await send('Runtime.enable');await send('Emulation.setDeviceMetricsOverride',{width:1440,height:1000,deviceScaleFactor:1,mobile:false});
-await send('Page.navigate',{url:'http://127.0.0.1:8100/'});await waitFor("document.getElementById('panelLogin')&&!document.getElementById('panelLogin').hidden");
+await send('Page.navigate',{url:'http://127.0.0.1:8100/#login'});await waitFor("document.getElementById('panelLogin')&&!document.getElementById('panelLogin').hidden");
 await evaluate('fixture.emit(0)');await waitFor("!document.getElementById('inicio').hidden");
 assert.equal(await evaluate("document.getElementById('vistaCompetencia')"),null);
 assert.equal(await evaluate("document.querySelectorAll('#inicio a[href=\"#cuotas\"]').length"),0);

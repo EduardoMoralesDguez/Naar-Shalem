@@ -1,0 +1,167 @@
+import {fileURLToPath} from 'node:url';
+import {temporary,chromium} from './lib/browser.mjs';
+import http from 'node:http';
+import fs from 'node:fs';
+import path from 'node:path';
+import { spawn } from 'node:child_process';
+import WebSocket from 'ws';
+import assert from 'node:assert/strict';
+const root=fileURLToPath(new URL('../frontend/',import.meta.url));
+const output=temporary('naar-portada-ui-');
+const setup=`
+window.fixture={actor:null,listener:null,progress:[],saves:0,
+ users:[{id_usuario:'d0000000-0000-4000-8000-000000000004',nombres:'Ezequiel Eduardo',apellido:'Morales Dominguez',rol:'directiva',unidad:'Jaspe',clase:null,es_activo:true,version_perfil:1},
+{id_usuario:'d0000000-0000-4000-8000-000000000003',nombres:'Ana',apellido:'Pérez',rol:'conquistador',unidad:'Diamante',clase:'Compañero',es_activo:true,version_perfil:1}]};
+window.fixture.emit=function(n){this.actor=n;this.listener('SIGNED_IN',{access_token:'token-'+n,user:{id:'auth-'+n}})};
+window.fixture.storage=new Map();
+`;
+const lib=`export function obtenerSupabase(){return {auth:{onAuthStateChange(cb){window.fixture.listener=cb;cb('INITIAL_SESSION',null)},async getSession(){return {data:{session:{access_token:'token-'+window.fixture.actor,user:{id:'auth-'+window.fixture.actor}}}}}},storage:{from(){return {
+async upload(path,blob){window.fixture.storage.set(path,URL.createObjectURL(blob));return {error:null}},
+async createSignedUrls(paths){return {data:paths.map(path=>({path,signedUrl:window.fixture.storage.get(path)}))}},
+async remove(paths){for(const p of paths)if(!window.fixture.users.some(u=>u.foto_path===p))window.fixture.storage.delete(p);return {error:null}}
+}}}}}`;
+const auth=`export async function iniciarSesion(){window.fixture.emit(0)}
+export async function cerrarSesion(){window.fixture.actor=null;window.fixture.listener('SIGNED_OUT',null)}
+export async function obtenerMiPerfil(){return {...window.fixture.users[window.fixture.actor]}}`;
+const catalogo=`export function invalidarCatalogo(){}
+import {firmarFotos} from './fotos.js';
+export async function obtenerUsuarios(){const f=window.fixture;return firmarFotos(f.users.filter(u=>f.actor===0||u.es_activo).map(u=>({...u,color_clase:'#13854a',es_directiva:u.rol==='directiva',rol:f.actor===0||u===f.users[f.actor]?u.rol:null})));}
+export async function obtenerProgreso(id,cobraCuotas){window.fixture.progress.push({id,cobraCuotas});return {asistencia:{porcentaje:50,asistencias:2,justificados:0,total_registros:4},cuotas:{porcentaje:50,semanas_pagadas:2,semanas_registradas:4,total_pagado:20}};}
+export async function obtenerEspecialidades(){return []}`;
+const admin=`export async function obtenerOpcionesIntegrante(){return {unidades:[{id_unidad:'u',nombre:'Jaspe'}],clases:[{id_clase:'c',nombre:'Amigo'}],ciclos:[{anio:2026}]}}
+export async function obtenerIntegranteEditable(id){return {...window.fixture.users.find(u=>u.id_usuario===id)}}
+export async function guardarIntegrante(u){window.fixture.saves++;const i=window.fixture.users.findIndex(x=>x.id_usuario===u.id_usuario);const val={...u,es_activo:true,version_perfil:(u.version_perfil||0)+1};if(i>=0)window.fixture.users[i]=val;else window.fixture.users.push(val);return u.id_usuario}
+export async function cambiarEstado(u,a){const t=window.fixture.users.find(x=>x.id_usuario===u.id_usuario);t.es_activo=a;t.version_perfil++}`;
+const attendance=`
+const f=window.fixture;
+f.users[0].unidad=null;
+f.users.push({id_usuario:'d0000000-0000-4000-8000-000000000002',nombres:'Daniel',apellido:'Torres',rol:'capitan',unidad:'Jaspe',es_activo:true},
+{id_usuario:'d0000000-0000-4000-8000-000000000001',nombres:'Laura',apellido:'Mendoza',rol:'consejero',unidad:'Jaspe',es_activo:true},{id_usuario:'d0000000-0000-4000-8000-000000000005',nombres:'Otro',apellido:'Integrante',rol:'conquistador',unidad:null,es_activo:true});
+const parts=new Intl.DateTimeFormat('en',{timeZone:'America/Mexico_City',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(new Date());const today=['year','month','day'].map(t=>parts.find(p=>p.type===t).value).join('-');
+f.meeting={id:'meeting-1',nombre:'General',numero:1,fecha:today,hoy:today,estado:'borrador',version:1,importada:false,
+ grupos:[{clave:'Diamante',nombre:'Diamante',revisada:false},{clave:'Jaspe',nombre:'Jaspe',revisada:false},{clave:'sin-unidad',nombre:'Sin unidad',revisada:false}],
+ integrantes:f.users.filter(u=>u.rol!=='directiva').map(u=>({id_usuario:u.id_usuario,nombre:u.nombres+' '+u.apellido,clave:u.unidad||'sin-unidad',estado:'falta',motivo:null}))};
+f.meetings=[f.meeting];
+export async function listarReuniones(){return [{id:'future',fecha:'2099-01-01',nombre:'Futuro',numero:1,estado:'borrador'},...f.meetings.slice().reverse().map(m=>({id:m.id,fecha:m.fecha,nombre:m.nombre,numero:m.numero,estado:m.estado})),{id:'older',fecha:'2020-01-01',nombre:'General',numero:1,estado:'cerrada'}];}
+export async function crearReunion(fecha,nombre){const previo=f.meetings.find(m=>m.nombre.toLowerCase()===nombre.trim().toLowerCase());if(previo)return previo.id;const m=structuredClone(f.meeting);m.id='meeting-'+(f.meetings.length+1);m.nombre=nombre.trim();m.numero=f.meetings.length+1;m.estado='borrador';m.grupos.forEach(g=>g.revisada=false);m.integrantes.forEach(u=>u.estado='falta');f.meetings.push(m);return m.id;}
+export async function obtenerReunion(id=f.meeting.id){const actor=f.users[f.actor];const p=structuredClone(f.meetings.find(m=>m.id===id)||{...f.meeting,id,fecha:id==='future'?'2099-01-01':'2020-01-01',estado:id==='future'?'borrador':'cerrada'});p.rol=actor.rol;p.clave_actor=actor.unidad||'sin-unidad';p.puede_justificar=actor.rol==='capitan';if(actor.rol!=='directiva'){p.integrantes=p.integrantes.filter(u=>['capitan','consejero'].includes(actor.rol)?u.clave===actor.unidad:u.id_usuario===actor.id_usuario);p.grupos=p.grupos.filter(g=>p.integrantes.some(u=>u.clave===g.clave));}p.integrantes.forEach(u=>u.puede_justificar=p.puede_justificar);return p;}
+export async function actuarReunion(p,accion,datos){const m=f.meetings.find(m=>m.id===p.id);if(f.conflict){f.conflict=false;throw {code:'40001'};}
+ if(accion==='unidad'){for(const x of datos.integrantes)Object.assign(m.integrantes.find(u=>u.id_usuario===x.id_usuario),x);m.grupos.find(g=>g.clave===datos.clave).revisada=true;}
+ if(accion==='celda')Object.assign(m.integrantes.find(u=>u.id_usuario===datos.id_usuario),{estado:datos.estado});
+ if(accion==='cerrar')m.estado='cerrada';
+ if(accion==='justificar')Object.assign(m.integrantes.find(u=>u.id_usuario===datos.id_usuario),{estado:'justificado',motivo:datos.motivo});
+ if(accion==='anular')m.estado='anulada';
+ if(accion==='restaurar'){m.estado='borrador';m.grupos.forEach(g=>g.revisada=false);}
+ m.version++;
+}
+export async function obtenerListaAsistencias(){const a=f.users[f.actor];return f.users.filter(u=>a.rol==='directiva'||u.id_usuario===a.id_usuario||(['capitan','consejero'].includes(a.rol)&&u.unidad===a.unidad));}
+export async function obtenerMatriz(){const registros=[];for(const m of f.meetings){if(m.estado!=='cerrada')continue;const p=await obtenerReunion(m.id);for(const u of p.integrantes)registros.push({reunion:p.id,fecha:p.fecha,version:p.version,id_usuario:u.id_usuario,nombre:u.nombre,unidad_clave:u.clave,unidad:u.clave==='sin-unidad'?'Sin unidad':u.clave,estado:u.estado,nombre_pase:p.nombre,numero:p.numero});}const p=await obtenerReunion();return [...p.integrantes.map(u=>({reunion:'older',fecha:'2020-01-01',version:1,id_usuario:u.id_usuario,nombre:u.nombre,unidad_clave:u.clave,unidad:u.clave==='sin-unidad'?'Sin unidad':u.clave,estado:'falta',nombre_pase:'General',numero:1})),...registros];}
+export async function obtenerHistorialAsistencias(id){return f.meeting.estado==='cerrada'?f.meeting.integrantes.filter(u=>u.id_usuario===id).map(u=>({...u,fecha:f.meeting.fecha})):[];}
+
+export async function obtenerContextoAsistencias(){return {epoca:'test-epoca',ciclo:'test-ciclo'};}
+export async function verificarAsistenciaCuenta(id){if(!navigator.onLine)throw new Error('Offline');if(id!=='auth-'+f.actor)throw new Error('Cuenta incorrecta');}
+export async function obtenerBitacoraAsistencias(){return [];}
+export async function enviarAsistencia(o){if(!navigator.onLine)throw new Error('Offline');f.ops ||= [];if(f.ops.includes(o.id))return;await actuarReunion({id:o.reunion,version:o.version},o.accion,o.datos);f.ops.push(o.id);if(f.respuestaPerdida){f.respuestaPerdida=false;throw new Error('Respuesta perdida');}}
+`;
+const competencia=`
+const f=window.fixture;
+const criterios=['Biblia','Puntualidad','Versículo','Cuadernillo','Limpieza','Asistencia','Cuota'].map((nombre,i)=>({id:'k'+i,nombre,valor:5,activo:true,fuente:i<5?'manual':i===5?'asistencia':'cuota'}));
+function init(){if(f.cp)return;f.cp={epoca:'epoca',finanzas:{periodos:[],cargos:[],integrantes:[]},api_version:22,periodos_version:26,periodo_captura:{id:'periodo-puntos',nombre:'Octubre',desde:'2026-10-01',hasta:'2026-10-31',cerrado:false},admin:true,id_ciclo:'ciclo',anio:2026,hoy:'2026-10-16',desde:'2026-10-01',hasta:'2026-10-16',version_config:1,justificados:true,criterios,unidades:[{id:'u',nombre:'Diamante'}],reuniones:[{id:'meeting-1',nombre:'Reunión regular',fecha:'2026-10-16',hora:'09:00',guardada:false}],periodos:[],cortes:[],bitacora:[],estadisticas:[{criterio:'Biblia',integrantes:[{id_usuario:f.users[1].id_usuario,nombre:'Ana Pérez',puntos:5}]}],estadisticas_consejeros:[{criterio:'Puntualidad',integrantes:[{id_usuario:f.users[3].id_usuario,nombre:'Laura Mendoza',puntos:5}]}],resultados:{unidades:[{id_unidad:'u',nombre:'Diamante',puntos:40}],individual:[{id_usuario:f.users[1].id_usuario,nombre:'Ana Pérez',puntos:20}],destacados:[{id_usuario:f.users[1].id_usuario,nombre:'Ana Pérez'}]},anual:{unidades:[{id_unidad:'u',nombre:'Diamante',puntos:40}],individual:[]}};
+f.captura={id:'meeting-1',nombre:'Reunión regular',fecha:'2026-10-16',version:0,version_reunion:1,version_config:1,cerrada:false,criterios:structuredClone(criterios),integrantes:f.users.filter(u=>u.rol!=='directiva').map(u=>({id_usuario:u.id_usuario,nombre:u.nombres+' '+u.apellido,id_unidad:u.unidad,unidad:u.unidad||'Sin unidad',rol:u.rol,asistencia:'asistencia',cobra:u.rol!=='consejero',cumplidos:[],automaticos:[]})),extras:[]};f.captura.integrantes[0].asistencia=null;f.cp.periodo_cuota='periodo';f.cp.finanzas={periodos:[{id:'periodo'}],cargos:f.captura.integrantes.filter(u=>u.cobra).map(u=>({id_usuario:u.id_usuario,periodo:'periodo',importe:1000,pagado:0})),integrantes:f.captura.integrantes.filter(u=>u.cobra).map(u=>({...u,version:1})),ingresos:[]};}
+export async function obtenerCompetencia(reunion=null,desde=null,hasta=null,seccion='todo'){init();f.lecturas ||= [];f.lecturas.push({reunion,seccion});const p=structuredClone(f.cp);p.admin=f.actor===0;p.desde=desde||p.desde;p.hasta=hasta||p.hasta;p.captura=reunion?structuredClone(f.captura):null;p.historial_puntos=f.captura.integrantes.map(u=>({...u,reunion:'meeting-1',fecha:'2026-10-16',reunion_nombre:'Regular',puntos:5}));if(p.captura){p.captura.version_reunion=f.meeting.version;p.captura.guardada=f.captura.version>0;p.captura.puede_reabrir=!!f.captura.puntaje_cerrado;p.captura.cerrada ||= !!f.captura.puntaje_cerrado;}
+if(!p.admin){p.criterios=[];p.resultados.individual=[];p.anual=null;if(p.captura){p.captura.cerrada=true;p.captura.solo_lectura=true;p.captura.integrantes=p.captura.integrantes.filter(u=>u.id_unidad===f.users[f.actor].unidad);}}
+p.destacados_anual={destacados:p.resultados.destacados};p.destacados_periodo={destacados:p.resultados.destacados};p.periodo_actual=f.sinPeriodoActual?null:{nombre:'Octubre',desde:'2026-10-01',hasta:'2026-10-31',cerrado:!!f.periodoActualCerrado};if(f.sinPeriodo)p.periodo_captura=null;
+p.publicacion=f.cp.cortes.length||p.ciclo_finalizado?{nombre:p.ciclo_finalizado?'Ciclo 2026':'Octubre',desde:p.desde,hasta:p.hasta,anual:!!p.ciclo_finalizado,publicado_hasta:f.publicacionHasta||new Date(Date.now()+86400000).toISOString()}:null;
+if(p.publicacion)p.publicados={unidades:p.resultados.unidades,top_ordenado:[{id_usuario:f.users[1].id_usuario,nombre:'Ana Pérez',puntos:20}],consejeros:[{id_usuario:f.users[3].id_usuario,nombre:'Laura Mendoza',puntos:15}]};return p;}
+export async function guardarCompetencia(id,accion,datos){f.intentos ||= [];f.intentos.push({id,accion,datos});if(f.fallar){f.fallar=false;throw new Error('Sin confirmación');}if(f.actor!==0)throw new Error('Solo directiva');f.ultimaOperacion={id,accion,datos};if(['captura','unidad_integrada'].includes(accion)&&datos.version_reunion!==f.meeting.version)throw {code:'40001',message:'Cambió el pase'};if(['captura','unidad_integrada'].includes(accion)){f.captura.version++;for(const u of f.captura.integrantes)u.cumplidos=datos.integrantes.find(i=>i.id_usuario===u.id_usuario)?.cumplidos||u.cumplidos;f.captura.extras=datos.extras;f.cp.reuniones[0].guardada=true;if(accion==='unidad_integrada'){f.captura.unidades_guardadas=[...new Set([...(f.captura.unidades_guardadas||[]),datos.unidad])];for(const a of datos.asistencias)f.captura.integrantes.find(u=>u.id_usuario===a.id_usuario).asistencia=a.estado;f.meeting.version++;for(const pago of datos.pagos){f.cp.finanzas.ingresos.push(pago);f.cp.finanzas.integrantes.find(u=>u.id_usuario===pago.id_usuario).version++;f.cp.finanzas.cargos.find(u=>u.id_usuario===pago.id_usuario).pagado+=pago.importe;}}}if(accion==='cerrar_integrada'||accion==='cerrar_puntajes'||accion==='reabrir_puntajes'){f.captura.puntaje_cerrado=accion!=='reabrir_puntajes';f.captura.version++;f.cp.reuniones[0].puntaje_cerrado=f.captura.puntaje_cerrado;}if(accion==='criterios'){for(const k of datos.criterios){let v=f.cp.criterios.find(c=>c.id===k.id);if(v)Object.assign(v,k);else f.cp.criterios.push({...k,id:'nuevo',fuente:'manual'});}f.cp.version_config++;}if(accion==='finalizar_ciclo'){f.cp.ciclo_finalizado=true;f.captura.cerrada=true;}if(accion==='reabrir_ciclo'){f.cp.ciclo_finalizado=false;f.captura.cerrada=false;f.cp.cortes=[];}if(accion==='reabrir_corte'){f.cp.cortes=[];f.cp.periodos[0].corte=null;f.captura.cerrada=false;}if(accion==='periodo')f.cp.periodos.push({...datos,id:'periodo',corte:null});if(accion==='finalizar'){f.cp.periodos[0].corte='corte';f.cp.cortes.push({...f.cp.periodos[0],id:'corte'});f.captura.cerrada=true;}}
+`;
+const periodosMock=`const f=window.fixture;
+export async function obtenerPeriodosCiclo(id){const p=structuredClone(f.cp);p.vigente=id!=='anterior';p.id_ciclo=id||'ciclo';p.anio=p.vigente?2026:2025;p.ciclos=[{id_ciclo:'ciclo',anio:2026,es_activo:true},{id_ciclo:'anterior',anio:2025,es_activo:false}];p.integrantes=(p.vigente?f.users.slice(0,2):f.users.slice(2,3)).map(u=>({id_usuario:u.id_usuario,nombre:u.nombres+' '+u.apellido,rol:u.rol,activo:true,inscrito:true,fecha_incorporacion:p.anio+'-01-01',unidad:p.vigente?'Diamante':'Unidad histórica',clase:'Amigo'}));p.catalogo_integrantes=f.users.map(u=>({id_usuario:u.id_usuario,nombre:u.nombres+' '+u.apellido,activo_club:true}));if(!p.vigente)p.periodos=[];return p;}
+export async function consultarPeriodoArchivado(id){return previsualizarPeriodo(id);}
+
+export async function previsualizarPeriodo(id){const p=f.cp.periodos.find(p=>p.id===id);return {periodo:id,id_ciclo:'ciclo',nombre:p?.nombre||'Ciclo 2026',desde:p?.desde||'2026-01-01',hasta:p?.hasta||'2026-12-31',hasta_prevista:p?.hasta,anual:!id,anticipado:false,resultados:{...f.cp.resultados,consejeros:[]},ganadores:{},pendientes:[],puede_cerrar:!(!id&&f.cp.periodos.some(p=>!p.corte)),bloqueo:!id&&f.cp.periodos.some(p=>!p.corte)?'Cierra todos los periodos':null,revision:'preview'};}
+export async function obtenerNotificacionesResultados(){return structuredClone((f.notis||(f.cp?.ciclo_finalizado?[{id:'11111111-1111-4111-8111-111111111111',nombre:'Ciclo 2026',vigente:true,anual:true,creado_en:new Date().toISOString(),ganadores:{}}]:[])).map(p=>({...p,vista:!!f.vistos?.[f.actor+':'+p.id],leida:!!f.leidos?.[f.actor+':'+p.id]})));}
+export async function obtenerResultadoPublicado(id){return {...(f.notis?.find(p=>p.id===id)||{nombre:'Ciclo 2026',anual:true}),resultados:{individual:[{nombre:'Ana Pérez',puntos:20},{nombre:'Daniel Torres',puntos:20}],consejeros:[],unidades:[]}};}
+export async function marcarResultado(id,tipo){const key=f.actor+':'+id;const mapa=tipo==='aviso'?(f.vistos||={}):(f.leidos||={});if(tipo==='aviso'&&mapa[key])return false;mapa[key]=true;return true;}
+`;
+const publicaMock=`const f=window.fixture;f.solicitudes=[];f.publicos=[];
+export async function directivaPublicada(){return f.users.filter(u=>u.rol==='directiva').map(u=>({id_usuario:u.id_usuario,nombre:u.nombres+' '+u.apellido,cargo:f.publicos[0]?.cargo||'Directiva',telefono:f.publicos[0]?.telefono||'',url_foto:null}))}
+export function fotoPublica(){return null}
+export async function enviarSolicitud(d){f.solicitudes.push({...d,id:'solicitud',estado:'Pendiente',creado_en:new Date().toISOString()})}
+export async function listarSolicitudes(e){return f.solicitudes.filter(s=>!e||s.estado===e)}
+export async function resolverSolicitud(d){const s=f.solicitudes.find(s=>s.id===d.p_solicitud);s.estado=d.p_accion==='Aceptar'?'Aceptada':'Rechazada';s.id_usuario=d.p_accion==='Aceptar'?'nuevo-perfil':null;return s.id_usuario}
+export async function directivaEditable(){return [{id_usuario:f.users[0].id_usuario,nombre:'Ezequiel Morales',cargo:'Director',telefono:'',visible:false}]}
+export async function publicarDirectivo(d){f.publicos=[{nombre:'Ezequiel Morales',cargo:d.p_cargo,telefono:d.p_telefono,visible:true}]}
+export async function subirFotoPublica(){return 'foto.webp'}
+`;
+const mocks={'/js/services/publica.js':publicaMock,'/js/services/organizacion.js':`export async function guardarOrganizacion(accion,datos){window.fixture.cicloCreado={accion,datos};}export async function obtenerOrganizacion(){return {};}`, '/js/services/periodos.js':periodosMock,'/js/services/cuotas.js':`export async function verificarCuenta(id){if(id!=='auth-'+window.fixture.actor)throw new Error('Cuenta incorrecta');}export async function enviarCuota(o){window.fixture.ultimoAbono=o;}export async function obtenerCuotas(){return {epoca:'epoca',id_ciclo:'ciclo',periodos:[],cargos:[],integrantes:[{id_usuario:'d0000000-0000-4000-8000-000000000003',nombre:'Ana Pérez',unidad:'Diamante',id_unidad:'u',version:1,saldo:0}],ingresos:[],aplicaciones:[],bitacora:[]};}`, '/js/services/competencia.js':competencia+`export async function obtenerPublicacion(){return window.fixture.cp?.cortes.length?{nombre:'Octubre',publicado_hasta:new Date(Date.now()+86400000).toISOString()}:null;}export async function obtenerPuntajeUnidad(){return null;}export async function obtenerPuntajePerfil(){return {nombre:'Octubre',desde:'2026-10-01',hasta:'2026-10-16',puntos:20};}`,'/js/services/asistencias.js':attendance,'/js/lib/supabase.js':lib,'/js/services/auth.js':auth,'/js/services/catalogo.js':catalogo,'/js/services/integrantes-admin.js':admin};
+const server=http.createServer((req,res)=>{
+ let url=new URL(req.url,'http://localhost').pathname;
+ if(url==='/sw.js'){res.statusCode=404;return res.end();}
+ if(mocks[url]){res.setHeader('Content-Type','text/javascript');return res.end(mocks[url]);}
+ const p=path.join(root,url==='/'?'index.html':url);
+ if(!p.startsWith(root)||!fs.existsSync(p)){res.statusCode=404;return res.end('missing');}
+ let data=fs.readFileSync(p);if(p.endsWith('.html'))data=data.toString().replace(/<script(?: defer)? src="[^"]*supabase[^>]+><\/script>/,'<script>'+setup+'</script>');
+ res.setHeader('Content-Type',p.endsWith('.html')?'text/html':p.endsWith('.css')?'text/css':p.endsWith('.js')?'text/javascript':'image/png');res.end(data);
+});
+await new Promise(r=>server.listen(8100,'127.0.0.1',r));
+const chrome=spawn(chromium(),['--headless','--no-sandbox','--disable-dev-shm-usage','--remote-debugging-port=9240','--user-data-dir='+temporary('naar-competencia-chrome-'),'about:blank'],{stdio:'ignore',windowsHide:true});
+let pages;
+for(let i=0;i<100;i++){try{pages=await (await fetch('http://127.0.0.1:9240/json')).json();break;}catch{await new Promise(r=>setTimeout(r,100));}}
+const ws=new WebSocket(pages[0].webSocketDebuggerUrl);await new Promise(r=>ws.on('open',r));let seq=0;const jobs=new Map();
+ws.on('message',raw=>{const m=JSON.parse(raw);if(m.id){const j=jobs.get(m.id);jobs.delete(m.id);m.error?j.reject(m.error):j.resolve(m.result)}else if(m.method==='Page.javascriptDialogOpening')void send('Page.handleJavaScriptDialog',{accept:true,promptText:'Motivo de prueba'})});
+function send(method,params={}){return new Promise((resolve,reject)=>{const id=++seq;jobs.set(id,{resolve,reject});ws.send(JSON.stringify({id,method,params}))})}
+async function evaluate(expression){const r=await send('Runtime.evaluate',{expression,awaitPromise:true,returnByValue:true,userGesture:true});if(r.exceptionDetails)throw new Error(JSON.stringify(r.exceptionDetails));return r.result.value;}
+async function waitFor(expr){for(let i=0;i<100;i++){try{if(await evaluate(expr))return;}catch(e){if(!e.message.includes('Cannot read properties of null'))throw e;}await new Promise(r=>setTimeout(r,40));}throw new Error('Timeout: '+expr)}
+async function shot(name){await new Promise(r=>setTimeout(r,220));const r=await send('Page.captureScreenshot',{format:'png'});fs.writeFileSync(output+'/'+name+'.png',Buffer.from(r.data,'base64'))}
+
+try{
+await send('Page.enable');await send('Runtime.enable');
+await send('Emulation.setDeviceMetricsOverride',{width:1440,height:1000,deviceScaleFactor:1,mobile:false});
+await send('Page.navigate',{url:'http://127.0.0.1:8100/'});
+await waitFor("document.getElementById('portadaPublica')&&!document.getElementById('portadaPublica').hidden");
+assert.equal(await evaluate("document.getElementById('panelLogin').hidden"),true);
+await shot('portada-desktop');
+await evaluate("location.hash='publica-identidad'");await shot('identidad-desktop');
+assert.equal(await evaluate("document.querySelectorAll('.lp-ley li').length"),8);
+assert.equal(await evaluate("document.querySelectorAll('.lp-legion li').length"),6);
+assert.equal(await evaluate("document.querySelector('.lp-hero h1').textContent"),'Naar-Shalem');
+assert.equal(await evaluate("document.querySelectorAll('#lpDirectivos article').length"),1);
+assert.equal(await evaluate("!!document.querySelector('#lpDirectivos .lp-avatar svg')"),true);
+await evaluate("location.hash='publica-directiva'");await shot('directiva-perfiles');
+await evaluate("location.hash='publica-galeria'");await shot('galeria-desktop');
+assert.equal(await evaluate("document.querySelectorAll('.lp-fotos img[loading=lazy]').length"),7);
+await evaluate("location.hash='publica-contacto'");
+await evaluate("var f=document.getElementById('lpSolicitud');Object.entries({nombre_tutor:'María Pérez',nombre_menor:'Ana Pérez',edad:12,telefono:'2291234567',correo:'tutor@example.com',mensaje:'Quisiera información'}).forEach(([k,v])=>f.elements[k].value=v);f.requestSubmit()");
+assert.equal(await evaluate("fixture.solicitudes.length"),0);
+await evaluate("document.querySelector('[data-privacidad]').click()");
+assert.equal(await evaluate("document.getElementById('lpPrivacidad').open"),true);
+await evaluate("document.getElementById('lpCerrarPrivacidad').click();document.getElementById('lpSolicitud').elements.privacidad_aceptada.checked=true;document.getElementById('lpSolicitud').requestSubmit()");
+await waitFor("document.getElementById('lpRespuesta').textContent.includes('¡Gracias!')");
+assert.equal(await evaluate("fixture.solicitudes[0].privacidad_aceptada"),true);
+assert.equal(await evaluate("fixture.solicitudes[0].privacidad_version"),'2026-11-15');
+assert.equal(await evaluate("fixture.solicitudes.length"),1);
+await shot('solicitud-confirmada');
+await evaluate("location.hash='login'");await waitFor("!document.getElementById('panelLogin').hidden");
+assert.equal(await evaluate("document.getElementById('portadaPublica').hidden"),true);
+await evaluate("fixture.emit(0)");await waitFor("!document.getElementById('inicio').hidden");
+await evaluate("location.hash='administracion/solicitudes'");await waitFor("document.querySelector('#soLista article')");
+await shot('bandeja-directiva');
+await evaluate("document.querySelector('#soLista button').click()");
+await waitFor("document.getElementById('soDialogo').open");
+await evaluate("document.getElementById('soAceptar').elements.nombres.value='Ana';document.getElementById('soAceptar').elements.apellido.value='Pérez';document.getElementById('soAceptar').requestSubmit()");
+await waitFor("fixture.solicitudes[0].estado==='Aceptada'&&!document.getElementById('soDialogo').open");
+await evaluate("document.querySelector('.so-contactos').open=true;var f=document.querySelector('#soDirectiva form');f.elements.telefono.value='2291234567';f.requestSubmit()");
+await waitFor("fixture.publicos.length===1");
+await shot('contactos-directiva');
+await evaluate("fixture.emit(1)");await waitFor("document.getElementById('vistaSolicitudes').hidden");
+await evaluate("fixture.listener('SIGNED_OUT',null);location.hash='publica-inicio'");await waitFor("!document.getElementById('portadaPublica').hidden");
+await send('Emulation.setDeviceMetricsOverride',{width:390,height:844,deviceScaleFactor:1,mobile:true});
+await shot('portada-mobile');
+assert.equal(await evaluate("document.documentElement.scrollWidth<=innerWidth"),true);
+await evaluate("document.getElementById('lpMenu').click()");
+assert.equal(await evaluate("document.getElementById('lpMenu').getAttribute('aria-expanded')"),'true');
+await evaluate("document.querySelector('.lp-header-acciones a[href=\"#publica-contacto\"]').click()");await shot('contacto-mobile');
+assert.equal(await evaluate("document.documentElement.scrollWidth<=innerWidth"),true);
+console.log('Portada UI OK: entrada pública, login, móvil, formulario, gestión exclusiva Directiva, aceptación y publicación de contactos. Capturas: '+output);
+}catch(e){console.error(await evaluate('document.body.innerText'));await shot('error');throw e;}finally{ws.close();chrome.kill();server.close();}

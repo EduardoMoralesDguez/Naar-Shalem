@@ -1,4 +1,4 @@
--- Naar-Shalem: instalación NUEVA, estado final de 001–030.
+-- Naar-Shalem: instalación NUEVA, estado final de 001–032.
 -- Generado desde catálogos PostgreSQL por scripts/consolidar-schema.mjs.
 -- No ejecutar sobre una instalación existente. No incluye personas ni movimientos de prueba.
 -- Supabase proporciona auth.uid(), auth.users, roles anon/authenticated y Storage.
@@ -213,6 +213,14 @@ CREATE TABLE "privado"."cuota_periodos" (
   "hora" time without time zone NOT NULL
 );
 
+CREATE TABLE "privado"."directiva_publica" (
+  "id_usuario" uuid NOT NULL,
+  "cargo" character varying(80) NOT NULL,
+  "telefono" character varying(20) NOT NULL,
+  "foto_path" text,
+  "visible" boolean NOT NULL
+);
+
 CREATE TABLE "privado"."historial_asistencias" (
   "id_evento" uuid NOT NULL,
   "id_asistencia" uuid NOT NULL,
@@ -384,6 +392,25 @@ CREATE TABLE "public"."especialidades" (
   "id_especialidad" uuid NOT NULL,
   "nombre" character varying(100) NOT NULL,
   "url_imagen" character varying(500) NOT NULL
+);
+
+CREATE TABLE "public"."solicitudes_ingreso" (
+  "id" uuid NOT NULL,
+  "nombre_tutor" character varying(150) NOT NULL,
+  "nombre_menor" character varying(200) NOT NULL,
+  "edad" smallint NOT NULL,
+  "telefono" character varying(20) NOT NULL,
+  "correo" character varying(254) NOT NULL,
+  "mensaje" character varying(2000) NOT NULL,
+  "sitio_web" text NOT NULL,
+  "estado" text NOT NULL,
+  "creado_en" timestamp with time zone NOT NULL,
+  "resuelto_en" timestamp with time zone,
+  "resuelto_por" uuid,
+  "id_usuario" uuid,
+  "privacidad_aceptada" boolean,
+  "privacidad_version" text,
+  "privacidad_aceptada_en" timestamp with time zone
 );
 
 CREATE TABLE "public"."unidades" (
@@ -1728,6 +1755,34 @@ BEGIN
 END;
 $function$;
 
+CREATE OR REPLACE FUNCTION public.admin_contacto_directiva(p_usuario uuid, p_cargo text, p_telefono text)
+ RETURNS void
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+BEGIN
+ IF NOT privado.es_directiva() THEN RAISE EXCEPTION 'Solo Directiva.' USING ERRCODE='42501'; END IF;
+ IF NOT EXISTS(SELECT 1 FROM public.usuarios u JOIN privado.cuentas_miembros c USING(id_usuario)
+ WHERE u.id_usuario=p_usuario AND u.rol='directiva' AND u.es_activo) THEN
+ RAISE EXCEPTION 'Elige un directivo con cuenta vinculada.' USING ERRCODE='22023'; END IF;
+ IF coalesce(length(btrim(p_cargo)),0) NOT BETWEEN 2 AND 80 THEN RAISE EXCEPTION 'Revisa el cargo.' USING ERRCODE='22023'; END IF;
+ INSERT INTO privado.directiva_publica(id_usuario,cargo,telefono,visible)
+ VALUES(p_usuario,btrim(p_cargo),btrim(p_telefono),true)
+ ON CONFLICT(id_usuario) DO UPDATE SET cargo=excluded.cargo,telefono=excluded.telefono,visible=true;
+END $function$;
+
+CREATE OR REPLACE FUNCTION public.admin_directiva_publica()
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ STABLE SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+BEGIN
+ IF NOT privado.es_directiva() THEN RAISE EXCEPTION 'Solo Directiva.' USING ERRCODE='42501'; END IF;
+ RETURN public.directiva_publicada();
+END $function$;
+
 CREATE OR REPLACE FUNCTION public.admin_estado_integrante(p_id_usuario uuid, p_version bigint, p_activo boolean)
  RETURNS void
  LANGUAGE plpgsql
@@ -2003,6 +2058,48 @@ BEGIN
   RETURN p_id_usuario;
 END;
 $function$;
+
+CREATE OR REPLACE FUNCTION public.admin_publicar_directivo(p_usuario uuid, p_cargo text, p_telefono text, p_foto text, p_visible boolean)
+ RETURNS void
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+BEGIN
+ IF NOT privado.es_directiva() THEN RAISE EXCEPTION 'Solo Directiva.' USING ERRCODE='42501'; END IF;
+ IF NOT EXISTS(SELECT 1 FROM public.usuarios WHERE id_usuario=p_usuario AND rol='directiva' AND es_activo) THEN
+ RAISE EXCEPTION 'Elige un directivo activo.' USING ERRCODE='22023'; END IF;
+ IF length(btrim(p_cargo)) NOT BETWEEN 2 AND 80 THEN RAISE EXCEPTION 'Revisa el cargo.' USING ERRCODE='22023'; END IF;
+ IF p_foto IS NOT NULL AND (split_part(p_foto,'/',1)<>p_usuario::text OR NOT EXISTS(
+ SELECT 1 FROM storage.objects WHERE bucket_id='directiva-publica' AND name=p_foto)) THEN
+ RAISE EXCEPTION 'La foto no pertenece al directivo.' USING ERRCODE='22023'; END IF;
+ INSERT INTO privado.directiva_publica(id_usuario,cargo,telefono,foto_path,visible)
+ VALUES(p_usuario,btrim(p_cargo),btrim(p_telefono),p_foto,p_visible)
+ ON CONFLICT(id_usuario) DO UPDATE SET cargo=excluded.cargo,telefono=excluded.telefono,foto_path=excluded.foto_path,visible=excluded.visible;
+END $function$;
+
+CREATE OR REPLACE FUNCTION public.admin_resolver_solicitud(p_solicitud uuid, p_accion text, p_nombres text DEFAULT NULL::text, p_apellido text DEFAULT NULL::text)
+ RETURNS uuid
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+DECLARE s public.solicitudes_ingreso%ROWTYPE; miembro uuid;
+BEGIN
+ IF NOT privado.es_directiva() THEN RAISE EXCEPTION 'Solo Directiva puede gestionar solicitudes.' USING ERRCODE='42501'; END IF;
+ SELECT * INTO s FROM public.solicitudes_ingreso WHERE id=p_solicitud FOR UPDATE;
+ IF NOT FOUND THEN RAISE EXCEPTION 'Solicitud inexistente.' USING ERRCODE='22023'; END IF;
+ IF p_accion NOT IN ('Aceptar','Rechazar') OR p_accion IS NULL THEN RAISE EXCEPTION 'Acción inválida.' USING ERRCODE='22023'; END IF;
+ IF s.estado<>'Pendiente' THEN RETURN s.id_usuario; END IF;
+ IF p_accion='Aceptar' THEN
+ miembro:=gen_random_uuid();
+ PERFORM public.admin_guardar_integrante(miembro,NULL,p_nombres,p_apellido,'conquistador',NULL,NULL,NULL);
+ UPDATE privado.usuarios_contacto SET nombre_tutor=s.nombre_tutor,celular_tutor=s.telefono WHERE id_usuario=miembro;
+ END IF;
+ UPDATE public.solicitudes_ingreso SET estado=CASE WHEN p_accion='Aceptar' THEN 'Aceptada' ELSE 'Rechazada' END,
+ resuelto_en=now(),resuelto_por=(SELECT id_usuario FROM privado.cuentas_miembros WHERE auth_id=auth.uid()),id_usuario=miembro WHERE id=s.id;
+ RETURN miembro;
+END $function$;
 
 CREATE OR REPLACE FUNCTION public.asistencia_operar(p_operacion uuid, p_epoca uuid, p_id uuid, p_version bigint, p_accion text, p_datos jsonb DEFAULT '{}'::jsonb)
  RETURNS void
@@ -2457,6 +2554,20 @@ DECLARE p JSONB; BEGIN
  RETURN CASE WHEN privado.es_directiva() THEN p ELSE jsonb_build_object('porcentaje',p->'porcentaje') END;
 END $function$;
 
+CREATE OR REPLACE FUNCTION public.directiva_publicada()
+ RETURNS jsonb
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+ SELECT coalesce(jsonb_agg(jsonb_build_object('id_usuario',u.id_usuario,'nombre',u.nombres||' '||u.apellido,
+ 'cargo',coalesce(d.cargo,'Directiva'),'telefono',coalesce(d.telefono,''),'foto_path',u.foto_path,'url_foto',u.url_foto)
+ ORDER BY coalesce(d.cargo,'Directiva'),u.nombres),'[]')
+ FROM public.usuarios u LEFT JOIN privado.directiva_publica d USING(id_usuario)
+ WHERE u.es_activo AND u.rol='directiva'
+ AND EXISTS(SELECT 1 FROM privado.cuentas_miembros c WHERE c.id_usuario=u.id_usuario);
+$function$;
+
 CREATE OR REPLACE FUNCTION public.directorio_completo()
  RETURNS TABLE(id_usuario uuid, nombres text, apellido text, rol text, unidad text, clase text, url_foto text, foto_path text, es_activo boolean, es_directiva boolean, cobra_cuotas boolean, color_clase text)
  LANGUAGE sql
@@ -2541,6 +2652,16 @@ AS $function$
           AND c.es_activo
       )
     );
+$function$;
+
+CREATE OR REPLACE FUNCTION public.es_foto_directiva_publica(p_path text)
+ RETURNS boolean
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+ SELECT EXISTS(SELECT 1 FROM public.usuarios u JOIN privado.cuentas_miembros c USING(id_usuario)
+ WHERE u.rol='directiva' AND u.es_activo AND u.foto_path=p_path AND p_path IS NOT NULL);
 $function$;
 
 CREATE OR REPLACE FUNCTION public.especialidades_visibles(p_id_usuario uuid)
@@ -3559,6 +3680,12 @@ ALTER TABLE "privado"."cuota_periodos" ALTER COLUMN "nombre" SET DEFAULT 'Cobro 
 
 ALTER TABLE "privado"."cuota_periodos" ALTER COLUMN "hora" SET DEFAULT '09:00:00'::time without time zone;
 
+ALTER TABLE "privado"."directiva_publica" ALTER COLUMN "cargo" SET DEFAULT 'Directiva'::character varying;
+
+ALTER TABLE "privado"."directiva_publica" ALTER COLUMN "telefono" SET DEFAULT ''::character varying;
+
+ALTER TABLE "privado"."directiva_publica" ALTER COLUMN "visible" SET DEFAULT false;
+
 ALTER TABLE "privado"."historial_asistencias" ALTER COLUMN "id_evento" SET DEFAULT gen_random_uuid();
 
 ALTER TABLE "privado"."historial_asistencias" ALTER COLUMN "creado_en" SET DEFAULT now();
@@ -3628,6 +3755,18 @@ ALTER TABLE "public"."cuotas" ALTER COLUMN "id_cuota" SET DEFAULT gen_random_uui
 ALTER TABLE "public"."cuotas" ALTER COLUMN "monto_pagado" SET DEFAULT 0;
 
 ALTER TABLE "public"."especialidades" ALTER COLUMN "id_especialidad" SET DEFAULT gen_random_uuid();
+
+ALTER TABLE "public"."solicitudes_ingreso" ALTER COLUMN "id" SET DEFAULT gen_random_uuid();
+
+ALTER TABLE "public"."solicitudes_ingreso" ALTER COLUMN "mensaje" SET DEFAULT ''::character varying;
+
+ALTER TABLE "public"."solicitudes_ingreso" ALTER COLUMN "sitio_web" SET DEFAULT ''::text;
+
+ALTER TABLE "public"."solicitudes_ingreso" ALTER COLUMN "estado" SET DEFAULT 'Pendiente'::text;
+
+ALTER TABLE "public"."solicitudes_ingreso" ALTER COLUMN "creado_en" SET DEFAULT now();
+
+ALTER TABLE "public"."solicitudes_ingreso" ALTER COLUMN "privacidad_aceptada_en" SET DEFAULT now();
 
 ALTER TABLE "public"."unidades" ALTER COLUMN "id_unidad" SET DEFAULT gen_random_uuid();
 
@@ -3721,6 +3860,10 @@ ALTER TABLE "privado"."cuota_periodos" ADD CONSTRAINT "cuota_periodos_importe_ch
 
 ALTER TABLE "privado"."cuota_periodos" ADD CONSTRAINT "cuota_periodos_pkey" PRIMARY KEY (id);
 
+ALTER TABLE "privado"."directiva_publica" ADD CONSTRAINT "directiva_publica_pkey" PRIMARY KEY (id_usuario);
+
+ALTER TABLE "privado"."directiva_publica" ADD CONSTRAINT "directiva_publica_telefono_check" CHECK (telefono::text = ''::text OR telefono::text ~ '^\+?[0-9 ()-]{7,20}$'::text AND length(regexp_replace(telefono::text, '[^0-9]'::text, ''::text, 'g'::text)) >= 7 AND length(regexp_replace(telefono::text, '[^0-9]'::text, ''::text, 'g'::text)) <= 15);
+
 ALTER TABLE "privado"."historial_asistencias" ADD CONSTRAINT "historial_asistencias_pkey" PRIMARY KEY (id_evento);
 
 ALTER TABLE "privado"."historial_calendario" ADD CONSTRAINT "historial_calendario_pkey" PRIMARY KEY (id);
@@ -3789,6 +3932,24 @@ ALTER TABLE "public"."especialidades" ADD CONSTRAINT "especialidades_nombre_key"
 
 ALTER TABLE "public"."especialidades" ADD CONSTRAINT "especialidades_pkey" PRIMARY KEY (id_especialidad);
 
+ALTER TABLE "public"."solicitudes_ingreso" ADD CONSTRAINT "solicitudes_ingreso_correo_check" CHECK (correo::text ~ '^[^[:space:]@]+@[^[:space:]@]+\.[^[:space:]@]+$'::text);
+
+ALTER TABLE "public"."solicitudes_ingreso" ADD CONSTRAINT "solicitudes_ingreso_edad_check" CHECK (edad >= 1 AND edad <= 99);
+
+ALTER TABLE "public"."solicitudes_ingreso" ADD CONSTRAINT "solicitudes_ingreso_estado_check" CHECK (estado = ANY (ARRAY['Pendiente'::text, 'Aceptada'::text, 'Rechazada'::text]));
+
+ALTER TABLE "public"."solicitudes_ingreso" ADD CONSTRAINT "solicitudes_ingreso_id_usuario_key" UNIQUE (id_usuario);
+
+ALTER TABLE "public"."solicitudes_ingreso" ADD CONSTRAINT "solicitudes_ingreso_nombre_menor_check" CHECK (length(btrim(nombre_menor::text)) >= 2 AND length(btrim(nombre_menor::text)) <= 200);
+
+ALTER TABLE "public"."solicitudes_ingreso" ADD CONSTRAINT "solicitudes_ingreso_nombre_tutor_check" CHECK (length(btrim(nombre_tutor::text)) >= 2 AND length(btrim(nombre_tutor::text)) <= 150);
+
+ALTER TABLE "public"."solicitudes_ingreso" ADD CONSTRAINT "solicitudes_ingreso_pkey" PRIMARY KEY (id);
+
+ALTER TABLE "public"."solicitudes_ingreso" ADD CONSTRAINT "solicitudes_ingreso_sitio_web_check" CHECK (sitio_web = ''::text);
+
+ALTER TABLE "public"."solicitudes_ingreso" ADD CONSTRAINT "solicitudes_ingreso_telefono_check" CHECK (telefono::text ~ '^\+?[0-9 ()-]{7,20}$'::text AND length(regexp_replace(telefono::text, '[^0-9]'::text, ''::text, 'g'::text)) >= 7 AND length(regexp_replace(telefono::text, '[^0-9]'::text, ''::text, 'g'::text)) <= 15);
+
 ALTER TABLE "public"."unidades" ADD CONSTRAINT "unidades_pkey" PRIMARY KEY (id_unidad);
 
 ALTER TABLE "public"."usuarios" ADD CONSTRAINT "usuarios_pkey" PRIMARY KEY (id_usuario);
@@ -3855,6 +4016,8 @@ ALTER TABLE "privado"."cuota_periodos" ADD CONSTRAINT "cuota_periodos_actividad_
 
 ALTER TABLE "privado"."cuota_periodos" ADD CONSTRAINT "cuota_periodos_id_ciclo_fkey" FOREIGN KEY (id_ciclo) REFERENCES ciclos(id_ciclo);
 
+ALTER TABLE "privado"."directiva_publica" ADD CONSTRAINT "directiva_publica_id_usuario_fkey" FOREIGN KEY (id_usuario) REFERENCES usuarios(id_usuario) ON DELETE CASCADE;
+
 ALTER TABLE "privado"."historial_asistencias" ADD CONSTRAINT "historial_asistencias_id_asistencia_fkey" FOREIGN KEY (id_asistencia) REFERENCES asistencias(id_asistencia);
 
 ALTER TABLE "privado"."inscripcion_tramos" ADD CONSTRAINT "inscripcion_tramos_id_usuario_id_ciclo_fkey" FOREIGN KEY (id_usuario, id_ciclo) REFERENCES privado.inscripciones(id_usuario, id_ciclo);
@@ -3899,6 +4062,10 @@ ALTER TABLE "public"."cuotas" ADD CONSTRAINT "cuotas_id_ciclo_fkey" FOREIGN KEY 
 
 ALTER TABLE "public"."cuotas" ADD CONSTRAINT "cuotas_id_usuario_fkey" FOREIGN KEY (id_usuario) REFERENCES usuarios(id_usuario);
 
+ALTER TABLE "public"."solicitudes_ingreso" ADD CONSTRAINT "solicitudes_ingreso_id_usuario_fkey" FOREIGN KEY (id_usuario) REFERENCES usuarios(id_usuario);
+
+ALTER TABLE "public"."solicitudes_ingreso" ADD CONSTRAINT "solicitudes_ingreso_resuelto_por_fkey" FOREIGN KEY (resuelto_por) REFERENCES usuarios(id_usuario);
+
 ALTER TABLE "public"."unidades" ADD CONSTRAINT "unidades_id_ciclo_fkey" FOREIGN KEY (id_ciclo) REFERENCES ciclos(id_ciclo);
 
 ALTER TABLE "public"."usuarios" ADD CONSTRAINT "usuarios_id_ciclo_fkey" FOREIGN KEY (id_ciclo) REFERENCES ciclos(id_ciclo) ON DELETE SET NULL;
@@ -3929,6 +4096,8 @@ CREATE UNIQUE INDEX asistencia_por_reunion ON public.asistencias USING btree (id
 
 CREATE UNIQUE INDEX un_ciclo_activo ON public.ciclos USING btree (es_activo) WHERE es_activo;
 
+CREATE INDEX solicitudes_estado_fecha ON public.solicitudes_ingreso USING btree (estado, creado_en DESC);
+
 CREATE VIEW "privado"."convocados_asistencia" AS  SELECT c.reunion,
     c.id_usuario,
     c.id_unidad,
@@ -3958,83 +4127,89 @@ INSERT INTO public.especialidades ("id_especialidad","nombre","url_imagen") VALU
 
 INSERT INTO privado.competencia_config ("id","version","justificados") VALUES ('true','1','true');
 
-INSERT INTO privado.competencia_criterios ("id","nombre","fuente","valor","activo","solo_conquistadores") VALUES ('2eb533b4-286d-4be9-8f62-76703f34f51b','Biblia','manual','5','true','false');
+INSERT INTO privado.competencia_criterios ("id","nombre","fuente","valor","activo","solo_conquistadores") VALUES ('74c0e966-8556-4b34-b238-f4e6541defad','Biblia','manual','5','true','false');
 
-INSERT INTO privado.competencia_criterios ("id","nombre","fuente","valor","activo","solo_conquistadores") VALUES ('9c76002b-5226-41cd-9019-c1a4505c53ef','Puntualidad','manual','5','true','false');
+INSERT INTO privado.competencia_criterios ("id","nombre","fuente","valor","activo","solo_conquistadores") VALUES ('0e663ab4-f57f-44d8-bdb0-9a794d98e0d2','Puntualidad','manual','5','true','false');
 
-INSERT INTO privado.competencia_criterios ("id","nombre","fuente","valor","activo","solo_conquistadores") VALUES ('305df5e4-f0c6-4380-8399-427ce9669e82','Versículo','manual','5','true','false');
+INSERT INTO privado.competencia_criterios ("id","nombre","fuente","valor","activo","solo_conquistadores") VALUES ('159a1249-81f0-47e1-9ae7-bd29b7f0e860','Versículo','manual','5','true','false');
 
-INSERT INTO privado.competencia_criterios ("id","nombre","fuente","valor","activo","solo_conquistadores") VALUES ('b67f049b-42cb-4726-a075-0d299773eca3','Limpieza','manual','5','true','false');
+INSERT INTO privado.competencia_criterios ("id","nombre","fuente","valor","activo","solo_conquistadores") VALUES ('75a77dab-26e0-4b24-8fe4-97d7269afa83','Limpieza','manual','5','true','false');
 
-INSERT INTO privado.competencia_criterios ("id","nombre","fuente","valor","activo","solo_conquistadores") VALUES ('e5ab00e6-d5ad-439e-b042-cf4633f0627d','Asistencia','asistencia','5','true','false');
+INSERT INTO privado.competencia_criterios ("id","nombre","fuente","valor","activo","solo_conquistadores") VALUES ('400097c2-fa51-4bac-aa0d-fbd4928d134d','Asistencia','asistencia','5','true','false');
 
-INSERT INTO privado.competencia_criterios ("id","nombre","fuente","valor","activo","solo_conquistadores") VALUES ('7655e285-7cb7-45cf-9bb7-4c57c43b0cc8','Cuota','cuota','5','true','false');
+INSERT INTO privado.competencia_criterios ("id","nombre","fuente","valor","activo","solo_conquistadores") VALUES ('0b7c5cb7-4606-412c-8adb-9489ee40a148','Cuota','cuota','5','true','false');
 
-INSERT INTO privado.competencia_criterios ("id","nombre","fuente","valor","activo","solo_conquistadores") VALUES ('d4751d78-80d7-43ae-8459-56670a753fdb','Cuadernillo','manual','5','true','true');
+INSERT INTO privado.competencia_criterios ("id","nombre","fuente","valor","activo","solo_conquistadores") VALUES ('1e5152e9-9f0b-4938-9e14-f1d5fb6d187a','Cuadernillo','manual','5','true','true');
 
-INSERT INTO privado.migraciones ("version","aplicada_en") VALUES ('001_cuentas_y_datos_privados','2026-11-15T08:51:44.9-06:00');
+INSERT INTO privado.migraciones ("version","aplicada_en") VALUES ('001_cuentas_y_datos_privados','2026-11-15T15:02:40.856-06:00');
 
-INSERT INTO privado.migraciones ("version","aplicada_en") VALUES ('002_login_rls','2026-11-15T08:51:44.941-06:00');
+INSERT INTO privado.migraciones ("version","aplicada_en") VALUES ('002_login_rls','2026-11-15T15:02:40.898-06:00');
 
-INSERT INTO privado.migraciones ("version","aplicada_en") VALUES ('003_directorio_compartido','2026-11-15T08:51:45-06:00');
+INSERT INTO privado.migraciones ("version","aplicada_en") VALUES ('003_directorio_compartido','2026-11-15T15:02:40.946-06:00');
 
-INSERT INTO privado.migraciones ("version","aplicada_en") VALUES ('004_administrar_integrantes','2026-11-15T08:51:45.005-06:00');
+INSERT INTO privado.migraciones ("version","aplicada_en") VALUES ('004_administrar_integrantes','2026-11-15T15:02:40.952-06:00');
 
-INSERT INTO privado.migraciones ("version","aplicada_en") VALUES ('005_portal_y_fotos','2026-11-15T08:51:45.017-06:00');
+INSERT INTO privado.migraciones ("version","aplicada_en") VALUES ('005_portal_y_fotos','2026-11-15T15:02:40.958-06:00');
 
-INSERT INTO privado.migraciones ("version","aplicada_en") VALUES ('006_asistencias','2026-11-15T08:51:45.028-06:00');
+INSERT INTO privado.migraciones ("version","aplicada_en") VALUES ('006_asistencias','2026-11-15T15:02:40.964-06:00');
 
-INSERT INTO privado.migraciones ("version","aplicada_en") VALUES ('007_reuniones','2026-11-15T08:51:45.038-06:00');
+INSERT INTO privado.migraciones ("version","aplicada_en") VALUES ('007_reuniones','2026-11-15T15:02:40.972-06:00');
 
-INSERT INTO privado.migraciones ("version","aplicada_en") VALUES ('008_matriz_asistencias','2026-11-15T08:51:45.068-06:00');
+INSERT INTO privado.migraciones ("version","aplicada_en") VALUES ('008_matriz_asistencias','2026-11-15T15:02:40.992-06:00');
 
-INSERT INTO privado.migraciones ("version","aplicada_en") VALUES ('009_pases_por_reunion','2026-11-15T08:51:45.075-06:00');
+INSERT INTO privado.migraciones ("version","aplicada_en") VALUES ('009_pases_por_reunion','2026-11-15T15:02:40.999-06:00');
 
-INSERT INTO privado.migraciones ("version","aplicada_en") VALUES ('010_cuotas','2026-11-15T08:51:45.097-06:00');
+INSERT INTO privado.migraciones ("version","aplicada_en") VALUES ('010_cuotas','2026-11-15T15:02:41.017-06:00');
 
-INSERT INTO privado.migraciones ("version","aplicada_en") VALUES ('011_calendario','2026-11-15T08:51:45.128-06:00');
+INSERT INTO privado.migraciones ("version","aplicada_en") VALUES ('011_calendario','2026-11-15T15:02:41.044-06:00');
 
-INSERT INTO privado.migraciones ("version","aplicada_en") VALUES ('012_tipos_actividades','2026-11-15T08:51:45.144-06:00');
+INSERT INTO privado.migraciones ("version","aplicada_en") VALUES ('012_tipos_actividades','2026-11-15T15:02:41.055-06:00');
 
-INSERT INTO privado.migraciones ("version","aplicada_en") VALUES ('013_cierre_cuotas','2026-11-15T08:51:45.168-06:00');
+INSERT INTO privado.migraciones ("version","aplicada_en") VALUES ('013_cierre_cuotas','2026-11-15T15:02:41.077-06:00');
 
-INSERT INTO privado.migraciones ("version","aplicada_en") VALUES ('014_organizacion','2026-11-15T08:51:45.178-06:00');
+INSERT INTO privado.migraciones ("version","aplicada_en") VALUES ('014_organizacion','2026-11-15T15:02:41.086-06:00');
 
-INSERT INTO privado.migraciones ("version","aplicada_en") VALUES ('015_perfiles_unidades','2026-11-15T08:51:45.197-06:00');
+INSERT INTO privado.migraciones ("version","aplicada_en") VALUES ('015_perfiles_unidades','2026-11-15T15:02:41.102-06:00');
 
-INSERT INTO privado.migraciones ("version","aplicada_en") VALUES ('016_asistencias_offline_colores','2026-11-15T08:51:45.201-06:00');
+INSERT INTO privado.migraciones ("version","aplicada_en") VALUES ('016_asistencias_offline_colores','2026-11-15T15:02:41.105-06:00');
 
-INSERT INTO privado.migraciones ("version","aplicada_en") VALUES ('017_altas_reuniones_pendientes','2026-11-15T08:51:45.21-06:00');
+INSERT INTO privado.migraciones ("version","aplicada_en") VALUES ('017_altas_reuniones_pendientes','2026-11-15T15:02:41.113-06:00');
 
-INSERT INTO privado.migraciones ("version","aplicada_en") VALUES ('018_competencia','2026-11-15T08:51:45.221-06:00');
+INSERT INTO privado.migraciones ("version","aplicada_en") VALUES ('018_competencia','2026-11-15T15:02:41.119-06:00');
 
-INSERT INTO privado.migraciones ("version","aplicada_en") VALUES ('019_competencia_resultados','2026-11-15T08:51:45.255-06:00');
+INSERT INTO privado.migraciones ("version","aplicada_en") VALUES ('019_competencia_resultados','2026-11-15T15:02:41.149-06:00');
 
-INSERT INTO privado.migraciones ("version","aplicada_en") VALUES ('020_competencia_integrada','2026-11-15T08:51:45.278-06:00');
+INSERT INTO privado.migraciones ("version","aplicada_en") VALUES ('020_competencia_integrada','2026-11-15T15:02:41.169-06:00');
 
-INSERT INTO privado.migraciones ("version","aplicada_en") VALUES ('021_cierre_puntajes','2026-11-15T08:51:45.296-06:00');
+INSERT INTO privado.migraciones ("version","aplicada_en") VALUES ('021_cierre_puntajes','2026-11-15T15:02:41.183-06:00');
 
-INSERT INTO privado.migraciones ("version","aplicada_en") VALUES ('022_reunion_unificada','2026-11-15T08:51:45.304-06:00');
+INSERT INTO privado.migraciones ("version","aplicada_en") VALUES ('022_reunion_unificada','2026-11-15T15:02:41.189-06:00');
 
-INSERT INTO privado.migraciones ("version","aplicada_en") VALUES ('023_captura_capitan','2026-11-15T08:51:45.308-06:00');
+INSERT INTO privado.migraciones ("version","aplicada_en") VALUES ('023_captura_capitan','2026-11-15T15:02:41.193-06:00');
 
-INSERT INTO privado.migraciones ("version","aplicada_en") VALUES ('024_capitanes_fotos','2026-11-15T08:51:45.313-06:00');
+INSERT INTO privado.migraciones ("version","aplicada_en") VALUES ('024_capitanes_fotos','2026-11-15T15:02:41.196-06:00');
 
-INSERT INTO privado.migraciones ("version","aplicada_en") VALUES ('025_lecturas_por_vista','2026-11-15T08:51:45.318-06:00');
+INSERT INTO privado.migraciones ("version","aplicada_en") VALUES ('025_lecturas_por_vista','2026-11-15T15:02:41.2-06:00');
 
-INSERT INTO privado.migraciones ("version","aplicada_en") VALUES ('026_periodos_inscripciones','2026-11-15T08:51:45.325-06:00');
+INSERT INTO privado.migraciones ("version","aplicada_en") VALUES ('026_periodos_inscripciones','2026-11-15T15:02:41.206-06:00');
 
-INSERT INTO privado.migraciones ("version","aplicada_en") VALUES ('027_resultado_anual_al_cierre','2026-11-15T08:51:45.35-06:00');
+INSERT INTO privado.migraciones ("version","aplicada_en") VALUES ('027_resultado_anual_al_cierre','2026-11-15T15:02:41.23-06:00');
 
-INSERT INTO privado.migraciones ("version","aplicada_en") VALUES ('028_perfiles_independientes','2026-11-15T08:51:45.352-06:00');
+INSERT INTO privado.migraciones ("version","aplicada_en") VALUES ('028_perfiles_independientes','2026-11-15T15:02:41.232-06:00');
 
-INSERT INTO privado.migraciones ("version","aplicada_en") VALUES ('029_periodos_publicaciones','2026-11-15T08:51:45.36-06:00');
+INSERT INTO privado.migraciones ("version","aplicada_en") VALUES ('029_periodos_publicaciones','2026-11-15T15:02:41.238-06:00');
 
-INSERT INTO privado.migraciones ("version","aplicada_en") VALUES ('030_periodos_ciclos','2026-11-15T08:51:45.373-06:00');
+INSERT INTO privado.migraciones ("version","aplicada_en") VALUES ('030_periodos_ciclos','2026-11-15T15:02:41.251-06:00');
+
+INSERT INTO privado.migraciones ("version","aplicada_en") VALUES ('031_portada_solicitudes','2026-11-15T15:02:41.253-06:00');
+
+INSERT INTO privado.migraciones ("version","aplicada_en") VALUES ('032_directiva_privacidad','2026-11-15T15:02:41.263-06:00');
 
 INSERT INTO privado.cuota_epoca DEFAULT VALUES;
 
 -- Buckets privados; Auth/Storage son administrados por Supabase.
+
+INSERT INTO storage.buckets(id,name,public,file_size_limit,allowed_mime_types) VALUES('directiva-publica','directiva-publica',true,2097152,ARRAY['image/webp','image/jpeg','image/png']) ON CONFLICT(id) DO UPDATE SET public=excluded.public,file_size_limit=excluded.file_size_limit,allowed_mime_types=excluded.allowed_mime_types;
 
 INSERT INTO storage.buckets(id,name,public,file_size_limit,allowed_mime_types) VALUES('integrantes-fotos','integrantes-fotos',false,2097152,ARRAY['image/webp']) ON CONFLICT(id) DO UPDATE SET public=excluded.public,file_size_limit=excluded.file_size_limit,allowed_mime_types=excluded.allowed_mime_types;
 
@@ -4112,6 +4287,8 @@ ALTER TABLE "privado"."cuota_operaciones" ENABLE ROW LEVEL SECURITY;
 
 ALTER TABLE "privado"."cuota_periodos" ENABLE ROW LEVEL SECURITY;
 
+ALTER TABLE "privado"."directiva_publica" ENABLE ROW LEVEL SECURITY;
+
 ALTER TABLE "privado"."historial_asistencias" ENABLE ROW LEVEL SECURITY;
 
 ALTER TABLE "privado"."historial_calendario" ENABLE ROW LEVEL SECURITY;
@@ -4152,6 +4329,8 @@ ALTER TABLE "public"."cuotas" ENABLE ROW LEVEL SECURITY;
 
 ALTER TABLE "public"."especialidades" ENABLE ROW LEVEL SECURITY;
 
+ALTER TABLE "public"."solicitudes_ingreso" ENABLE ROW LEVEL SECURITY;
+
 ALTER TABLE "public"."unidades" ENABLE ROW LEVEL SECURITY;
 
 ALTER TABLE "public"."usuarios" ENABLE ROW LEVEL SECURITY;
@@ -4168,11 +4347,23 @@ CREATE POLICY "lectura_autorizada" ON "public"."cuotas" AS PERMISSIVE FOR SELECT
 
 CREATE POLICY "lectura_catalogo" ON "public"."especialidades" AS PERMISSIVE FOR SELECT TO "authenticated" USING ((( SELECT privado.mi_id() AS mi_id) IS NOT NULL));
 
+CREATE POLICY "solicitudes_directiva" ON "public"."solicitudes_ingreso" AS PERMISSIVE FOR SELECT TO "authenticated" USING (privado.es_directiva());
+
+CREATE POLICY "solicitudes_insertar" ON "public"."solicitudes_ingreso" AS PERMISSIVE FOR INSERT TO "anon","authenticated" WITH CHECK (((estado = 'Pendiente'::text) AND (id_usuario IS NULL) AND (resuelto_por IS NULL) AND (resuelto_en IS NULL) AND (sitio_web = ''::text) AND (privacidad_aceptada IS TRUE) AND (privacidad_version = '2026-11-15'::text) AND (privacidad_aceptada_en IS NOT NULL)));
+
 CREATE POLICY "lectura_catalogo" ON "public"."unidades" AS PERMISSIVE FOR SELECT TO "authenticated" USING ((( SELECT privado.mi_id() AS mi_id) IS NOT NULL));
 
 CREATE POLICY "lectura_autorizada" ON "public"."usuarios" AS PERMISSIVE FOR SELECT TO "authenticated" USING ((( SELECT privado.es_directiva() AS es_directiva) OR (id_usuario = ( SELECT privado.mi_id() AS mi_id))));
 
+CREATE POLICY "directiva_foto_borrar" ON "storage"."objects" AS PERMISSIVE FOR DELETE TO "authenticated" USING (((bucket_id = 'directiva-publica'::text) AND privado.es_directiva()));
+
+CREATE POLICY "directiva_foto_insertar" ON "storage"."objects" AS PERMISSIVE FOR INSERT TO "authenticated" WITH CHECK (((bucket_id = 'directiva-publica'::text) AND privado.es_directiva()));
+
+CREATE POLICY "directiva_foto_leer" ON "storage"."objects" AS PERMISSIVE FOR SELECT TO "authenticated" USING (((bucket_id = 'directiva-publica'::text) AND privado.es_directiva()));
+
 CREATE POLICY "fotos_alta" ON "storage"."objects" AS PERMISSIVE FOR INSERT TO "authenticated" WITH CHECK (((bucket_id = 'integrantes-fotos'::text) AND privado.es_directiva() AND (name ~ '^[0-9a-f-]{36}/[0-9a-f-]{36}\.webp$'::text)));
+
+CREATE POLICY "fotos_directiva_visita" ON "storage"."objects" AS PERMISSIVE FOR SELECT TO "anon","authenticated" USING (((bucket_id = 'integrantes-fotos'::text) AND es_foto_directiva_publica(name)));
 
 CREATE POLICY "fotos_lectura" ON "storage"."objects" AS PERMISSIVE FOR SELECT TO "authenticated" USING (((bucket_id = 'integrantes-fotos'::text) AND privado.foto_visible(name)));
 
@@ -4244,6 +4435,8 @@ REVOKE ALL ON TABLE "privado"."cuota_operaciones" FROM PUBLIC,anon,authenticated
 
 REVOKE ALL ON TABLE "privado"."cuota_periodos" FROM PUBLIC,anon,authenticated;
 
+REVOKE ALL ON TABLE "privado"."directiva_publica" FROM PUBLIC,anon,authenticated;
+
 REVOKE ALL ON TABLE "privado"."historial_asistencias" FROM PUBLIC,anon,authenticated;
 
 REVOKE ALL ON TABLE "privado"."historial_calendario" FROM PUBLIC,anon,authenticated;
@@ -4293,6 +4486,10 @@ REVOKE ALL ON TABLE "public"."cuotas" FROM PUBLIC,anon,authenticated;
 REVOKE ALL ON TABLE "public"."especialidades" FROM PUBLIC,anon,authenticated;
 
 GRANT SELECT ON TABLE "public"."especialidades" TO "authenticated";
+
+REVOKE ALL ON TABLE "public"."solicitudes_ingreso" FROM PUBLIC,anon,authenticated;
+
+GRANT SELECT ON TABLE "public"."solicitudes_ingreso" TO "authenticated";
 
 REVOKE ALL ON TABLE "public"."unidades" FROM PUBLIC,anon,authenticated;
 
@@ -4432,6 +4629,14 @@ GRANT EXECUTE ON FUNCTION "privado"."ver_convocado"(p_reunion uuid, p_usuario uu
 
 REVOKE ALL ON FUNCTION "privado"."vincular_cuenta"(p_id_usuario uuid, p_auth_id uuid) FROM PUBLIC,anon,authenticated;
 
+REVOKE ALL ON FUNCTION "public"."admin_contacto_directiva"(p_usuario uuid, p_cargo text, p_telefono text) FROM PUBLIC,anon,authenticated;
+
+GRANT EXECUTE ON FUNCTION "public"."admin_contacto_directiva"(p_usuario uuid, p_cargo text, p_telefono text) TO "authenticated";
+
+REVOKE ALL ON FUNCTION "public"."admin_directiva_publica"() FROM PUBLIC,anon,authenticated;
+
+GRANT EXECUTE ON FUNCTION "public"."admin_directiva_publica"() TO "authenticated";
+
 REVOKE ALL ON FUNCTION "public"."admin_estado_integrante"(p_id_usuario uuid, p_version bigint, p_activo boolean) FROM PUBLIC,anon,authenticated;
 
 GRANT EXECUTE ON FUNCTION "public"."admin_estado_integrante"(p_id_usuario uuid, p_version bigint, p_activo boolean) TO "authenticated";
@@ -4443,6 +4648,14 @@ GRANT EXECUTE ON FUNCTION "public"."admin_guardar_integrante"(p_id_usuario uuid,
 REVOKE ALL ON FUNCTION "public"."admin_guardar_perfil"(p_id_usuario uuid, p_version bigint, p_nombres text, p_apellido text, p_rol text, p_id_unidad uuid, p_id_clase uuid, p_url_foto text, p_foto_path text) FROM PUBLIC,anon,authenticated;
 
 GRANT EXECUTE ON FUNCTION "public"."admin_guardar_perfil"(p_id_usuario uuid, p_version bigint, p_nombres text, p_apellido text, p_rol text, p_id_unidad uuid, p_id_clase uuid, p_url_foto text, p_foto_path text) TO "authenticated";
+
+REVOKE ALL ON FUNCTION "public"."admin_publicar_directivo"(p_usuario uuid, p_cargo text, p_telefono text, p_foto text, p_visible boolean) FROM PUBLIC,anon,authenticated;
+
+GRANT EXECUTE ON FUNCTION "public"."admin_publicar_directivo"(p_usuario uuid, p_cargo text, p_telefono text, p_foto text, p_visible boolean) TO "authenticated";
+
+REVOKE ALL ON FUNCTION "public"."admin_resolver_solicitud"(p_solicitud uuid, p_accion text, p_nombres text, p_apellido text) FROM PUBLIC,anon,authenticated;
+
+GRANT EXECUTE ON FUNCTION "public"."admin_resolver_solicitud"(p_solicitud uuid, p_accion text, p_nombres text, p_apellido text) TO "authenticated";
 
 REVOKE ALL ON FUNCTION "public"."asistencia_operar"(p_operacion uuid, p_epoca uuid, p_id uuid, p_version bigint, p_accion text, p_datos jsonb) FROM PUBLIC,anon,authenticated;
 
@@ -4516,6 +4729,12 @@ REVOKE ALL ON FUNCTION "public"."cuotas_resumen"(p_usuario uuid) FROM PUBLIC,ano
 
 GRANT EXECUTE ON FUNCTION "public"."cuotas_resumen"(p_usuario uuid) TO "authenticated";
 
+REVOKE ALL ON FUNCTION "public"."directiva_publicada"() FROM PUBLIC,anon,authenticated;
+
+GRANT EXECUTE ON FUNCTION "public"."directiva_publicada"() TO "anon";
+
+GRANT EXECUTE ON FUNCTION "public"."directiva_publicada"() TO "authenticated";
+
 REVOKE ALL ON FUNCTION "public"."directorio_completo"() FROM PUBLIC,anon,authenticated;
 
 GRANT EXECUTE ON FUNCTION "public"."directorio_completo"() TO "authenticated";
@@ -4527,6 +4746,12 @@ GRANT EXECUTE ON FUNCTION "public"."directorio_integrantes"() TO "authenticated"
 REVOKE ALL ON FUNCTION "public"."directorio_portal"() FROM PUBLIC,anon,authenticated;
 
 GRANT EXECUTE ON FUNCTION "public"."directorio_portal"() TO "authenticated";
+
+REVOKE ALL ON FUNCTION "public"."es_foto_directiva_publica"(p_path text) FROM PUBLIC,anon,authenticated;
+
+GRANT EXECUTE ON FUNCTION "public"."es_foto_directiva_publica"(p_path text) TO "anon";
+
+GRANT EXECUTE ON FUNCTION "public"."es_foto_directiva_publica"(p_path text) TO "authenticated";
 
 REVOKE ALL ON FUNCTION "public"."especialidades_visibles"(p_id_usuario uuid) FROM PUBLIC,anon,authenticated;
 
@@ -4623,6 +4848,42 @@ GRANT EXECUTE ON FUNCTION "public"."reuniones_listar"() TO "authenticated";
 REVOKE ALL ON FUNCTION "public"."reuniones_listar_turnos"() FROM PUBLIC,anon,authenticated;
 
 GRANT EXECUTE ON FUNCTION "public"."reuniones_listar_turnos"() TO "authenticated";
+
+GRANT INSERT ("correo") ON "public"."solicitudes_ingreso" TO "anon";
+
+GRANT INSERT ("correo") ON "public"."solicitudes_ingreso" TO "authenticated";
+
+GRANT INSERT ("edad") ON "public"."solicitudes_ingreso" TO "anon";
+
+GRANT INSERT ("edad") ON "public"."solicitudes_ingreso" TO "authenticated";
+
+GRANT INSERT ("mensaje") ON "public"."solicitudes_ingreso" TO "anon";
+
+GRANT INSERT ("mensaje") ON "public"."solicitudes_ingreso" TO "authenticated";
+
+GRANT INSERT ("nombre_menor") ON "public"."solicitudes_ingreso" TO "anon";
+
+GRANT INSERT ("nombre_menor") ON "public"."solicitudes_ingreso" TO "authenticated";
+
+GRANT INSERT ("nombre_tutor") ON "public"."solicitudes_ingreso" TO "anon";
+
+GRANT INSERT ("nombre_tutor") ON "public"."solicitudes_ingreso" TO "authenticated";
+
+GRANT INSERT ("privacidad_aceptada") ON "public"."solicitudes_ingreso" TO "anon";
+
+GRANT INSERT ("privacidad_aceptada") ON "public"."solicitudes_ingreso" TO "authenticated";
+
+GRANT INSERT ("privacidad_version") ON "public"."solicitudes_ingreso" TO "anon";
+
+GRANT INSERT ("privacidad_version") ON "public"."solicitudes_ingreso" TO "authenticated";
+
+GRANT INSERT ("sitio_web") ON "public"."solicitudes_ingreso" TO "anon";
+
+GRANT INSERT ("sitio_web") ON "public"."solicitudes_ingreso" TO "authenticated";
+
+GRANT INSERT ("telefono") ON "public"."solicitudes_ingreso" TO "anon";
+
+GRANT INSERT ("telefono") ON "public"."solicitudes_ingreso" TO "authenticated";
 
 NOTIFY pgrst, 'reload schema';
 COMMIT;

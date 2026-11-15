@@ -108,7 +108,7 @@ try {
 await send('Page.enable');await send('Runtime.enable');await send('Network.enable');
 await send('Page.addScriptToEvaluateOnNewDocument',{source: "Object.defineProperty(navigator,'onLine',{get:()=>localStorage.getItem('test-offline')!=='true'})"});
 await send('Emulation.setDeviceMetricsOverride',{width:1440,height:950,deviceScaleFactor:1,mobile:false});
-await send('Page.navigate',{url:'http://127.0.0.1:8098/'});
+await send('Page.navigate',{url:'http://127.0.0.1:8098/#login'});
 await waitFor("window.fixture&&fixture.listener");await evaluate('fixture.emit(0)');await waitFor("!document.getElementById('inicio').hidden");
 await evaluate("location.hash='editar/d0000000-0000-4000-8000-000000000003'");
 await waitFor("!document.getElementById('adminCampos').disabled");

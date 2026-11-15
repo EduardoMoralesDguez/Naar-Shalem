@@ -1,3 +1,4 @@
+import {mostrarPortada} from './modules/portada.js';
 import {actualizarResultados,limpiarResultados} from './modules/publicaciones.js';
 import { cargarInicio } from './modules/inicio.js';
 import * as modulos from './lib/carga-modulos.js';
@@ -82,6 +83,7 @@ const vistas = [
   'vistaCalendario',
   'vistaOrganizacion',
   'vistaCompetencia',
+  'vistaSolicitudes',
 ];
 
 let perfil = null;
@@ -121,6 +123,7 @@ function limpiar() {
   reiniciarCalendario();
   reiniciarOrganizacion();
   reiniciarCompetencia();
+  modulos.solicitudes.reiniciar();
   reiniciarEditor();
   limpiarUsuarios();
   ocultarVistas();
@@ -135,6 +138,7 @@ function limpiar() {
 }
 
 function estado(texto, reintentar = false) {
+  mostrarPortada(false);
   $('panelLogin').hidden = true;
   $('panelEstadoAcceso').hidden = false;
   $('estadoAcceso').textContent = texto;
@@ -174,7 +178,7 @@ async function renderRuta(forzar = false) {
       cambiandoEstado ||
       !puedeSalir() ||
 
-      !puedeSalirCuotas() || !puedeSalirCalendario() || !puedeSalirOrganizacion() || !puedeSalirCompetencia()
+      !puedeSalirCuotas() || !puedeSalirCalendario() || !puedeSalirOrganizacion() || !puedeSalirCompetencia() || !modulos.solicitudes.puedeSalir()
     )
   ) {
     history.replaceState(null, '', `#${rutaActual || 'inicio'}`);
@@ -189,7 +193,7 @@ async function renderRuta(forzar = false) {
   }
 
   if (
-    !/^(inicio|periodos|competencia(?:\/(?:puntaje(?:\/[0-9a-f-]{36})?|resultados(?:\/[0-9a-f-]{36})?|admin|criterios|cortes|bitacora|finanzas))?|administracion(?:\/(?:criterios|cortes|bitacora|finanzas|asignaciones|ciclos))?|organizacion|calendario(?:\/nueva)?|cuotas|asistencias(?:\/[0-9a-f-]{36})?|integrantes|consultar|registrar|perfil\/[0-9a-f-]{36}|editar\/[0-9a-f-]{36})$/.test(ruta)
+    !/^(inicio|periodos|competencia(?:\/(?:puntaje(?:\/[0-9a-f-]{36})?|resultados(?:\/[0-9a-f-]{36})?|admin|criterios|cortes|bitacora|finanzas))?|administracion(?:\/(?:criterios|cortes|bitacora|finanzas|asignaciones|ciclos|solicitudes))?|organizacion|calendario(?:\/nueva)?|cuotas|asistencias(?:\/[0-9a-f-]{36})?|integrantes|consultar|registrar|perfil\/[0-9a-f-]{36}|editar\/[0-9a-f-]{36})$/.test(ruta)
   ) {
     ruta = 'inicio';
   }
@@ -210,6 +214,7 @@ async function renderRuta(forzar = false) {
   reiniciarCalendario();
   reiniciarOrganizacion();
   reiniciarCompetencia();
+  modulos.solicitudes.reiniciar();
   reiniciarEditor();
   ocultarVistas();
   aviso('');
@@ -234,6 +239,8 @@ async function renderRuta(forzar = false) {
 
       void cargarInicio(perfil, () => actual === vistaRevision && !!perfil);
       $('inicio').hidden = false;
+    } else if(ruta==='administracion/solicitudes'){
+      await abrirModulo('solicitudes','abrirSolicitudes','vistaSolicitudes',[perfil]);
     } else if (ruta==='periodos') {
       await abrirCompetencia(perfil,'cortes',sesion.user.id);
     } else if (ruta.startsWith('administracion') && !/^administracion\/(asignaciones|ciclos)$/.test(ruta)) {
@@ -359,10 +366,11 @@ async function aplicarSesion(nueva, forzar = false) {
 
   if (!sesion) {
     $('panelEstadoAcceso').hidden = true;
-    $('panelLogin').hidden = false;
+    mostrarAccesoPublico();
     return;
   }
 
+  mostrarPortada(false);
   estado('Comprobando acceso…');
 
   try {
@@ -449,7 +457,7 @@ $('botonSalir').addEventListener('click', async () => {
     cambiandoEstado ||
     !puedeSalir() ||
 
-    !puedeSalirCuotas() || !puedeSalirCalendario() || !puedeSalirOrganizacion() || !puedeSalirCompetencia()
+    !puedeSalirCuotas() || !puedeSalirCalendario() || !puedeSalirOrganizacion() || !puedeSalirCompetencia() || !modulos.solicitudes.puedeSalir()
   ) {
     return;
   }
@@ -544,7 +552,9 @@ $('estadoPerfil').addEventListener('click', async () => {
   }
 });
 
+function mostrarAccesoPublico(){const login=location.hash==='#login';$('panelLogin').hidden=!login;mostrarPortada(!login);}
 window.addEventListener('hashchange', () => {
+  if(!sesion){mostrarAccesoPublico();return;}
   void renderRuta();
 });
 
@@ -591,3 +601,5 @@ window.addEventListener('online', async () => {
 });
 
 window.addEventListener('ciclo-creado',async()=>{const rev=authRevision;try{const lista=await obtenerUsuarios(true);if(rev!==authRevision||!perfil)return;usuarios=lista;cuenta();}catch{/* El ciclo ya se creó; el directorio se puede actualizar al volver a entrar. */}});
+
+window.addEventListener('solicitud-aceptada',()=>{invalidarCatalogo();const rev=authRevision;void obtenerUsuarios(true).then(lista=>{if(rev===authRevision&&perfil){usuarios=lista;cuenta();}}).catch(()=>{});});

@@ -1,3 +1,7 @@
+> Actualización 032: directorio automático de cuentas Directiva, fotos de perfil y aceptación de privacidad. Aplicar después de 031.
+
+> Nueva portada: aplicar 031 después de 030. Ver [PORTADA_PUBLICA.md](PORTADA_PUBLICA.md) para permisos, contenido y pruebas.
+
 # Actualizar Supabase y publicar en Vercel
 
 > **Actualización vigente: 030 — periodos y ciclos.** Sigue primero [la guía de periodos e inscripciones](PERIODOS_E_INSCRIPCIONES.md). El frontend actual requiere 026. Las instrucciones de 025 que siguen se conservan como referencia histórica; aplica las migraciones faltantes en orden, incluidas 026, 027, 028, 029 y 030, antes de publicar. El instalador `supabase/schema.sql` ahora consolida 001–030 y se usa únicamente en bases nuevas.

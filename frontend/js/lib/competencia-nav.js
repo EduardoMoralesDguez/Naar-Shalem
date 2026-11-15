@@ -2,6 +2,6 @@ export function navegacionCompetencia(activa,interior=false){return `<nav class=
 export function permisosNavegacion(vista,perfil){vista.querySelectorAll('[data-competencia-enlace=admin],[data-competencia-enlace=cuotas],[data-cp-tab=admin]').forEach(e=>e.hidden=perfil?.rol!=='directiva');}
 
 export function navegacionAdministracion(activa='criterios', botones=false) {
- const secciones=[['criterios','Criterios'],['bitacora','Bitácora'],['finanzas','Historial financiero'],['asignaciones','Asignaciones']];
- return secciones.map(([id,nombre])=>botones&&!['asignaciones','ciclos'].includes(id)?`<button data-cp-tab="${id}" aria-pressed="${activa===id}">${nombre}</button>`:`<a href="#administracion/${id}" data-admin-seccion="${id}" ${activa===id?'aria-current="page"':''}>${nombre}</a>`).join('');
+ const secciones=[['criterios','Criterios'],['bitacora','Bitácora'],['finanzas','Historial financiero'],['asignaciones','Asignaciones'],['solicitudes','Solicitudes']];
+ return secciones.map(([id,nombre])=>botones&&!['asignaciones','ciclos','solicitudes'].includes(id)?`<button data-cp-tab="${id}" aria-pressed="${activa===id}">${nombre}</button>`:`<a href="#administracion/${id}" data-admin-seccion="${id}" ${activa===id?'aria-current="page"':''}>${nombre}</a>`).join('');
 }
