@@ -1,3 +1,4 @@
+import { cargarInicio } from './modules/inicio.js';
 import * as modulos from './lib/carga-modulos.js';
 import {actualizarPanel} from './lib/panel.js';
 import {pendientesPuntajes} from './services/competencia-local.js';
@@ -149,6 +150,8 @@ function cuenta() {
   $('sesionNombre').textContent =
     `${usuario.nombres} ${usuario.apellido}`;
 
+  $('panelAdministracion').hidden = !admin();
+  $('panelAdministracion').dataset.restringido = String(!admin());
   $('sesionRol').textContent = nombreRol(perfil.rol);
   $('saludoNombre').textContent = usuario.nombres;
   $('miPerfil').href = `#perfil/${perfil.id_usuario}`;
@@ -182,14 +185,16 @@ async function renderRuta(forzar = false) {
   }
 
   if (
-    !/^(inicio|competencia(?:\/(?:puntaje(?:\/[0-9a-f-]{36})?|resultados|admin|criterios|cortes|estadisticas|bitacora|finanzas))?|organizacion|calendario|cuotas|asistencias(?:\/[0-9a-f-]{36})?|integrantes|consultar|registrar|perfil\/[0-9a-f-]{36}|editar\/[0-9a-f-]{36})$/.test(ruta)
+    !/^(inicio|competencia(?:\/(?:puntaje(?:\/[0-9a-f-]{36})?|resultados|admin|criterios|cortes|estadisticas|bitacora|finanzas))?|administracion(?:\/(?:criterios|cortes|estadisticas|bitacora|finanzas|asignaciones|ciclos))?|organizacion|calendario(?:\/nueva)?|cuotas|asistencias(?:\/[0-9a-f-]{36})?|integrantes|consultar|registrar|perfil\/[0-9a-f-]{36}|editar\/[0-9a-f-]{36})$/.test(ruta)
   ) {
     ruta = 'inicio';
   }
 
   if(ruta.startsWith('asistencias'))ruta='competencia/puntaje'+(ruta.split('/')[1]?'/'+ruta.split('/')[1]:'');
-  if(ruta==='cuotas')ruta='competencia/finanzas';
-  if (!navigator.onLine && ruta !== 'cuotas' && !ruta.startsWith('competencia') && !ruta.startsWith('asistencias') && ruta !== 'inicio') ruta = 'inicio';
+  if(ruta==='cuotas')ruta='administracion/finanzas';
+  if (/^competencia\/(admin|criterios|cortes|estadisticas|bitacora|finanzas)$/.test(ruta)) ruta='administracion/'+(ruta.split('/')[1]==='admin'?'criterios':ruta.split('/')[1]);
+  if(ruta.startsWith('administracion') && !admin()) ruta='competencia';
+  if (!navigator.onLine && ruta !== 'cuotas' && !ruta.startsWith('competencia') && !ruta.startsWith('administracion') && !ruta.startsWith('asistencias') && ruta !== 'inicio') ruta = 'inicio';
   history.replaceState(null, '', `#${ruta}`);
   rutaActual = ruta;
   actualizarPanel(ruta);
@@ -211,27 +216,32 @@ async function renderRuta(forzar = false) {
   );
 
   enlaceModulo.href =
-    (ruta.startsWith('competencia')||ruta==='cuotas'||ruta.startsWith('asistencias')) ? '#competencia' : ruta === 'organizacion' ? '#organizacion' : ruta === 'calendario' ? '#calendario' : ruta === 'cuotas' ? '#cuotas' : ruta.startsWith('asistencias') ? '#asistencias' : '#integrantes';
+    ruta.startsWith('administracion') ? '#administracion' :
+    (ruta.startsWith('competencia')||ruta==='cuotas'||ruta.startsWith('asistencias')) ? '#competencia' : ruta === 'organizacion' ? '#organizacion' : ruta.startsWith('calendario') ? '#calendario' : ruta === 'cuotas' ? '#cuotas' : ruta.startsWith('asistencias') ? '#asistencias' : '#integrantes';
 
   enlaceModulo.textContent =
-    (ruta.startsWith('competencia')||ruta==='cuotas'||ruta.startsWith('asistencias')) ? 'Competencia' : ruta === 'organizacion' ? 'Organización' : ruta === 'calendario' ? 'Calendario' : ruta === 'cuotas' ? 'Cuotas' : ruta.startsWith('asistencias') ? 'Asistencias' : 'Integrantes';
+    ruta.startsWith('administracion') ? 'Administración' :
+    (ruta.startsWith('competencia')||ruta==='cuotas'||ruta.startsWith('asistencias')) ? 'Competencia' : ruta === 'organizacion' ? 'Organización' : ruta.startsWith('calendario') ? 'Calendario' : ruta === 'cuotas' ? 'Cuotas' : ruta.startsWith('asistencias') ? 'Asistencias' : 'Integrantes';
 
   try {
     if (ruta === 'inicio') {
       void cargarAnuncioCompetencia(actual);
+      void cargarInicio(perfil, () => actual === vistaRevision && !!perfil);
       $('inicio').hidden = false;
+    } else if (ruta.startsWith('administracion') && !/^administracion\/(asignaciones|ciclos)$/.test(ruta)) {
+      await abrirCompetencia(perfil, ruta.split('/')[1] || 'criterios', sesion.user.id);
     } else if (ruta.startsWith('competencia')) {
 
       await abrirCompetencia(perfil,ruta.split('/')[1],sesion.user.id,ruta.split('/')[2]||null);
-    } else if (ruta === 'organizacion') {
+    } else if (ruta === 'organizacion' || /^administracion\/(asignaciones|ciclos)$/.test(ruta)) {
 
       await abrirOrganizacion(perfil, async () => { const rev = authRevision; const lista = await obtenerUsuarios(true); if (rev !== authRevision) return; usuarios = lista; cuenta(); }, async () => {
         if ((await pendientesCuotas(sesion.user.id))+(await pendientesAsistencias(sesion.user.id))+(await pendientesPuntajes(sesion.user.id))) throw new Error('Sincroniza o resuelve tus cuotas, asistencias y puntajes pendientes antes de iniciar otro ciclo.');
-      });
+      }, ruta.split('/')[1] || 'unidades');
 
-    } else if (ruta === 'calendario') {
+    } else if (ruta.startsWith('calendario')) {
 
-      await abrirCalendario(perfil);
+      await abrirCalendario(perfil, ruta === 'calendario/nueva');
 
     } else if (ruta === 'integrantes') {
       $('menuIntegrantes').hidden = false;
@@ -572,6 +582,6 @@ window.addEventListener('online', async () => {
   await aplicarSesion(data.session, true);
 });
 
-const anuncioCompetencia=document.createElement('a');anuncioCompetencia.className='competencia-anuncio';anuncioCompetencia.href='#competencia/resultados';anuncioCompetencia.hidden=true;document.querySelector('#inicio .menu-grid').before(anuncioCompetencia);
+const anuncioCompetencia=document.createElement('a');anuncioCompetencia.className='competencia-anuncio';anuncioCompetencia.href='#competencia/resultados';anuncioCompetencia.hidden=true;document.getElementById('inicioPublicacion').append(anuncioCompetencia);
 let anuncioTimer;
 async function cargarAnuncioCompetencia(actual){clearTimeout(anuncioTimer);anuncioCompetencia.hidden=true;try{const p=await obtenerPublicacion();if(actual!==vistaRevision||!perfil||!p)return;const restante=p.anual?Infinity:new Date(p.publicado_hasta)-Date.now();if(restante<=0)return;anuncioCompetencia.textContent=`${p.nombre} · Resultados publicados →`;anuncioCompetencia.hidden=false;if(!p.anual)anuncioTimer=setTimeout(()=>{anuncioCompetencia.hidden=true;},Math.min(restante,2147483647));}catch{/* El acceso al inicio no depende del aviso. */}}

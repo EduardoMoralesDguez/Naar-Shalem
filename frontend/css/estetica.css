@@ -1,0 +1,193 @@
+/* Presentación del portal. Conserva contenido, permisos y controles existentes. */
+:root { --club-azul:#173b70; --club-oro:#e4ad17; --color-texto:#102b4e; --color-suave:#74839b; --color-borde:#dce3ed; --color-fondo:#f4f6f9; }
+body:has(#aplicacion:not([hidden])) { --club-azul:#173b70; }
+.panel-lateral::before { content:""; position:absolute; top:0; right:0; width:4px; height:106px; background:var(--club-oro); }
+#aplicacion .vista > .sobre-titulo { display:table; color:#a16b00; border-top:1px solid #b78a28; padding-top:4px; font-size:10px; letter-spacing:.16em; }
+#aplicacion .vista > h1,#aplicacion .directorio-cabecera h1 { font-size:clamp(28px,2.7vw,40px); font-weight:650; margin:14px 0 28px; line-height:1.15; letter-spacing:-.04em; }
+#aplicacion .ruta { margin:0 0 25px; color:var(--color-suave); }
+#aplicacion .boton-principal { background:#e4ad17; color:#102b4e; border:1px solid #e4ad17; border-bottom:2px solid #be8e0e; border-radius:5px; font-size:13px; font-weight:650; padding:13px 20px; }
+#aplicacion .boton-principal:hover:not(:disabled) { background:#f0bd32; }
+#aplicacion .boton-volver { border-radius:4px; padding:12px 18px; font-size:13px; font-weight:600; background:#fff; border-color:#cdd7e5; }
+#aplicacion input:not([type=checkbox]):not([type=radio]),#aplicacion select,#aplicacion textarea { border-radius:0; border:1px solid #d5dfeb; color:#102b4e; background:#fff; }
+#aplicacion input::placeholder,#aplicacion textarea::placeholder { color:#7c8ba1; }
+#aplicacion .panel-buscar input { background:#ffffff08; color:#fff; border-color:#ffffff20; border-radius:4px; }
+#aplicacion .panel-buscar input::placeholder { color:#a7b9d2; }
+#aplicacion .aviso,#aplicacion .editor-formulario,#aplicacion .modulo { border-radius:0; box-shadow:none; }
+/* Integrantes: las mismas fichas y enlaces, dispuestos en filas. */
+#directorio .directorio-herramientas { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:20px; align-items:end; padding:22px 24px; border-radius:0; box-shadow:none; margin-bottom:0; border-top:3px solid #102b4e; }
+#directorio .directorio-herramientas .buscador { margin:0; }
+#directorio .buscador input { min-height:48px; background:#f8fafc; font-size:13px; padding:14px 16px; }
+#directorio .etiqueta { font-size:12px; font-weight:500; }
+#directorio #panelFiltros summary { border:1px solid #d5dfeb; padding:14px 18px; font-size:13px; font-weight:500; min-height:48px; }
+#directorio .directorio-herramientas:has(details[open]) { grid-template-columns:1fr; }
+#directorio #panelFiltros[open] summary { width:fit-content; }
+#directorio #listaIntegrantes { display:grid; grid-template-columns:1fr; gap:0; padding:0; margin:0; border:1px solid var(--color-borde); border-top:0; background:#fff; list-style:none; }
+#directorio .integrante-boton { border:0; border-bottom:1px solid #e7edf4; border-radius:0; box-shadow:none; padding:18px 24px; min-height:78px; gap:24px; }
+#directorio .integrante-item:last-child .integrante-boton { border-bottom:0; }
+#directorio .integrante-boton:hover { background:#f8fafc; }
+#directorio .integrante-avatar { width:42px; height:42px; flex-basis:42px; font-size:13px; }
+#directorio .integrante-info { display:grid; grid-template-columns:minmax(0,1.4fr) minmax(0,1fr) minmax(100px,.65fr); gap:24px; align-items:center; }
+#directorio .integrante-nombre { font-size:13px; font-weight:550; }
+#directorio .integrante-detalles { grid-column:2; font-size:12px; }
+#directorio .integrante-rol { grid-column:3; justify-self:start; border-radius:3px; padding:6px 10px; background:#edf3fa; font-size:11px; font-weight:500; }
+#directorio .integrante-detalles[hidden] { display:none; }
+#directorio .integrante-boton::after { content:""; width:7px; height:7px; border-right:1.5px solid #72849e; border-top:1.5px solid #72849e; transform:rotate(45deg); flex-shrink:0; }
+#directorio #estadoDirectorio:empty { display:none; }
+/* Organización: panel continuo y navegación segmentada. */
+#vistaOrganizacion .org-toolbar { margin:24px 0; }
+#vistaOrganizacion label { font-size:12px; font-weight:500; color:#687d99; }
+#vistaOrganizacion select { min-height:48px; min-width:200px; font-size:13px; }
+#vistaOrganizacion .org-tabs { width:fit-content; margin:0 0 24px auto; padding:5px; gap:0; background:#e8edf3; }
+#vistaOrganizacion .org-tabs button { border:0; border-radius:0; background:transparent; color:#637791; padding:14px 20px; font-size:12px; margin:0; }
+#vistaOrganizacion .org-tabs [aria-pressed=true] { background:#173b70; color:#fff; }
+#vistaOrganizacion #orgUnidades:has(#orgUnidadPerfil[hidden]),#vistaOrganizacion #orgClases:has(#orgClasePerfil[hidden]) { background:white; border:1px solid var(--color-borde); }
+#vistaOrganizacion #orgUnidadCabecera,#vistaOrganizacion #orgClaseCabecera { margin:0; padding:26px; border-bottom:1px solid #e5ebf2; }
+#vistaOrganizacion .org-toolbar h2 { margin:0; font-size:20px; font-weight:600; }
+#vistaOrganizacion #orgUnidadLista,#vistaOrganizacion #orgClaseLista { display:grid; grid-template-columns:1fr; gap:0; padding:0 26px; }
+#vistaOrganizacion .org-unidad-card { border:0; border-bottom:1px solid #e7edf4; border-radius:0; box-shadow:none; }
+#vistaOrganizacion .org-unidad-card:last-child { border:0; }
+#vistaOrganizacion .org-unidad-enlace { padding:22px 0; gap:24px; }
+#vistaOrganizacion .org-unidad-enlace:hover { background:#f8fafc; }
+#vistaOrganizacion .org-unidad-enlace .org-unidad-avatar { border-radius:0; height:50px; width:50px; flex-basis:50px; font-size:14px; }
+#vistaOrganizacion .org-unidad-texto strong { font-size:14px; font-weight:550; }
+#vistaOrganizacion .org-unidad-texto small { font-size:11px; margin-top:7px; }
+#vistaOrganizacion .org-panel,#vistaOrganizacion .org-scroll,#vistaOrganizacion .org-miembro { border-radius:0; box-shadow:none; }
+#vistaOrganizacion .org-scroll thead { background:#fafbfd; font-size:11px; color:#788aa2; }
+/* Calendario: cuadrícula continua y selección azul/dorada. */
+#vistaCalendario .cal-panel { border-radius:0; padding:20px; margin:24px 0; }
+#vistaCalendario .cal-barra { gap:16px; }
+#vistaCalendario .cal-barra > h2 { font-size:20px; font-weight:600; }
+#vistaCalendario .cal-barra .acciones { margin:0; gap:6px; }
+#vistaCalendario .cal-semana,#vistaCalendario .cal-dias { gap:0; }
+#vistaCalendario .cal-semana { padding:6px 0 16px; font-size:11px; }
+#vistaCalendario .cal-dia { min-height:116px; padding:18px 12px; border-radius:0; border:0; box-shadow:inset 0 0 0 .5px #d7e0eb; background:#fafbfd; font-size:13px; font-weight:500; gap:10px; }
+#vistaCalendario .cal-dia[aria-pressed=true] { background:#f0f4f9; outline:2px solid #173b70; outline-offset:-2px; box-shadow:inset 0 -4px #e4ad17; }
+#vistaCalendario .cal-dia[aria-current=date] { border-bottom:3px solid #e4ad17; }
+#vistaCalendario .cal-dia:hover { background:#edf2f8; }
+#vistaCalendario .cal-dia small,#vistaCalendario .cal-dia > span { font-size:10px; padding:5px 7px; border-radius:0; background:#edf1f6; color:#5b7090; width:100%; text-align:left; }
+#vistaCalendario .cal-dia > span { border-left:3px solid #e4ad17; }
+#vistaCalendario .cal-actividad { padding:20px 0; }
+#vistaCalendario .cal-actividad-titulo h3 { font-size:14px; font-weight:550; }
+#vistaCalendario .cal-actividad-titulo time { border-radius:0; background:#f3f6fa; color:#72829a; font-size:12px; }
+/* Competencia: barra de navegación y tablas con divisiones discretas. */
+#vistaCompetencia .cp-menu { gap:0; border:1px solid var(--color-borde); background:white; margin:28px 0 22px; }
+#vistaCompetencia .cp-tarjeta { border:0; border-right:1px solid var(--color-borde); border-radius:0; box-shadow:none; padding:16px 20px; min-height:64px; font-size:13px; }
+#vistaCompetencia .cp-tarjeta:last-child { border-right:0; }
+#vistaCompetencia .cp-tarjeta > span { border-radius:0; background:#fff6dc; font-size:16px; }
+#vistaCompetencia .cp-tarjeta[aria-current=page],#vistaCompetencia .cp-tarjeta[aria-pressed=true] { box-shadow:inset 0 -3px #173b70; }
+#vistaCompetencia .cp-panel,#vistaCompetencia .cp-scroll,#vistaCompetencia .cp-stat,#vistaCompetencia .cp-destacado { border-radius:0; box-shadow:none; }
+#vistaCompetencia .cp-panel { padding:24px; }
+#vistaCompetencia .cp-panel h2 { font-size:19px; font-weight:600; }
+#vistaCompetencia .cp-scroll { border:0; }
+#vistaCompetencia .cp-tabla th,#vistaCompetencia .cp-tabla td { border-bottom:1px solid #e7edf4; padding:16px 12px; font-size:13px; }
+#vistaCompetencia .cp-tabla thead th { background:#fafbfd; font-size:10px; letter-spacing:.07em; font-weight:600; text-transform:uppercase; color:#73849c; }
+#vistaCompetencia .cp-tabla tbody th { font-weight:500; }
+#vistaCompetencia .cp-tabla small { font-size:11px; }
+#vistaCompetencia .cp-auto { border-radius:0; border:1px solid #dce3ed; background:#f7f9fc; }
+#vistaCompetencia .cp-auto[data-cumple=true] { background:#e8f5ee; border-color:#cbe6d8; }
+#vistaCompetencia .cp-selector,#vistaCompetencia .cp-form label { color:#70819a; font-size:12px; font-weight:500; }
+#vistaCompetencia .cp-nav { gap:5px; }
+#vistaCompetencia .cp-nav button,#vistaCompetencia .cp-nav a { border-radius:0; font-size:12px; }
+#vistaCompetencia #cpPuntosNav { padding:5px; width:fit-content; margin-left:auto; background:#e8edf3; }
+#vistaCompetencia #cpPuntosNav button { background:transparent; border:0; padding:13px 18px; color:#667a96; }
+#vistaCompetencia #cpPuntosNav [aria-pressed=true] { background:#173b70; color:white; }
+/* Diálogos existentes, sin cambiar mensajes ni acciones. */
+#aplicacion dialog { border:1px solid #dce3ed; border-top:4px solid #e4ad17; border-radius:0; padding:32px; color:#102b4e; box-shadow:0 24px 70px #0d274b33; }
+#aplicacion dialog::backdrop { background:#15283f99; backdrop-filter:blur(3px); }
+#aplicacion dialog h2 { margin-top:4px; font-size:24px; }
+/* Inicio de sesión: se mantiene la fotografía y todo el texto actual. */
+#panelLogin { background:#f7f8fb; color:#102b4e; }
+#panelLogin .login-imagen { background:linear-gradient(0deg,#101d49bd,#112b4b20),url('../img/login/portada.webp') center/cover; }
+#panelLogin .login-formulario { max-width:540px; padding:48px 40px; }
+#panelLogin .login-logo { width:70px; margin-bottom:42px; }
+#panelLogin .sobre-titulo { display:table; border-top:1px solid #b78a28; padding-top:4px; color:#9d6b0d; font-size:10px; }
+#panelLogin h1 { font-size:clamp(30px,3vw,48px); font-weight:650; letter-spacing:-.045em; line-height:1.12; margin:20px 0; }
+#panelLogin .texto-suave { font-size:13px; margin-bottom:30px; }
+#panelLogin label { font-size:12px; font-weight:600; margin-top:20px; }
+#panelLogin input,#panelLogin .password-campo { border-radius:0; border:1px solid #d5dfeb; min-height:50px; background:white; font-size:13px; }
+#panelLogin .password-campo input { border:0; }
+#panelLogin .password-campo button { font-size:11px; padding:0 16px; }
+#panelLogin .boton-principal { border-radius:0; background:#173b70; min-height:54px; font-size:13px; margin-top:18px; }
+#panelLogin .boton-principal:hover { background:#0d274b; }
+#panelLogin .login-ayuda { font-size:11px; text-align:center; margin-top:26px; }
+#panelLogin .login-lema { padding:clamp(32px,4vw,78px); }
+#panelLogin .login-lema h2 { font-size:clamp(48px,5vw,76px); font-weight:650; letter-spacing:-.04em; }
+#panelLogin .login-lema p { font-size:15px; }
+@media(min-width:901px) { #panelLogin { grid-template-columns:1.05fr 1fr; } }
+@media(max-width:900px) {
+ #aplicacion .vista > h1,#aplicacion .directorio-cabecera h1 { font-size:30px; }
+ #directorio .integrante-info { grid-template-columns:minmax(0,1fr) minmax(100px,.6fr); gap:8px 16px; }
+ #directorio .integrante-detalles { grid-column:1; grid-row:2; }
+ #directorio .integrante-rol { grid-column:2; grid-row:1 / span 2; justify-self:end; }
+ #vistaCalendario .cal-dia { min-height:95px; padding:12px 6px; }
+}
+@media(max-width:580px) {
+ #directorio .directorio-herramientas { padding:16px; gap:14px; grid-template-columns:1fr; }
+ #directorio #panelFiltros summary { width:fit-content; }
+ #directorio .integrante-boton { padding:16px 12px; gap:12px; }
+ #directorio .integrante-info { gap:7px; grid-template-columns:minmax(0,1fr); }
+ #directorio .integrante-rol { grid-column:1; grid-row:3; justify-self:start; }
+ #directorio .integrante-nombre { font-size:13px; }
+ #vistaOrganizacion .org-tabs { width:100%; margin-top:16px; justify-content:stretch; }
+ #vistaOrganizacion .org-tabs button { flex:1; padding:12px 8px; font-size:11px; }
+ #vistaOrganizacion #orgUnidadCabecera,#vistaOrganizacion #orgClaseCabecera { padding:18px; gap:12px; }
+ #vistaOrganizacion #orgUnidadLista,#vistaOrganizacion #orgClaseLista { padding:0 18px; }
+ #vistaOrganizacion .org-unidad-enlace { gap:16px; }
+ #vistaCalendario .cal-panel { padding:10px; }
+ #vistaCalendario .cal-dia { min-height:86px; padding:8px 3px; font-size:12px; }
+ #vistaCalendario .cal-dia small,#vistaCalendario .cal-dia > span { font-size:9px; padding:3px 2px; overflow-wrap:anywhere; }
+ #vistaCompetencia .cp-tarjeta { padding:12px 10px; font-size:12px; }
+ #vistaCompetencia .cp-panel { padding:14px; }
+ #vistaCompetencia .cp-tabla th,#vistaCompetencia .cp-tabla td { padding:12px 8px; }
+ #aplicacion dialog { padding:24px; }
+ #panelLogin .login-formulario { padding:36px 24px; }
+ #panelLogin .login-logo { margin-bottom:30px; }
+}
+/* Mantener legibles las selecciones y los controles cargados por módulo. */
+#aplicacion #panelBuscar { background:#ffffff08; color:white; border:1px solid #ffffff20; border-radius:4px; }
+#aplicacion #vistaCompetencia .cp-nav [aria-pressed=true],#aplicacion #vistaCompetencia .cp-nav [aria-current=page] { background:#173b70; color:white; border-color:#173b70; }
+#aplicacion #vistaCompetencia select,#aplicacion #vistaOrganizacion select,#aplicacion #vistaCalendario input:not([type=checkbox]),#aplicacion #vistaCalendario select { border-radius:0; }
+/* Historial financiero integrado: estados explícitos para evitar texto blanco sobre blanco. */
+#aplicacion #vistaCuotas .cu-tabs { width:fit-content; padding:5px; gap:0; background:#e8edf3; }
+#aplicacion #vistaCuotas .cu-tabs .boton-volver { border:0; border-radius:0; background:transparent; color:#536a88; padding:13px 18px; }
+#aplicacion #vistaCuotas .cu-tabs [aria-pressed=true] { background:#173b70; color:#fff; }
+#aplicacion #vistaCuotas.cu-embebido > .sobre-titulo { display:none; }
+#aplicacion #vistaCuotas .cu-panel { border-radius:0; padding:24px; box-shadow:none; }
+#aplicacion #vistaCuotas label { font-size:12px; font-weight:500; color:#687d99; margin-bottom:12px; }
+#aplicacion #vistaCuotas input:not([type=checkbox]),#aplicacion #vistaCuotas select { border-radius:0; font-size:13px; }
+#aplicacion #vistaCuotas .cu-scroll { border-radius:0; border-color:#e1e7ef; }
+#aplicacion #vistaCuotas .cu-tabla th,#aplicacion #vistaCuotas .cu-tabla td { padding:16px 12px; border-color:#e7edf4; font-size:13px; }
+#aplicacion #vistaCuotas .cu-tabla thead th { background:#fafbfd; color:#73849c; font-size:10px; text-transform:uppercase; letter-spacing:.07em; }
+#aplicacion #vistaCuotas .cu-integrantes { display:grid; grid-template-columns:1fr; gap:0; border:1px solid #e1e7ef; }
+#aplicacion #vistaCuotas .cu-integrante { border:0; border-bottom:1px solid #e7edf4; border-radius:0; box-shadow:none; padding:18px 20px; font-size:13px; gap:20px; }
+#aplicacion #vistaCuotas .cu-integrante:last-child { border-bottom:0; }
+#aplicacion #vistaCuotas .cu-integrante:hover { background:#f8fafc; }
+#aplicacion #vistaCuotas .cu-integrante strong { font-weight:550; }
+#aplicacion #vistaCuotas .cu-integrante small { font-size:11px; }
+/* Completar perfiles, asignaciones y ciclos de Organización. */
+#aplicacion #vistaOrganizacion .org-panel,#aplicacion #vistaOrganizacion .org-scroll,#aplicacion #vistaOrganizacion .org-miembro { border-radius:0; box-shadow:none; }
+#aplicacion #vistaOrganizacion .org-panel { padding:26px; }
+#aplicacion #vistaOrganizacion .org-panel h2 { font-size:20px; font-weight:600; }
+#aplicacion #vistaOrganizacion .org-panel h3 { font-size:16px; font-weight:600; }
+#aplicacion #vistaOrganizacion .org-panel p { color:#6c7e96; font-size:13px; line-height:1.8; }
+#aplicacion #vistaOrganizacion #orgCiclos { border-top:3px solid #173b70; }
+#aplicacion #vistaOrganizacion #orgNuevoCiclo { padding:24px 0; margin:24px 0; border-block:1px solid #e7edf4; gap:20px; }
+#aplicacion #vistaOrganizacion input:not([type=checkbox]),#aplicacion #vistaOrganizacion textarea,#aplicacion #vistaOrganizacion select { border-radius:0; min-height:46px; font-size:13px; }
+#aplicacion #vistaOrganizacion .org-miembros-perfil { grid-template-columns:1fr; gap:0; }
+#aplicacion #vistaOrganizacion .org-miembro { padding:18px; border-bottom:0; font-size:13px; }
+#aplicacion #vistaOrganizacion .org-miembro:last-child { border-bottom:1px solid var(--color-borde); }
+#aplicacion #vistaOrganizacion .org-perfil-cabecera { background:white; border:1px solid var(--color-borde); padding:26px; margin:24px 0; }
+#aplicacion #vistaOrganizacion .org-perfil-cabecera .org-unidad-avatar { border-radius:0; }
+#aplicacion #vistaOrganizacion .org-scroll th,#aplicacion #vistaOrganizacion .org-scroll td { font-size:13px; border-color:#e7edf4; }
+#aplicacion #vistaOrganizacion .org-scroll thead th { font-size:10px; text-transform:uppercase; letter-spacing:.07em; color:#73849c; font-weight:600; }
+@media(max-width:580px) {
+ #aplicacion #vistaCuotas .cu-panel,#aplicacion #vistaOrganizacion .org-panel,#aplicacion #vistaOrganizacion .org-perfil-cabecera { padding:16px; }
+ #aplicacion #vistaCuotas .cu-integrante { padding:16px 12px; gap:12px; }
+ #aplicacion #vistaCuotas .cu-tabs .boton-volver { padding:12px; }
+ #aplicacion #vistaOrganizacion #orgNuevoCiclo { align-items:stretch; flex-direction:column; }
+}
+#aplicacion #vistaCompetencia > .cp-menu { grid-template-columns:repeat(2,minmax(0,1fr)); }
+#aplicacion .admin-nav { display:flex; flex-wrap:wrap; gap:5px; margin:24px 0; }
+#aplicacion .admin-nav a,#aplicacion .admin-nav button { display:inline-flex; align-items:center; justify-content:center; min-height:42px; padding:12px 16px; border:1px solid #dce3ed; border-radius:0; background:white; color:#173b70; text-decoration:none; font:inherit; font-size:12px; cursor:pointer; }
+#aplicacion .admin-nav [aria-current=page],#aplicacion .admin-nav [aria-pressed=true] { background:#173b70; border-color:#173b70; color:white; }
+#aplicacion .admin-nav[hidden] { display:none; }

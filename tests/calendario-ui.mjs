@@ -97,7 +97,25 @@ async function shot(name){const r=await send('Page.captureScreenshot',{format:'p
 try {
 await send('Page.enable');await send('Runtime.enable');await send('Emulation.setDeviceMetricsOverride',{width:1440,height:950,deviceScaleFactor:1,mobile:false});
 await send('Page.navigate',{url:'http://127.0.0.1:8098/'});await waitFor('window.fixture&&fixture.listener');
+await waitFor("!document.getElementById('panelLogin').hidden");
+await shot('login-desktop');
 await evaluate('fixture.emit(0)');await waitFor("!document.getElementById('inicio').hidden");
+await evaluate("location.hash='consultar'");
+await waitFor("document.querySelectorAll('#listaIntegrantes a').length > 0");
+await shot('integrantes-desktop');
+await send('Emulation.setDeviceMetricsOverride',{width:390,height:844,deviceScaleFactor:1,mobile:true});
+assert.ok(await evaluate('document.documentElement.scrollWidth<=innerWidth'));
+await shot('integrantes-mobile');
+await send('Emulation.setDeviceMetricsOverride',{width:1440,height:950,deviceScaleFactor:1,mobile:false});
+await evaluate("location.hash='inicio'");await waitFor("!document.getElementById('inicio').hidden");
+await shot('inicio-desktop');
+await send('Emulation.setDeviceMetricsOverride',{width:390,height:844,deviceScaleFactor:1,mobile:true});
+assert.ok(await evaluate('document.documentElement.scrollWidth<=innerWidth'));
+await shot('inicio-mobile');
+await send('Emulation.setDeviceMetricsOverride',{width:1440,height:950,deviceScaleFactor:1,mobile:false});
+await evaluate("document.getElementById('inicioNueva').click()");
+await waitFor("document.getElementById('calDialogo')?.open");
+await evaluate("document.getElementById('calCerrar').click()");
 await evaluate("location.hash='calendario'");await waitFor("!document.getElementById('vistaCalendario').hidden&&!document.getElementById('calNueva').disabled");
 assert.ok(await evaluate("document.querySelectorAll('#calDias button').length>=28"));
 assert.deepEqual(await evaluate("[...document.querySelectorAll('.cal-semana span')].map(e=>e.textContent)"),['Dom','Lun','Mar','Mié','Jue','Vie','Sáb']);

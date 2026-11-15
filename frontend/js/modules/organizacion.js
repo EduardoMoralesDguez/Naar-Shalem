@@ -1,3 +1,4 @@
+import {navegacionAdministracion} from '../lib/competencia-nav.js';
 import {rutaFoto} from '../lib/foto-estatica.js';
 import {obtenerPuntajeUnidad} from '../services/competencia.js';
 import {colorearNombre,colorHex,colorearAvatar,ordenarIntegrantes} from '../lib/colores.js';
@@ -5,9 +6,9 @@ import { obtenerOrganizacion,guardarOrganizacion } from '../services/organizacio
 const $=id=>document.getElementById(id);
 const css=document.createElement('link');css.rel='stylesheet';css.href=new URL('../../css/organizacion.css',import.meta.url).href;document.head.append(css);
 const vista=document.createElement('section');vista.id='vistaOrganizacion';vista.className='vista';vista.hidden=true;
-vista.innerHTML=`<span class="sobre-titulo">EL CLUB</span><h1>Organización</h1>
+vista.innerHTML=`<span class="sobre-titulo">EL CLUB</span><h1>Organización</h1><nav id="orgAdminNav" class="admin-nav" aria-label="Administración" hidden></nav>
 <div class="org-toolbar"><label>Ciclo<select id="orgCiclo"></select></label><button id="orgActualizar" class="boton-volver">Actualizar</button></div>
-<p id="orgMensaje" role="status"></p><nav class="org-tabs" aria-label="Organización"><button data-tab="unidades">Unidades</button><button data-tab="clases">Clases</button><button data-tab="asignaciones">Asignaciones</button><button data-tab="ciclos">Ciclos</button></nav>
+<p id="orgMensaje" role="status"></p><nav class="org-tabs" aria-label="Organización"><button data-tab="unidades">Unidades</button><button data-tab="clases">Clases</button></nav>
 <section id="orgUnidades"><div id="orgUnidadCabecera" class="org-toolbar"><h2>Unidades</h2><button id="orgNuevaUnidad" class="boton-principal">Nueva unidad</button></div><div id="orgUnidadLista" class="org-grid"></div><section id="orgUnidadPerfil" hidden></section></section>
 <section id="orgClases" hidden><div id="orgClaseCabecera" class="org-toolbar"><h2>Clases</h2><button id="orgNuevaClase" class="boton-principal">Nueva clase</button></div><div id="orgClaseLista" class="org-grid"></div><section id="orgClasePerfil" hidden></section></section>
 <section id="orgAsignaciones" hidden><h2>Asignaciones</h2><label>Buscar integrante<input id="orgBuscar" type="search" placeholder="Nombre"></label><div class="org-scroll"><table><thead><tr><th>Integrante</th><th>Cargo</th><th>Unidad</th><th>Clase</th><th></th></tr></thead><tbody id="orgMiembros"></tbody></table></div></section>
@@ -24,8 +25,8 @@ function bloquear(v){ocupado=v;vista.querySelectorAll('button,select,input,texta
 export function puedeSalirOrganizacion(){return !ocupado&&(!sucio||confirm('Hay cambios sin guardar. ¿Salir?'));}
 export function reiniciarOrganizacion(){revision++;panel=null;perfil=null;editando=null;sucio=false;ocupado=false;tab='unidades';unidadSeleccionada=null;claseSeleccionada=null;$('orgClasePerfil').replaceChildren();$('orgUnidadPerfil').replaceChildren();$('orgDialogo').close();for(const id of ['orgUnidadLista','orgClaseLista','orgMiembros','orgCampos','orgMensaje','orgCiclo'])$(id).replaceChildren();}
 async function cargar(ciclo=null){const rev=++revision;bloquear(true);try{const p=await obtenerOrganizacion(ciclo);if(rev!==revision)return;panel=p;pintar();mensaje(panel.vigente?'':'Archivo · Solo lectura');}catch(e){if(rev===revision)mensaje(e.message||'No se pudo cargar Organización.');}finally{if(rev===revision)bloquear(false);}}
-export async function abrirOrganizacion(p,callback,comprobarCiclo){perfil=p;alCambiar=callback;antesDeCiclo=comprobarCiclo;await cargar();}
-function pestañas(){for(const t of ['unidades','clases','asignaciones','ciclos']){const b=vista.querySelector(`[data-tab="${t}"]`);b.hidden=['asignaciones','ciclos'].includes(t)&&!admin();b.setAttribute('aria-pressed',String(tab===t));$(`org${t[0].toUpperCase()+t.slice(1)}`).hidden=tab!==t;} $('orgNuevoCiclo').hidden=!puedeAdministrar();}
+export async function abrirOrganizacion(p,callback,comprobarCiclo,seccion='unidades'){perfil=p;tab=p.rol==='directiva'&&['asignaciones','ciclos'].includes(seccion)?seccion:'unidades';const administrativa=['asignaciones','ciclos'].includes(tab);vista.querySelector(':scope > h1').textContent=administrativa?'Administración':'Organización';$('orgAdminNav').hidden=!administrativa;$('orgAdminNav').innerHTML=administrativa?navegacionAdministracion(tab):'';vista.querySelector('.org-tabs').hidden=administrativa;alCambiar=callback;antesDeCiclo=comprobarCiclo;await cargar();}
+function pestañas(){for(const t of ['unidades','clases','asignaciones','ciclos']){const b=vista.querySelector(`[data-tab="${t}"]`);if(b)b.setAttribute('aria-pressed',String(tab===t));$(`org${t[0].toUpperCase()+t.slice(1)}`).hidden=tab!==t;} $('orgNuevoCiclo').hidden=!puedeAdministrar();}
 function pintar(){
  $('orgCiclo').replaceChildren(...panel.ciclos.map(c=>{const o=crear('option',`${c.anio}${c.es_activo?' · Actual':''}`);o.value=c.id_ciclo;return o;}));$('orgCiclo').value=panel.id_ciclo;
  $('orgNuevaUnidad').hidden=$('orgNuevaClase').hidden=!puedeAdministrar();
@@ -127,7 +128,7 @@ $('orgActualizar').onclick=()=>cargar(panel?.id_ciclo);$('orgCiclo').onchange=()
 for(const b of vista.querySelectorAll('[data-tab]'))b.onclick=()=>{tab=b.dataset.tab;pestañas();};
 $('orgNuevoCiclo').onsubmit=async e=>{e.preventDefault();if(ocupado)return;const anio=Number($('orgAnio').value);
  if(!confirm(`¿Iniciar el ciclo ${anio}? Se conservará el historial y se retirarán las asignaciones actuales de unidad, clase y capitanía. Sincroniza antes las cuotas y asistencias de todos los dispositivos.`))return;
- bloquear(true);try{await antesDeCiclo?.();await ejecutar('ciclo',{anio});tab='unidades';await cargar();}catch(err){mensaje(err.message);}finally{bloquear(false);}
+ bloquear(true);try{await antesDeCiclo?.();await ejecutar('ciclo',{anio});await cargar();}catch(err){mensaje(err.message);}finally{bloquear(false);}
 };
 window.addEventListener('beforeunload',e=>{if(sucio){e.preventDefault();e.returnValue='';}});
 

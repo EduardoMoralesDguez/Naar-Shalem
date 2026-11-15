@@ -96,7 +96,7 @@ async function cargar() {
   } catch (e) { if (actual === revision) mensaje(e.message || 'No se pudo cargar el calendario. Reintenta con conexión.'); }
   finally { if (actual === revision) bloquear(false); }
 }
-export async function abrirCalendario(cuenta) { perfil = cuenta; mes = fechaHoy().slice(0, 7); dia = fechaHoy(); $('calNueva').hidden = !admin(); await cargar(); }
+export async function abrirCalendario(cuenta, nueva = false) { perfil = cuenta; mes = fechaHoy().slice(0, 7); dia = fechaHoy(); $('calNueva').hidden = !admin(); await cargar(); if(nueva && admin()) abrirEditor(); }
 function destinos(valor = '') {
   const unidad = $('calDestinoTipo').value === 'unidad';
   const filas = unidad ? opciones.unidades : opciones.clases;
