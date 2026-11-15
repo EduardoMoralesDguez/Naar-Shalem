@@ -13,7 +13,7 @@ export async function cargarInicio(perfil, vigente) {
   $('inicioNueva').hidden = !admin;
   $('inicioRegistrar').hidden = !admin;
   $('inicioConsultar').hidden = admin;
-  $('inicioTomarAsistencia').hidden = !captura;
+  $('inicioPuntosTexto').textContent = admin ? 'Asignar puntos' : 'Consultar puntos';
   $('inicioPuntos').hidden = !captura;
   for (const id of ['inicioIntegrantes','inicioAsistencia','inicioUnidades','inicioProxima']) $(id).textContent = '—';
   $('inicioEstado').textContent = navigator.onLine ? 'Portal del club' : 'Sin conexión';

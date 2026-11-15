@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import {historical,sql} from '../scripts/lib/database.mjs';
-const db=await historical();
+const db=await historical(25);
 try {
  await db.exec(sql('migrations/025_lecturas_por_vista.sql'));
  const users=(await db.query('SELECT id_usuario,rol FROM usuarios ORDER BY id_usuario')).rows;

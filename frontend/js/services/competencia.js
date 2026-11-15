@@ -3,7 +3,7 @@ const rpc = crearRpc(20000);
 export async function obtenerCompetencia(reunion=null,desde=null,hasta=null,seccion='todo'){
  try {
   const p=await rpc('competencia_vista',{p_reunion:reunion,p_desde:desde,p_hasta:hasta,p_seccion:seccion});
-  if(p?.api_version!==22||p?.vista_version!==25)throw new Error('Aplica la migración 025_lecturas_por_vista.sql en Supabase.');
+  if(p?.api_version!==22||p?.vista_version!==25||p?.periodos_version!==26)throw new Error('Aplica la migración 026_periodos_inscripciones.sql en Supabase.');
   return p;
  }catch(error){
   if(error.code==='PGRST202')throw new Error('Falta actualizar Supabase: aplica 025_lecturas_por_vista.sql después de 024.');

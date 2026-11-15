@@ -1,0 +1,86 @@
+import assert from 'node:assert/strict';
+import {historical,sql} from '../scripts/lib/database.mjs';
+const db=await historical(25);
+const one=async(q,args=[])=>(await db.query(q,args)).rows[0];
+const run=async(q,args=[])=>db.query(q,args);
+const admin='d0000000-0000-4000-8000-000000000004', auth='f0000000-0000-4000-8000-000000000004';
+const uid=crypto.randomUUID();
+try {
+ const {id_ciclo:ciclo,anio}=await one('select * from ciclos where es_activo');
+ const date=(m,d)=>`${anio}-${String(m).padStart(2,'0')}-${String(d).padStart(2,'0')}`;
+ await db.exec(sql('migrations/026_periodos_inscripciones.sql'));
+ await db.exec(sql('migrations/027_resultado_anual_al_cierre.sql'));
+ await run("INSERT INTO usuarios(id_usuario,id_ciclo,nombres,apellido,rol) VALUES($1,$2,'Nueva','Persona','conquistador')",[uid,ciclo]);
+ assert.equal((await one('select count(*)::int n from privado.inscripciones where id_usuario=$1',[uid])).n,0,'Registrar no inscribe');
+ await run("SELECT set_config('request.jwt.claim.sub',$1,false)",[auth]);await db.exec('SET ROLE authenticated');
+ const org=async()=>(await one('select organizacion_panel() p')).p;
+ const guardarOrg=async(accion,datos)=>run('select organizacion_guardar($1,$2)',[accion,JSON.stringify({id_ciclo:ciclo,...datos})]);
+ let p=await org();assert.equal(p.ciclos_version,26);assert.equal(p.catalogo_integrantes.find(u=>u.id_usuario===uid).inscrito,false);
+ const meeting=async(d)=>{const id=crypto.randomUUID();await run("select calendario_guardar($1,null,$2,'09:00','Prueba de ciclo',true,'regular',$2,null,null)",[id,d]);return id;};
+ const antes=await meeting(date(1,5)),despues=await meeting(date(1,20));
+ const panel=async id=>(await one("select competencia_vista($1,null,null,'puntaje') p",[id])).p;
+ assert.equal((await panel(despues)).captura.integrantes.some(u=>u.id_usuario===uid),false);
+ await guardarOrg('inscribir',{id:uid,version:p.catalogo_integrantes.find(u=>u.id_usuario===uid).version,fecha:date(1,10)});
+ assert.equal((await panel(antes)).captura.integrantes.some(u=>u.id_usuario===uid),false);
+ assert.equal((await panel(antes)).finanzas.cargos.some(u=>u.id_usuario===uid),false,'No crea cargos anteriores al alta');
+ assert.equal((await panel(despues)).captura.integrantes.some(u=>u.id_usuario===uid),true);
+ assert.equal((await panel(despues)).finanzas.cargos.some(u=>u.id_usuario===uid),true);
+ let cp=await panel(despues);assert.equal(cp.periodo_captura,null);assert.equal(cp.captura.periodo_bloqueado,true);
+ const mutate=async(accion,datos={})=>run('select reunion_integrada_guardar($1,$2,$3)',[crypto.randomUUID(),accion,JSON.stringify({id_ciclo:ciclo,...datos})]);
+ await assert.rejects(mutate('unidad_integrada',{reunion:despues}),/No hay un periodo/);
+ await mutate('periodo',{nombre:'Enero',desde:date(1,1),hasta:date(1,31)});
+ await assert.rejects(mutate('periodo',{nombre:'Cruza enero',desde:date(1,31),hasta:date(2,15)}),/pertenecen/);
+ cp=await panel(despues);assert.equal(cp.periodo_captura.nombre,'Enero');assert.equal(cp.captura.periodo_bloqueado,false);
+ const save=async(id)=>{const p=await panel(id),c=p.captura;const datos={id_ciclo:ciclo,reunion:id,unidad:'sin-unidad',epoca:p.epoca,version:c.version,version_reunion:c.version_reunion,version_config:c.version_config,asistencias:c.integrantes.filter(u=>!u.id_unidad).map(u=>({id_usuario:u.id_usuario,estado:'asistencia'})),integrantes:c.integrantes.filter(u=>!u.id_unidad).map(u=>({id_usuario:u.id_usuario,cumplidos:c.criterios.filter(k=>k.fuente==='manual').map(k=>k.id)})),extras:[],pagos:[]};const op=crypto.randomUUID();await run("select reunion_integrada_guardar($1,'unidad_integrada',$2)",[op,JSON.stringify(datos)]);await run("select reunion_integrada_guardar($1,'unidad_integrada',$2)",[op,JSON.stringify(datos)]);return op;};
+ await save(despues);
+ let results=(await one("select competencia_vista(null,null,null,'resultados') p")).p;
+ const annual1=results.anual.individual.find(u=>u.id_usuario===uid).puntos;assert.ok(annual1>0);
+ await mutate('finalizar',{periodo:cp.periodo_captura.id});
+ let pub=(await one('select competencia_publicacion() p')).p;assert.equal(pub.anual,false);assert.equal(pub.nombre,'Enero');
+ const hours=(new Date(pub.publicado_hasta)-Date.now())/3600000;assert.ok(hours>71&&hours<=72.01);
+ await assert.rejects(save(despues),/Reabre el periodo/);
+ results=(await one("select competencia_vista(null,null,null,'resultados') p")).p;assert.equal(results.anual.individual.find(u=>u.id_usuario===uid).puntos,annual1,'Cerrar no duplica puntos');
+ await mutate('periodo',{nombre:'Febrero',desde:date(2,1),hasta:date(2,28)});
+ const segundo=await meeting(date(2,10));await save(segundo);
+ results=(await one("select competencia_vista(null,null,null,'resultados') p")).p;assert.equal(results.anual.individual.find(u=>u.id_usuario===uid).puntos,annual1*2);
+ const cut=results.cortes.find(c=>c.nombre==='Enero');await mutate('reabrir_corte',{corte:cut.id});assert.equal((await panel(despues)).periodo_captura.cerrado,false);
+ await save(despues);await mutate('finalizar',{periodo:cp.periodo_captura.id});
+ // Otros integrantes ven nombres, nunca puntuaciones de los destacados en curso.
+ await db.exec('RESET ROLE');const ua=crypto.randomUUID();await run('insert into auth.users(id) values($1)',[ua]);await run('select privado.vincular_cuenta($1,$2)',[uid,ua]);await run("select set_config('request.jwt.claim.sub',$1,false)",[ua]);await db.exec('SET ROLE authenticated');
+ const publico=(await one("select competencia_vista(null,null,null,'resultados') p")).p;
+ assert.equal('destacados_anual' in publico,false);
+ for(const key of ['destacados_periodo'])assert.ok((publico[key].destacados||[]).every(u=>!('puntos' in u)&&!('puesto' in u)));
+ await assert.rejects(guardarOrg('inscribir',{id:uid}),/Solo Directiva/);
+ await assert.rejects(run("select organizacion_guardar_023('ciclo','{}')"),e=>e.code==='42501');
+ await db.exec('RESET ROLE');await run("select set_config('request.jwt.claim.sub',$1,false)",[auth]);await db.exec('SET ROLE authenticated');
+ // Baja: no desactiva la cuenta ni borra puntos anteriores.
+ p=await org();const hoy=(await one("select (now() at time zone 'America/Mexico_City')::date::text d")).d;
+ const futura=await meeting(date(12,30));await guardarOrg('baja',{id:uid,version:p.catalogo_integrantes.find(u=>u.id_usuario===uid).version,fecha:hoy});
+ assert.equal((await panel(futura)).captura.integrantes.some(u=>u.id_usuario===uid),false);
+ assert.equal((await org()).catalogo_integrantes.find(u=>u.id_usuario===uid).activo_club,true);
+ const feb=(await panel(segundo)).periodo_captura;await mutate('finalizar',{periodo:feb.id});await mutate('finalizar_ciclo');
+ pub=(await one('select competencia_publicacion() p')).p;assert.equal(pub.anual,true);
+ await guardarOrg('ciclo',{anio:anio+1,integrantes:[admin]});
+ p=await org();assert.equal(p.integrantes.length,1);assert.equal(p.catalogo_integrantes.find(u=>u.id_usuario===uid).inscrito,false);
+ results=(await one("select competencia_vista(null,null,null,'resultados') p")).p;assert.equal(results.anual.individual.length,0);
+ await db.exec('RESET ROLE');assert.equal((await one('select count(*)::int n from privado.competencia_hojas where id_ciclo=$1',[ciclo])).n,2);assert.equal((await one('select es_activo from usuarios where id_usuario=$1',[uid])).es_activo,true);
+ console.log('Periodos/inscripciones OK: alta explícita, fechas, cargos, bloqueo, idempotencia, anual, publicaciones, reapertura, permisos, baja e historial entre ciclos.');
+} finally {await db.close();}
+// La migración conserva capturas anteriores sin periodo y puede repetirse.
+const legacy=await historical(25);
+try {
+ const c=(await legacy.query('select id_ciclo,anio from ciclos where es_activo')).rows[0];
+ await legacy.query("select set_config('request.jwt.claim.sub',$1,false)",[auth]);
+ const r=crypto.randomUUID();await legacy.query("select calendario_guardar($1,null,$2,'09:00','Histórico sin periodo',false,'regular',$2,null,null)",[r,`${c.anio}-03-12`]);
+ await legacy.query("insert into privado.competencia_hojas(reunion,id_ciclo,fecha,criterios,justificados) values($1,$2,$3,'[]',true)",[r,c.id_ciclo,`${c.anio}-03-12`]);
+ const antes=(await legacy.query('select * from privado.competencia_hojas')).rows;
+ await legacy.exec(sql('migrations/026_periodos_inscripciones.sql'));
+ const despues=(await legacy.query('select * from privado.competencia_hojas')).rows;
+ assert.deepEqual(despues.map(({periodo_id,...h})=>h),antes);
+ assert.ok(despues[0].periodo_id);
+ const n=(await legacy.query('select count(*)::int n from privado.competencia_periodos')).rows[0].n;
+ await legacy.exec(sql('migrations/026_periodos_inscripciones.sql'));
+ assert.equal((await legacy.query('select count(*)::int n from privado.competencia_periodos')).rows[0].n,n);
+ assert.equal((await legacy.query('select count(*)::int n from usuarios')).rows[0].n,(await legacy.query('select count(distinct id_usuario)::int n from privado.inscripciones')).rows[0].n);
+ console.log('Migración 026 OK: captura histórica intacta, periodo asignado y ejecución repetible.');
+} finally {await legacy.close();}

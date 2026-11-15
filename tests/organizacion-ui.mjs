@@ -30,7 +30,7 @@ import {firmarFotos} from './fotos.js';
 export async function obtenerUsuarios(){const f=window.fixture;return firmarFotos(f.users.filter(u=>f.actor===0||u.es_activo).map(u=>({...u,color_clase:f.org?.clases.find(c=>c.id_clase===f.org.integrantes.find(i=>i.id_usuario===u.id_usuario)?.id_clase)?.color_distintivo,es_directiva:u.rol==='directiva',rol:f.actor===0||u===f.users[f.actor]?u.rol:null})));}
 export async function obtenerProgreso(id,cobraCuotas){window.fixture.progress.push({id,cobraCuotas});return {asistencia:{porcentaje:50,asistencias:2,justificados:0,total_registros:4},cuotas:{porcentaje:50,semanas_pagadas:2,semanas_registradas:4,total_pagado:20}};}
 export async function obtenerEspecialidades(){return []}`;
-const admin=`export async function obtenerOpcionesIntegrante(){return {unidades:[{id_unidad:'u',nombre:'Jaspe'}],clases:[{id_clase:'c',nombre:'Amigo'}],ciclos:[{anio:2026}]}}
+const admin=`export async function obtenerOpcionesIntegrante(){if(globalThis.fixture.sinCiclo)return {unidades:[],clases:[],ciclos:[]};return {unidades:[{id_unidad:'u',nombre:'Jaspe'}],clases:[{id_clase:'c',nombre:'Amigo'}],ciclos:[{anio:2026}]}}
 export async function obtenerIntegranteEditable(id){return {...window.fixture.users.find(u=>u.id_usuario===id)}}
 export async function guardarIntegrante(u){window.fixture.saves++;const i=window.fixture.users.findIndex(x=>x.id_usuario===u.id_usuario);const val={...u,es_activo:true,version_perfil:(u.version_perfil||0)+1};if(i>=0)window.fixture.users[i]=val;else window.fixture.users.push(val);return u.id_usuario}
 export async function cambiarEstado(u,a){const t=window.fixture.users.find(x=>x.id_usuario===u.id_usuario);t.es_activo=a;t.version_perfil++}`;
@@ -71,10 +71,12 @@ const mocks={'/js/services/asistencias.js':attendance,'/js/lib/supabase.js':lib,
 mocks['/js/services/organizacion.js']=`
 const f=window.fixture;
 function init(){return f.org ||= {id_ciclo:'ciclo',vigente:true,ciclos:[{id_ciclo:'ciclo',anio:2026,es_activo:true}],unidades:[{id_unidad:'u',nombre:'Jaspe',lema:'Firmes',porra:'Jaspe',asistencia:{total:3,asistencias:1,justificados:1,faltas:1,porcentaje:67},es_activa:true,version:1}],clases:[{id_clase:'c',nombre:'Amigo',es_activa:true,version:1}],integrantes:f.users.map(u=>({id_usuario:u.id_usuario,nombre:u.nombres+' '+u.apellido,rol:u.rol,activo:true,version:1,id_unidad:u.rol==='directiva'?null:'u',id_clase:'c'}))};}
-export async function obtenerOrganizacion(ciclo){const d=structuredClone(init()),a=f.users[f.actor];d.rol=a.rol;d.unidades.forEach(u=>u.editable=a.rol==='directiva'||['capitan','consejero','subcapitan'].includes(a.rol));return d;}
+export async function obtenerOrganizacion(ciclo){const d=structuredClone(init()),a=f.users[f.actor];d.rol=a.rol;d.catalogo_integrantes=d.integrantes.map(u=>({...u,inscrito:u.activo,activo_club:true,fecha_incorporacion:'2026-01-01'}));if(f.sinCiclo){d.id_ciclo=null;d.ciclos=[];d.vigente=false;d.unidades=[];d.integrantes=[];d.catalogo_integrantes.forEach(u=>u.inscrito=false);}d.unidades.forEach(u=>u.editable=a.rol==='directiva'||['capitan','consejero','subcapitan'].includes(a.rol));return d;}
 export async function subirFotoUnidad(id,file){f.fotoSubida=file.name;return id+'/foto.webp';}
 export async function guardarOrganizacion(a,d){const p=init();f.ultimaOperacion={a,d};if(f.conflicto){f.conflicto=false;throw new Error('El registro cambió. Actualiza.');}
-if(a==='asignar'){Object.assign(p.integrantes.find(u=>u.id_usuario===d.id),{rol:d.rol,id_unidad:d.unidad,id_clase:d.clase});}
+if(a==='inscribir'){Object.assign(p.integrantes.find(u=>u.id_usuario===d.id),{activo:true,rol:d.rol,id_unidad:d.unidad||null,id_clase:d.clase||null,fecha_incorporacion:d.fecha});}
+else if(a==='baja'){p.integrantes.find(u=>u.id_usuario===d.id).activo=false;}
+else if(a==='asignar'){Object.assign(p.integrantes.find(u=>u.id_usuario===d.id),{rol:d.rol,id_unidad:d.unidad,id_clase:d.clase});}
 else if(a==='ciclo'){p.id_ciclo='nuevo';p.ciclos.push({id_ciclo:'nuevo',anio:d.anio,es_activo:true});p.ciclos[0].es_activo=false;p.unidades=[];p.integrantes.forEach(u=>{u.id_unidad=null;u.id_clase=null;});}
 else if(a.startsWith('estado_')){const items=a==='estado_unidad'?p.unidades:p.clases;items.find(u=>(u.id_unidad||u.id_clase)===d.id).es_activa=d.activo;}
 else {const unidades=a==='unidad'||a==='identidad',items=unidades?p.unidades:p.clases,key=unidades?'id_unidad':'id_clase';let g=items.find(u=>u[key]===d.id);if(!g){g={[key]:d.id,es_activa:true,version:1};items.push(g);}Object.assign(g,d);if(a==='clase')g.color_distintivo=d.color;}
@@ -128,6 +130,17 @@ await waitFor("!document.getElementById('orgDialogo').open");
 assert.equal(await evaluate("fixture.ultimaOperacion.d.id"),'d0000000-0000-4000-8000-000000000003');
 assert.equal(await evaluate("fixture.ultimaOperacion.d.rol"),'capitan');
 await shot('organizacion-asignaciones');
+await evaluate("fixture.miembroDemo=structuredClone(fixture.org.integrantes.find(u=>u.rol!=='directiva'));fixture.org.integrantes.find(u=>u.id_usuario===fixture.miembroDemo.id_usuario).activo=false;document.getElementById('orgActualizar').click()");
+await waitFor("!document.getElementById('orgActualizar').disabled&&[...document.querySelectorAll('#orgMiembros button')].some(b=>b.textContent==='Inscribir en el ciclo')");
+await evaluate("[...document.querySelectorAll('#orgMiembros button')].find(b=>b.textContent==='Inscribir en el ciclo').click()");
+assert.ok(await evaluate("document.querySelector('#orgCampos [name=fecha]').required"));
+assert.ok(await evaluate("document.querySelector('#orgCampos [name=unidad]')!==null"));
+await shot('inscripcion-dialogo');
+await evaluate("document.getElementById('orgForm').requestSubmit()");await waitFor("!document.getElementById('orgDialogo').open&&!document.getElementById('orgActualizar').disabled");
+assert.equal(await evaluate("fixture.ultimaOperacion.a"),'inscribir');
+assert.ok(await evaluate("Boolean(fixture.ultimaOperacion.d.fecha)"));
+await evaluate("Object.assign(fixture.org.integrantes.find(u=>u.id_usuario===fixture.miembroDemo.id_usuario),fixture.miembroDemo);document.getElementById('orgActualizar').click()");await waitFor("!document.getElementById('orgActualizar').disabled");
+
 assert.equal(await evaluate("Boolean(document.querySelector('#orgUnidadLista ul'))"),false);
 await evaluate("location.hash='organizacion'");await waitFor("!document.getElementById('orgUnidades').hidden&&!document.getElementById('orgActualizar').disabled");
 await evaluate("document.querySelector('#orgUnidadLista button').click()");
@@ -166,14 +179,10 @@ await evaluate("document.getElementById('panelMenu').click()");assert.equal(awai
 await evaluate("document.getElementById('panelSombra').click()");assert.equal(await evaluate("document.getElementById('panelMenu').getAttribute('aria-expanded')"),'false');
 assert.equal(await evaluate("document.documentElement.scrollWidth<=window.innerWidth"),true);
 await evaluate("fixture.emit(0)");await waitFor("!document.getElementById('orgNuevaUnidad').hidden&&!document.getElementById('orgActualizar').disabled");
-await evaluate("location.hash='administracion/ciclos'");await waitFor("!document.getElementById('orgCiclos').hidden&&!document.getElementById('orgActualizar').disabled");
-assert.equal(await evaluate("getComputedStyle(document.getElementById('orgCiclos')).borderRadius"),'0px');
-await shot('organizacion-ciclos-mobile');
-await send('Emulation.setDeviceMetricsOverride',{width:1440,height:950,deviceScaleFactor:1,mobile:false});
-await shot('organizacion-ciclos-desktop');
-await evaluate("document.getElementById('orgNuevoCiclo').requestSubmit()");await waitFor("document.getElementById('orgUnidadLista').textContent.includes('Aún no hay unidades')");
-assert.equal(await evaluate("fixture.org.integrantes.every(u=>!u.id_unidad&&!u.id_clase)"),true);
-assert.equal(await evaluate("document.getElementById('orgCiclos').hidden"),false);
-assert.equal(await evaluate("location.hash"),'#administracion/ciclos');
+await evaluate("fixture.sinCiclo=true");
+await evaluate("location.hash='registrar'");await waitFor("!document.getElementById('adminGuardar').disabled");
+assert.equal(await evaluate("document.querySelector('[name=id_unidad]').closest('label').hidden"),true);
+assert.equal(await evaluate("document.querySelector('[name=id_clase]').closest('label').hidden"),true);
+await shot('perfil-sin-ciclo');
 console.log('Organización UI OK: altas, asignación por ID, conflicto conservado, permisos, identidad, móvil y ciclo. Capturas: '+output);
 } catch (e) { console.error(await evaluate('document.body.innerText')); await shot('error'); console.error(output); throw e; } finally { ws.close();chrome.kill();server.close(); }

@@ -1,5 +1,7 @@
 # Actualizar Supabase y publicar en Vercel
 
+> **Actualización vigente: 030 — periodos y ciclos.** Sigue primero [la guía de periodos e inscripciones](PERIODOS_E_INSCRIPCIONES.md). El frontend actual requiere 026. Las instrucciones de 025 que siguen se conservan como referencia histórica; aplica las migraciones faltantes en orden, incluidas 026, 027, 028, 029 y 030, antes de publicar. El instalador `supabase/schema.sql` ahora consolida 001–030 y se usa únicamente en bases nuevas.
+
 Actualización del 11 de noviembre de 2026. Los cambios están preparados en el repositorio; esta tarea no ejecutó SQL contra tu Supabase ni publicó en Vercel.
 
 ## 1. Revisar qué tiene tu base actual

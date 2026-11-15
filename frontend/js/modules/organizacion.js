@@ -11,8 +11,8 @@ vista.innerHTML=`<span class="sobre-titulo">EL CLUB</span><h1>Organización</h1>
 <p id="orgMensaje" role="status"></p><nav class="org-tabs" aria-label="Organización"><button data-tab="unidades">Unidades</button><button data-tab="clases">Clases</button></nav>
 <section id="orgUnidades"><div id="orgUnidadCabecera" class="org-toolbar"><h2>Unidades</h2><button id="orgNuevaUnidad" class="boton-principal">Nueva unidad</button></div><div id="orgUnidadLista" class="org-grid"></div><section id="orgUnidadPerfil" hidden></section></section>
 <section id="orgClases" hidden><div id="orgClaseCabecera" class="org-toolbar"><h2>Clases</h2><button id="orgNuevaClase" class="boton-principal">Nueva clase</button></div><div id="orgClaseLista" class="org-grid"></div><section id="orgClasePerfil" hidden></section></section>
-<section id="orgAsignaciones" hidden><h2>Asignaciones</h2><label>Buscar integrante<input id="orgBuscar" type="search" placeholder="Nombre"></label><div class="org-scroll"><table><thead><tr><th>Integrante</th><th>Cargo</th><th>Unidad</th><th>Clase</th><th></th></tr></thead><tbody id="orgMiembros"></tbody></table></div></section>
-<section id="orgCiclos" class="org-panel" hidden><h2>Iniciar ciclo</h2><p>Conserva el historial. El nuevo ciclo comienza sin unidades, clases ni capitanes asignados.</p><form id="orgNuevoCiclo"><label>Año<input id="orgAnio" type="number" min="2000" max="2200" required></label><button class="boton-principal">Iniciar nuevo ciclo</button></form><p>Para consultar asignaciones anteriores, selecciona su ciclo arriba.</p></section>
+<section id="orgAsignaciones" hidden><h2>Asignaciones</h2><label>Buscar integrante<input id="orgBuscar" type="search" placeholder="Nombre"></label><div class="org-scroll"><table><thead><tr><th>Integrante</th><th>Cargo</th><th>Unidad</th><th>Clase</th><th>Inscripción</th><th></th></tr></thead><tbody id="orgMiembros"></tbody></table></div></section>
+<section id="orgCiclos" class="org-panel" hidden><h2>Iniciar ciclo</h2><p>Conserva el historial. El nuevo ciclo comienza sin unidades, clases ni capitanes asignados.</p><form id="orgNuevoCiclo"><label>Año<input id="orgAnio" type="number" min="2000" max="2200" required></label><fieldset id="orgSeleccionCiclo"><legend>Integrantes del nuevo ciclo</legend><p>Selecciona quiénes participarán. Las cuentas y el historial de los demás se conservan.</p><div class="acciones"><button id="orgCopiarInscritos" type="button" class="boton-volver">Tomar integrantes del ciclo anterior</button><button id="orgLimpiarSeleccion" type="button" class="boton-volver">Limpiar selección</button></div><div id="orgCicloIntegrantes"></div></fieldset><button class="boton-principal">Iniciar nuevo ciclo</button></form><p>Para consultar asignaciones anteriores, selecciona su ciclo arriba.</p></section>
 <dialog id="orgDialogo"><form id="orgForm"><h2 id="orgTitulo"></h2><fieldset id="orgCampos"></fieldset><p id="orgError" role="alert"></p><div class="org-toolbar"><button type="button" id="orgCancelar" class="boton-volver">Cancelar</button><button class="boton-principal">Guardar</button></div></form></dialog>`;
 $('aplicacion').append(vista);
 let panel,perfil,revision=0,ocupado=false,editando=null,sucio=false,tab='unidades',unidadSeleccionada=null,claseSeleccionada=null,alCambiar,antesDeCiclo;
@@ -24,13 +24,15 @@ function mensaje(t){$('orgMensaje').textContent=t;}
 function bloquear(v){ocupado=v;vista.querySelectorAll('button,select,input,textarea').forEach(e=>e.disabled=v);}
 export function puedeSalirOrganizacion(){return !ocupado&&(!sucio||confirm('Hay cambios sin guardar. ¿Salir?'));}
 export function reiniciarOrganizacion(){revision++;panel=null;perfil=null;editando=null;sucio=false;ocupado=false;tab='unidades';unidadSeleccionada=null;claseSeleccionada=null;$('orgClasePerfil').replaceChildren();$('orgUnidadPerfil').replaceChildren();$('orgDialogo').close();for(const id of ['orgUnidadLista','orgClaseLista','orgMiembros','orgCampos','orgMensaje','orgCiclo'])$(id).replaceChildren();}
-async function cargar(ciclo=null){const rev=++revision;bloquear(true);try{const p=await obtenerOrganizacion(ciclo);if(rev!==revision)return;panel=p;pintar();mensaje(panel.vigente?'':'Archivo · Solo lectura');}catch(e){if(rev===revision)mensaje(e.message||'No se pudo cargar Organización.');}finally{if(rev===revision)bloquear(false);}}
+async function cargar(ciclo=null){const rev=++revision;bloquear(true);try{const p=await obtenerOrganizacion(ciclo);if(rev!==revision)return;panel=p;pintar();mensaje(!panel.id_ciclo?'No hay ciclo activo. Crea uno en Periodos y ciclos.':panel.vigente?'':'Archivo · Solo lectura');}catch(e){if(rev===revision)mensaje(e.message||'No se pudo cargar Organización.');}finally{if(rev===revision)bloquear(false);}}
 export async function abrirOrganizacion(p,callback,comprobarCiclo,seccion='unidades'){perfil=p;tab=p.rol==='directiva'&&['asignaciones','ciclos'].includes(seccion)?seccion:'unidades';const administrativa=['asignaciones','ciclos'].includes(tab);vista.querySelector(':scope > h1').textContent=administrativa?'Administración':'Organización';$('orgAdminNav').hidden=!administrativa;$('orgAdminNav').innerHTML=administrativa?navegacionAdministracion(tab):'';vista.querySelector('.org-tabs').hidden=administrativa;alCambiar=callback;antesDeCiclo=comprobarCiclo;await cargar();}
-function pestañas(){for(const t of ['unidades','clases','asignaciones','ciclos']){const b=vista.querySelector(`[data-tab="${t}"]`);if(b)b.setAttribute('aria-pressed',String(tab===t));$(`org${t[0].toUpperCase()+t.slice(1)}`).hidden=tab!==t;} $('orgNuevoCiclo').hidden=!puedeAdministrar();}
+function pestañas(){for(const t of ['unidades','clases','asignaciones','ciclos']){const b=vista.querySelector(`[data-tab="${t}"]`);if(b)b.setAttribute('aria-pressed',String(tab===t));$(`org${t[0].toUpperCase()+t.slice(1)}`).hidden=tab!==t;} $('orgNuevoCiclo').hidden=!(admin()&&(panel.vigente||!panel.id_ciclo));}
 function pintar(){
  $('orgCiclo').replaceChildren(...panel.ciclos.map(c=>{const o=crear('option',`${c.anio}${c.es_activo?' · Actual':''}`);o.value=c.id_ciclo;return o;}));$('orgCiclo').value=panel.id_ciclo;
  $('orgNuevaUnidad').hidden=$('orgNuevaClase').hidden=!puedeAdministrar();
- $('orgAnio').value=Math.max(...panel.ciclos.map(c=>c.anio))+1;
+ $('orgAnio').value=panel.ciclos.length?Math.max(...panel.ciclos.map(c=>c.anio))+1:Number(new Intl.DateTimeFormat('en',{year:'numeric',timeZone:'America/Mexico_City'}).format(new Date()));
+ if(!panel.id_ciclo){$('orgCiclo').prepend(new Option('Sin ciclo activo',''));$('orgCiclo').value='';}
+ $('orgCopiarInscritos').disabled=!panel.id_ciclo;
  for(const tipo of ['unidad','clase']){
  const lista=tipo==='unidad'?panel.unidades:panel.clases,contenedor=$(tipo==='unidad'?'orgUnidadLista':'orgClaseLista');contenedor.replaceChildren();
  for(const grupo of lista){
@@ -46,7 +48,7 @@ function pintar(){
  }
  if(!lista.length)contenedor.append(crear('p',tipo==='unidad'?'Aún no hay unidades en este ciclo.':'Aún no hay clases.'));
  }
- pintarMiembros();pintarPerfilUnidad();pintarPerfilClase();pestañas();
+ pintarSeleccionCiclo();pintarMiembros();pintarPerfilUnidad();pintarPerfilClase();pestañas();
 }
 function avatarUnidad(grupo){
  const avatar=crear('span');avatar.className='org-unidad-avatar';
@@ -86,15 +88,37 @@ function pintarPerfilUnidad(){
  if(!lista.children.length)lista.append(crear('p','Sin integrantes'));integrantes.append(lista);perfilUnidad.append(integrantes);
 }
 function etiquetaRol(r){return {directiva:'Directiva',consejero:'Consejero',capitan:'Capitán',subcapitan:'Capitán',conquistador:'Conquistador'}[r]||r;}
+const hoyInscripcion=()=>new Intl.DateTimeFormat('en-CA',{timeZone:'America/Mexico_City',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
+function pintarSeleccionCiclo(){
+ const destino=$('orgCicloIntegrantes');destino.replaceChildren();
+ for(const u of (panel.catalogo_integrantes||[]).filter(u=>u.activo_club).sort(ordenarIntegrantes)){
+ const label=crear('label');const check=document.createElement('input');check.type='checkbox';check.name='integrantes';check.value=u.id_usuario;label.append(check,crear('span',u.nombre));destino.append(label);
+ }
+}
+$('orgCopiarInscritos').onclick=()=>{const ids=new Set(panel.integrantes.filter(u=>u.activo).map(u=>u.id_usuario));$('orgCicloIntegrantes').querySelectorAll('input').forEach(c=>c.checked=ids.has(c.value));};
+$('orgLimpiarSeleccion').onclick=()=>$('orgCicloIntegrantes').querySelectorAll('input').forEach(c=>c.checked=false);
 function pintarMiembros(){if(!panel)return;$('orgMiembros').replaceChildren();const q=$('orgBuscar').value.toLocaleLowerCase('es');
- for(const u of panel.integrantes.filter(u=>u.nombre.toLocaleLowerCase('es').includes(q)).sort(ordenarIntegrantes)){const tr=crear('tr');tr.append(colorearNombre(crear('th',u.nombre+(u.activo?'':' · Inactivo')),u.id_usuario),crear('td',etiquetaRol(u.rol)),crear('td',panel.vigente?panel.unidades.find(x=>x.id_unidad===u.id_unidad)?.nombre||'—':u.unidad||'—'),crear('td',panel.vigente?panel.clases.find(x=>x.id_clase===u.id_clase)?.nombre||'—':u.clase||'—'));
- const td=crear('td');if(puedeAdministrar()&&u.rol!=='directiva')td.append(btn('Asignar',()=>editar('asignar',u)));tr.append(td);$('orgMiembros').append(tr);}}
+ const lista=(panel.vigente||!panel.id_ciclo)&&admin()?(panel.catalogo_integrantes||panel.integrantes):panel.integrantes;
+ for(const u of lista.filter(u=>u.nombre.toLocaleLowerCase('es').includes(q)).sort(ordenarIntegrantes)){
+ const inscrito=u.inscrito??u.activo;const tr=crear('tr');tr.append(colorearNombre(crear('th',u.nombre+(u.activo_club===false?' · Inactivo en el club':'')),u.id_usuario),crear('td',etiquetaRol(u.rol)),crear('td',panel.vigente?panel.unidades.find(x=>x.id_unidad===u.id_unidad)?.nombre||'—':u.unidad||'—'),crear('td',panel.vigente?panel.clases.find(x=>x.id_clase===u.id_clase)?.nombre||'—':u.clase||'—'),crear('td',inscrito?`Inscrito${u.fecha_incorporacion?' · Desde '+u.fecha_incorporacion:''}`:u.fecha_baja?`Baja · ${u.fecha_baja}`:'Sin inscripción'));
+ const td=crear('td');if(puedeAdministrar()){
+ if(inscrito){if(u.rol!=='directiva')td.append(btn('Asignar',()=>editar('asignar',u)));td.append(btn('Dar de baja del ciclo',()=>editar('baja',u)));}
+ else if(u.activo_club!==false)td.append(btn('Inscribir en el ciclo',()=>editar('inscribir',u)));
+ }tr.append(td);$('orgMiembros').append(tr);
+ }}
 function campo(nombre,titulo,valor='',tipo='text',opciones=null){const label=crear('label',titulo),e=document.createElement(opciones?'select':tipo==='textarea'?'textarea':'input');e.name=nombre;
  if(opciones){for(const [id,t] of opciones){const o=crear('option',t);o.value=id;e.append(o);}}else if(tipo!=='textarea')e.type=tipo;
  e.value=valor??'';label.append(e);$('orgCampos').append(label);return e;}
 function editar(tipo,g={}){
- if(ocupado)return;editando={tipo,g};sucio=false;$('orgCampos').replaceChildren();$('orgError').textContent='';$('orgTitulo').textContent=tipo==='asignar'?g.nombre:tipo==='unidad'?'Unidad':'Clase';
- if(tipo==='asignar'){
+ if(ocupado)return;editando={tipo,g};sucio=false;$('orgCampos').replaceChildren();$('orgError').textContent='';$('orgTitulo').textContent=['asignar','inscribir','baja'].includes(tipo)?g.nombre:tipo==='unidad'?'Unidad':'Clase';
+ if(['inscribir','baja'].includes(tipo)){
+ const fecha=campo('fecha',tipo==='inscribir'?'Fecha de incorporación':'Fecha de baja (deja de participar desde este día)',hoyInscripcion(),'date');fecha.required=true;const anio=panel.ciclos.find(c=>c.id_ciclo===panel.id_ciclo).anio;fecha.min=tipo==='baja'?hoyInscripcion():`${anio}-01-01`;fecha.max=tipo==='baja'?hoyInscripcion():`${anio}-12-31`;if(tipo==='inscribir'){fecha.value=hoyInscripcion()<fecha.min?fecha.min:hoyInscripcion()>fecha.max?fecha.max:hoyInscripcion();
+ if(g.rol!=='directiva'){
+ campo('rol','Cargo',g.rol==='capitan'?'conquistador':g.rol,'text',['conquistador','consejero','capitan'].map(r=>[r,etiquetaRol(r)]));
+ campo('unidad','Unidad','','text',[['','Sin unidad'],...panel.unidades.filter(u=>u.es_activa).map(u=>[u.id_unidad,u.nombre])]);
+ campo('clase','Clase','','text',[['','Sin clase'],...panel.clases.filter(c=>c.es_activa).map(c=>[c.id_clase,c.nombre])]);
+ }}
+ }else if(tipo==='asignar'){
  campo('rol','Cargo',g.rol,'text',['conquistador','consejero','capitan'].map(r=>[r,etiquetaRol(r)]));
  campo('unidad','Unidad',g.id_unidad,'text',[['','Sin unidad'],...panel.unidades.filter(u=>u.es_activa).map(u=>[u.id_unidad,u.nombre])]);
  campo('clase','Clase',g.id_clase,'text',[['','Sin clase'],...panel.clases.filter(c=>c.es_activa).map(c=>[c.id_clase,c.nombre])]);
@@ -115,7 +139,7 @@ async function cambiarEstado(tipo,g){if(!confirm(`¿${g.es_activa?'Desactivar':'
 $('orgForm').oninput=()=>{sucio=true;};
 $('orgForm').onsubmit=async e=>{e.preventDefault();if(ocupado||!editando)return;const rev=revision,{tipo,g}=editando,fd=new FormData(e.target);bloquear(true);
  try{
- const datos=Object.fromEntries([...fd].filter(([k])=>!['foto','quitar','selector'].includes(k)));datos.id=(tipo==='asignar'?g.id_usuario:tipo==='unidad'?g.id_unidad:g.id_clase)||crypto.randomUUID();datos.version=g.version??null;
+ const datos=Object.fromEntries([...fd].filter(([k])=>!['foto','quitar','selector'].includes(k)));datos.id=(['asignar','inscribir','baja'].includes(tipo)?g.id_usuario:tipo==='unidad'?g.id_unidad:g.id_clase)||crypto.randomUUID();datos.version=g.version??null;
  if(tipo==='unidad'){datos.foto_path=g.foto_path||null;const texto=fd.get('foto')?.trim()||'';if(texto||fd.get('quitar')||g.url_foto){datos.url_foto=fd.get('quitar')?null:rutaFoto(texto,'unidades');datos.foto_path=null;}}
  await ejecutar(tipo==='unidad'&&!admin()?'identidad':tipo,datos);
  if(rev!==revision)return;editando=null;sucio=false;$('orgDialogo').close();await cargar(panel.id_ciclo);
@@ -128,7 +152,7 @@ $('orgActualizar').onclick=()=>cargar(panel?.id_ciclo);$('orgCiclo').onchange=()
 for(const b of vista.querySelectorAll('[data-tab]'))b.onclick=()=>{tab=b.dataset.tab;pestañas();};
 $('orgNuevoCiclo').onsubmit=async e=>{e.preventDefault();if(ocupado)return;const anio=Number($('orgAnio').value);
  if(!confirm(`¿Iniciar el ciclo ${anio}? Se conservará el historial y se retirarán las asignaciones actuales de unidad, clase y capitanía. Sincroniza antes las cuotas y asistencias de todos los dispositivos.`))return;
- bloquear(true);try{await antesDeCiclo?.();await ejecutar('ciclo',{anio});await cargar();}catch(err){mensaje(err.message);}finally{bloquear(false);}
+ bloquear(true);try{await antesDeCiclo?.();await ejecutar('ciclo',{anio,integrantes:[...$('orgCicloIntegrantes').querySelectorAll('input:checked')].map(c=>c.value)});await cargar();}catch(err){mensaje(err.message);}finally{bloquear(false);}
 };
 window.addEventListener('beforeunload',e=>{if(sucio){e.preventDefault();e.returnValue='';}});
 

@@ -35,7 +35,7 @@ export async function obtenerIntegranteEditable(id) {
   const { data, error } = await obtenerSupabase()
     .from('usuarios')
     .select(
-      'id_usuario,nombres,apellido,rol,id_unidad,id_clase,url_foto,foto_path,es_activo,version_perfil'
+      'id_usuario,id_ciclo,nombres,apellido,rol,id_unidad,id_clase,url_foto,foto_path,es_activo,version_perfil'
     )
     .eq('id_usuario', id)
     .single();

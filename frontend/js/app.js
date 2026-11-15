@@ -1,8 +1,9 @@
+import {actualizarResultados,limpiarResultados} from './modules/publicaciones.js';
 import { cargarInicio } from './modules/inicio.js';
 import * as modulos from './lib/carga-modulos.js';
 import {actualizarPanel} from './lib/panel.js';
 import {pendientesPuntajes} from './services/competencia-local.js';
-import {obtenerPuntajePerfil,obtenerPublicacion} from './services/competencia.js';
+import {obtenerPuntajePerfil} from './services/competencia.js';
 import {pendientesAsistencias} from './services/asistencias-offline.js';
 import {configurarColores} from './lib/colores.js';
 // frontend/js/app.js
@@ -108,6 +109,7 @@ function ocultarVistas() {
 }
 
 function limpiar() {
+  limpiarResultados();
   invalidarCatalogo();
   authRevision += 1;
   vistaRevision += 1;
@@ -150,6 +152,8 @@ function cuenta() {
   $('sesionNombre').textContent =
     `${usuario.nombres} ${usuario.apellido}`;
 
+  $('panelPeriodos').hidden = !admin();
+  $('panelPeriodos').dataset.restringido = String(!admin());
   $('panelAdministracion').hidden = !admin();
   $('panelAdministracion').dataset.restringido = String(!admin());
   $('sesionRol').textContent = nombreRol(perfil.rol);
@@ -185,16 +189,17 @@ async function renderRuta(forzar = false) {
   }
 
   if (
-    !/^(inicio|competencia(?:\/(?:puntaje(?:\/[0-9a-f-]{36})?|resultados|admin|criterios|cortes|estadisticas|bitacora|finanzas))?|administracion(?:\/(?:criterios|cortes|estadisticas|bitacora|finanzas|asignaciones|ciclos))?|organizacion|calendario(?:\/nueva)?|cuotas|asistencias(?:\/[0-9a-f-]{36})?|integrantes|consultar|registrar|perfil\/[0-9a-f-]{36}|editar\/[0-9a-f-]{36})$/.test(ruta)
+    !/^(inicio|periodos|competencia(?:\/(?:puntaje(?:\/[0-9a-f-]{36})?|resultados(?:\/[0-9a-f-]{36})?|admin|criterios|cortes|bitacora|finanzas))?|administracion(?:\/(?:criterios|cortes|bitacora|finanzas|asignaciones|ciclos))?|organizacion|calendario(?:\/nueva)?|cuotas|asistencias(?:\/[0-9a-f-]{36})?|integrantes|consultar|registrar|perfil\/[0-9a-f-]{36}|editar\/[0-9a-f-]{36})$/.test(ruta)
   ) {
     ruta = 'inicio';
   }
 
   if(ruta.startsWith('asistencias'))ruta='competencia/puntaje'+(ruta.split('/')[1]?'/'+ruta.split('/')[1]:'');
   if(ruta==='cuotas')ruta='administracion/finanzas';
-  if (/^competencia\/(admin|criterios|cortes|estadisticas|bitacora|finanzas)$/.test(ruta)) ruta='administracion/'+(ruta.split('/')[1]==='admin'?'criterios':ruta.split('/')[1]);
-  if(ruta.startsWith('administracion') && !admin()) ruta='competencia';
-  if (!navigator.onLine && ruta !== 'cuotas' && !ruta.startsWith('competencia') && !ruta.startsWith('administracion') && !ruta.startsWith('asistencias') && ruta !== 'inicio') ruta = 'inicio';
+  if (/^competencia\/(admin|criterios|cortes|bitacora|finanzas)$/.test(ruta)) ruta='administracion/'+(ruta.split('/')[1]==='admin'?'criterios':ruta.split('/')[1]);
+  if(ruta==='administracion/cortes'||ruta==='administracion/ciclos')ruta='periodos';
+  if((ruta.startsWith('administracion')||ruta==='periodos') && !admin()) ruta='competencia';
+  if (!navigator.onLine && ruta !== 'cuotas' && !ruta.startsWith('competencia') && !ruta.startsWith('administracion') && ruta!=='periodos' && !ruta.startsWith('asistencias') && ruta !== 'inicio') ruta = 'inicio';
   history.replaceState(null, '', `#${ruta}`);
   rutaActual = ruta;
   actualizarPanel(ruta);
@@ -216,18 +221,21 @@ async function renderRuta(forzar = false) {
   );
 
   enlaceModulo.href =
-    ruta.startsWith('administracion') ? '#administracion' :
+    ruta==='periodos' ? '#periodos' : ruta.startsWith('administracion') ? '#administracion' :
     (ruta.startsWith('competencia')||ruta==='cuotas'||ruta.startsWith('asistencias')) ? '#competencia' : ruta === 'organizacion' ? '#organizacion' : ruta.startsWith('calendario') ? '#calendario' : ruta === 'cuotas' ? '#cuotas' : ruta.startsWith('asistencias') ? '#asistencias' : '#integrantes';
 
   enlaceModulo.textContent =
-    ruta.startsWith('administracion') ? 'Administración' :
+    ruta==='periodos' ? 'Periodos y ciclos' : ruta.startsWith('administracion') ? 'Administración' :
     (ruta.startsWith('competencia')||ruta==='cuotas'||ruta.startsWith('asistencias')) ? 'Competencia' : ruta === 'organizacion' ? 'Organización' : ruta.startsWith('calendario') ? 'Calendario' : ruta === 'cuotas' ? 'Cuotas' : ruta.startsWith('asistencias') ? 'Asistencias' : 'Integrantes';
 
+  actualizarResultados(perfil.id_usuario,ruta==='inicio');
   try {
     if (ruta === 'inicio') {
-      void cargarAnuncioCompetencia(actual);
+
       void cargarInicio(perfil, () => actual === vistaRevision && !!perfil);
       $('inicio').hidden = false;
+    } else if (ruta==='periodos') {
+      await abrirCompetencia(perfil,'cortes',sesion.user.id);
     } else if (ruta.startsWith('administracion') && !/^administracion\/(asignaciones|ciclos)$/.test(ruta)) {
       await abrirCompetencia(perfil, ruta.split('/')[1] || 'criterios', sesion.user.id);
     } else if (ruta.startsWith('competencia')) {
@@ -582,6 +590,4 @@ window.addEventListener('online', async () => {
   await aplicarSesion(data.session, true);
 });
 
-const anuncioCompetencia=document.createElement('a');anuncioCompetencia.className='competencia-anuncio';anuncioCompetencia.href='#competencia/resultados';anuncioCompetencia.hidden=true;document.getElementById('inicioPublicacion').append(anuncioCompetencia);
-let anuncioTimer;
-async function cargarAnuncioCompetencia(actual){clearTimeout(anuncioTimer);anuncioCompetencia.hidden=true;try{const p=await obtenerPublicacion();if(actual!==vistaRevision||!perfil||!p)return;const restante=p.anual?Infinity:new Date(p.publicado_hasta)-Date.now();if(restante<=0)return;anuncioCompetencia.textContent=`${p.nombre} · Resultados publicados →`;anuncioCompetencia.hidden=false;if(!p.anual)anuncioTimer=setTimeout(()=>{anuncioCompetencia.hidden=true;},Math.min(restante,2147483647));}catch{/* El acceso al inicio no depende del aviso. */}}
+window.addEventListener('ciclo-creado',async()=>{const rev=authRevision;try{const lista=await obtenerUsuarios(true);if(rev!==authRevision||!perfil)return;usuarios=lista;cuenta();}catch{/* El ciclo ya se creó; el directorio se puede actualizar al volver a entrar. */}});

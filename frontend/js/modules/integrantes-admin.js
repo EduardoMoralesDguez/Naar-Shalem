@@ -80,9 +80,6 @@ export async function abrirEditor(id, callback) {
       );
     }
 
-    if (!usuario && opciones.ciclos.length !== 1) {
-      throw new Error('Debe existir exactamente un ciclo activo.');
-    }
 
     registro = usuario || {
       id_usuario: nuevoId(),
@@ -116,6 +113,8 @@ export async function abrirEditor(id, callback) {
       });
 
       campo(clave).value = registro[clave] || '';
+      campo(clave).disabled = !usuario?.id_ciclo;
+      campo(clave).closest('label').hidden = !usuario?.id_ciclo;
     }
 
     const [foto] = await firmarFotos([registro]);
@@ -203,7 +202,7 @@ form.addEventListener('submit', async evento => {
     guardando = false;
     registro = null;
 
-    $('adminEstado').textContent = 'Perfil guardado.';
+    $('adminEstado').textContent = 'Perfil guardado. La inscripción al ciclo se administra en Administración → Asignaciones.';
 
     try {
       await alGuardar(id);

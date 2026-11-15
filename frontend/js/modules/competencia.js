@@ -1,9 +1,12 @@
+import {obtenerPeriodosCiclo} from '../services/periodos.js';
+import {mostrarPublicaciones} from './publicaciones.js';
+import {contenidoPeriodos,crearGestionPeriodos} from './periodos.js';
 import {crearNodo as node} from '../lib/dom.js';
 import {abrirHistorialFinanciero,puedeSalirCuotas} from './cuotas.js';
 import {controlesReunion} from '../lib/captura-reunion.js';
 import {navegacionCompetencia,permisosNavegacion,navegacionAdministracion} from '../lib/competencia-nav.js';
 import {obtenerCompetenciaLocal as obtenerCompetencia,guardarCompetenciaLocal as guardarCompetencia,iniciarCompetenciaLocal,actualizarCompetenciaCompleta,estadoCompetenciaLocal,descartarPuntaje} from '../services/competencia-local.js';
-import {colorearNombre,colorearAvatar,ordenarIntegrantes,ordenarPorClase,claseIntegrante} from '../lib/colores.js';
+import {colorearNombre,ordenarIntegrantes} from '../lib/colores.js';
 const $=id=>document.getElementById(id);
 const css=document.createElement('link');css.rel='stylesheet';css.href=new URL('../../css/competencia.css',import.meta.url).href;document.head.append(css);
 const vista=document.createElement('section');vista.id='vistaCompetencia';vista.className='vista';vista.hidden=true;
@@ -11,42 +14,64 @@ vista.innerHTML=`<span class="sobre-titulo">VIDA DEL CLUB</span><h1>Competencia<
 <p id="cpMensaje" role="status"></p>
 ${navegacionCompetencia('inicio',true)}
 <nav id="cpAdminNav" class="cp-nav admin-nav" aria-label="Administración" hidden>${navegacionAdministracion('criterios',true)}</nav>
-<div class="cp-toolbar"><span id="cpConexion" hidden></span><span id="cpCiclo" class="cp-separador"></span><button id="cpActualizar" class="boton-volver" hidden>Reintentar sincronización</button></div>
+<div class="cp-toolbar cp-contexto"><span id="cpConexion" hidden></span><span id="cpCiclo" class="cp-separador"></span><button id="cpActualizar" class="boton-volver" hidden>Reintentar sincronización</button></div>
 <section id="cpPendientes" class="cp-panel" hidden></section><fieldset id="cpCampos" aria-label="Competencia">
-<section id="cpPuntaje" hidden><nav id="cpPuntosNav" class="cp-nav"><button id="cpPorCriterio" type="button" aria-pressed="true">Por criterios</button><button id="cpPorReunion" type="button" aria-pressed="false">Por reunión</button></nav><div id="cpHistorialPuntos" class="cp-panel" hidden></div><div class="cp-panel"><div class="cp-toolbar"><label class="cp-selector">Reunión<select id="cpReunion"></select></label><a id="cpIrAsistencia" class="boton-volver" href="#asistencias">Ver asistencia</a></div><div id="cpCaptura"></div></div></section>
-<section id="cpResultados" hidden><div class="cp-panel"><form id="cpFiltro" class="cp-form"><label>Periodo<select id="cpPeriodo"></select></label><label>Desde<input id="cpDesde" type="date" required></label><label>Hasta<input id="cpHasta" type="date" required></label><button class="boton-volver">Consultar</button></form><div id="cpRanking"></div></div></section>
+<section id="cpPuntaje" hidden><nav id="cpPuntosNav" class="cp-nav"><button id="cpPorCriterio" type="button" aria-pressed="true">Por criterios</button><button id="cpPorReunion" type="button" aria-pressed="false">Por reunión</button></nav><div id="cpHistorialPuntos" class="cp-panel" hidden></div><div class="cp-panel"><div class="cp-toolbar cp-captura-cabecera"><label class="cp-selector">Reunión<select id="cpReunion"></select></label><div id="cpPeriodoResumen" class="cp-periodo-resumen" hidden></div><a id="cpIrAsistencia" class="boton-volver" href="#asistencias">Ver asistencia</a></div><div id="cpCaptura"></div></div></section>
+<section id="cpResultados" hidden><div class="cp-panel"><form id="cpFiltro" class="cp-form"><label>Consultar clasificación<select id="cpPeriodo"></select></label></form><div id="cpRanking"></div></div></section>
 <section id="cpCriterios" class="cp-panel" hidden><h2>Criterios</h2><p class="cp-separador">Los cambios se aplican a reuniones sin captura.</p><div id="cpConfig"></div><form id="cpNuevoCriterio" class="cp-form"><label>Nuevo criterio<input name="nombre" maxlength="60" required></label><label>Puntos<input name="valor" type="number" min="0" max="10000" value="5" required></label><button class="boton-principal">Añadir</button></form></section>
-<section id="cpCortes" class="cp-panel" hidden><h2>Nuevo periodo</h2><form id="cpCortar" class="cp-form"><label>Tipo<select id="cpTipoCorte"><option value="mes">Mensual</option><option value="personalizado">Personalizado</option></select></label><label id="cpMesCampo">Mes<input id="cpMes" type="month" required></label><label>Nombre<input id="cpCorteNombre" maxlength="100" required></label><label>Desde<input id="cpCorteDesde" type="date" required></label><label>Hasta<input id="cpCorteHasta" type="date" required></label><button class="boton-principal">Crear periodo</button></form><div id="cpCortesLista"></div></section>
-<section id="cpEstadisticas" class="cp-panel" hidden><h2>Estadísticas</h2><form id="cpStatsFiltro" class="cp-form"><label>Desde<input id="cpStatsDesde" type="date" required></label><label>Hasta<input id="cpStatsHasta" type="date" required></label><button class="boton-volver">Consultar</button></form><nav class="cp-nav"><button id="cpStatsConquis" type="button">Conquistadores</button><button id="cpStatsConsejeros" type="button">Consejeros</button></nav><div id="cpStats"></div></section>
+${contenidoPeriodos}
 <section id="cpBitacora" class="cp-panel" hidden><h2>Bitácora</h2><div id="cpBitacoraLista"></div></section>
 <section id="cpFinanzas" hidden></section></fieldset>`;
 $('aplicacion').append(vista);
+const gestionPeriodos=crearGestionPeriodos({obtenerPanel:()=>panel,cambiarCiclo:async id=>{cicloConsulta=id;await cargar();},mutar,boton:(...args)=>boton(...args),tabla});
+let cicloConsulta=null;
+let publicacionElegida=null;
 let perfilActual=null,cuentaActual=null,vistaPuntos='criterios';
-let panel=null,captura=null,tab='inicio',periodoSeleccionado='actual',revision=0,ocupado=false,sucio=false,marcas=new Map(),extras=[],intento=null,unidadSeleccionada=null,statsConsejeros=false,registro=null;
+let panel=null,captura=null,tab='inicio',periodoSeleccionado='actual',revision=0,ocupado=false,sucio=false,marcas=new Map(),extras=[],intento=null,unidadSeleccionada=null,registro=null;
 const boton=(texto,fn)=>{const b=node('button',texto);b.type='button';b.className='boton-volver';b.onclick=fn;return b;};
-function mensaje(t){$('cpMensaje').textContent=t||'';}
+function mensaje(t){$('cpMensaje').textContent=(t||'').replaceAll('Administración → Periodos','Periodos').replaceAll('Crea un periodo en Administración','Crea un periodo en el módulo Periodos');}
 function bloquear(v){ocupado=v;$('cpCampos').disabled=v;$('cpActualizar').disabled=v;vista.querySelectorAll('[data-cp-tab]').forEach(b=>b.disabled=v);}
 function tabla(headers){const wrap=node('div');wrap.className='cp-scroll';const t=node('table');t.className='cp-tabla';const head=node('thead'),tr=node('tr');for(const text of headers){const th=node('th',text);th.scope='col';tr.append(th);}head.append(tr);const body=node('tbody');t.append(head,body);wrap.append(t);return {wrap,t,head,body};}
 function opciones(select,items){select.replaceChildren(...items.map(([id,text])=>{const o=node('option',text);o.value=id;return o;}));}
-export function puedeSalirCompetencia(){return puedeSalirCuotas()&&!ocupado&&(!sucio||confirm('Hay puntajes sin guardar. ¿Salir?'));}
-export function reiniciarCompetencia(){seleccionarVistaPuntos('criterios');iniciarCompetenciaLocal(null,null);clearTimeout(publicacionTimer);revision++;panel=null;captura=null;periodoSeleccionado='actual';sucio=false;intento=null;marcas.clear();extras=[];unidadSeleccionada=null;bloquear(false);for(const id of ['cpCaptura','cpRanking','cpConfig','cpCortesLista','cpBitacoraLista','cpStats'])$(id).replaceChildren();mensaje('');}
-export async function abrirCompetencia(perfil,seccion,authId,reunion=null){perfilActual=perfil;cuentaActual=authId;iniciarCompetenciaLocal(authId,perfil);permisosNavegacion(vista,perfil);tab=seccion||'puntaje';if(!['inicio','puntaje','resultados','admin','criterios','cortes','estadisticas','bitacora','finanzas'].includes(tab))tab='inicio';if(perfil.rol!=='directiva'&&['admin','criterios','cortes','estadisticas','bitacora','finanzas'].includes(tab))tab='inicio';if(tab==='admin')tab='criterios';const administracion=['criterios','cortes','estadisticas','bitacora','finanzas'].includes(tab);vista.querySelector(':scope > h1').textContent=administracion?'Administración':'Competencia';vista.querySelector(':scope > .cp-menu').hidden=administracion;bloquear(true);if(navigator.onLine){try{await actualizarCompetenciaCompleta();}catch{/* Los errores pendientes se muestran después de cargar la copia local. */}}await cargar(reunion);if(tab==='finanzas')await abrirHistorialFinanciero(perfilActual,cuentaActual,$('cpFinanzas'));}
-async function cargar(reunion=null,desde=null,hasta=null){const rev=++revision;bloquear(true);mensaje('Cargando…');const seccion=tab==='puntaje'&&vistaPuntos==='reunion'?'historial':tab;try{const p=await obtenerCompetencia(seccion==='puntaje'?reunion:null,desde,hasta,seccion);if(rev!==revision)return;panel=p;
+export function puedeSalirCompetencia(){return gestionPeriodos.puedeSalir()&&puedeSalirCuotas()&&!ocupado&&(!sucio||confirm('Hay puntajes sin guardar. ¿Salir?'));}
+export function reiniciarCompetencia(){gestionPeriodos.reiniciar();seleccionarVistaPuntos('criterios');iniciarCompetenciaLocal(null,null);clearTimeout(publicacionTimer);revision++;panel=null;captura=null;periodoSeleccionado='actual';sucio=false;intento=null;marcas.clear();extras=[];unidadSeleccionada=null;bloquear(false);for(const id of ['cpCaptura','cpRanking','cpConfig','cpCortesLista','cpBitacoraLista'])$(id).replaceChildren();mensaje('');}
+export async function abrirCompetencia(perfil,seccion,authId,reunion=null){publicacionElegida=seccion==='resultados'?reunion:null;if(seccion==='resultados'){reunion=null;if(publicacionElegida)periodoSeleccionado='actual';}cicloConsulta=null;perfilActual=perfil;cuentaActual=authId;iniciarCompetenciaLocal(authId,perfil);permisosNavegacion(vista,perfil);tab=seccion||'puntaje';if(!['inicio','puntaje','resultados','admin','criterios','cortes','bitacora','finanzas'].includes(tab))tab='inicio';if(perfil.rol!=='directiva'&&['admin','criterios','cortes','bitacora','finanzas'].includes(tab))tab='inicio';if(tab==='admin')tab='criterios';const administracion=['criterios','cortes','bitacora','finanzas'].includes(tab);vista.querySelector(':scope > h1').textContent=tab==='cortes'?'Periodos y ciclos':administracion?'Administración':'Competencia';$('cpCampos').setAttribute('aria-label',tab==='cortes'?'Periodos y ciclos':administracion?'Administración':'Competencia');vista.querySelector(':scope > .cp-menu').hidden=administracion;bloquear(true);if(navigator.onLine){try{await actualizarCompetenciaCompleta();}catch{/* Los errores pendientes se muestran después de cargar la copia local. */}}await cargar(reunion);if(tab==='finanzas')await abrirHistorialFinanciero(perfilActual,cuentaActual,$('cpFinanzas'));}
+async function cargar(reunion=null,desde=null,hasta=null){const rev=++revision;bloquear(true);mensaje('Cargando…');const seccion=tab==='puntaje'&&vistaPuntos==='reunion'?'historial':tab;try{const p=seccion==='cortes'?await obtenerPeriodosCiclo(cicloConsulta):await obtenerCompetencia(seccion==='puntaje'?reunion:null,desde,hasta,seccion);if(rev!==revision)return;panel=p;
  if(seccion==='puntaje'&&!p.captura&&p.reuniones.length){const r=(!p.admin&&p.reuniones.find(r=>r.puntaje_cerrado))||p.reuniones.find(r=>r.guardada)||p.reuniones.find(r=>r.fecha<=p.hoy)||p.reuniones.at(-1);panel=await obtenerCompetencia(r.id,desde,hasta,seccion);if(rev!==revision)return;}
  captura=panel.captura;sucio=false;intento=null;pintar();await pintarConexion();mensaje('');
  }catch(e){if(rev===revision)mensaje(e.message||'No se pudo cargar Competencia.');}finally{if(rev===revision)bloquear(false);}}
-function pestañas(){const adminTabs=['criterios','cortes','estadisticas','bitacora','finanzas'];$('cpAdminNav').hidden=!panel.admin||!adminTabs.includes(tab);for(const t of ['puntaje','resultados',...adminTabs])$('cp'+t[0].toUpperCase()+t.slice(1)).hidden=tab!==t;vista.querySelectorAll('[data-cp-tab]').forEach(b=>{const t=b.dataset.cpTab;b.hidden=(t==='admin'||adminTabs.includes(t))&&!panel.admin;b.setAttribute('aria-pressed',String(tab===t||(t==='admin'&&adminTabs.includes(tab))));});}
-function pintar(){pestañas();$('cpCiclo').textContent=`Ciclo ${panel.anio}`;
+function pestañas(){const adminTabs=['criterios','cortes','bitacora','finanzas'];$('cpAdminNav').hidden=tab==='cortes'||!panel.admin||!adminTabs.includes(tab);for(const t of ['puntaje','resultados',...adminTabs])$('cp'+t[0].toUpperCase()+t.slice(1)).hidden=tab!==t;vista.querySelectorAll('[data-cp-tab]').forEach(b=>{const t=b.dataset.cpTab;b.hidden=(t==='admin'||adminTabs.includes(t))&&!panel.admin;b.setAttribute('aria-pressed',String(tab===t||(t==='admin'&&adminTabs.includes(tab))));});}
+function pintar(){pestañas();$('cpCiclo').textContent=panel.anio?`Ciclo ${panel.anio}`:'Sin ciclo activo';
  opciones($('cpReunion'),panel.reuniones.map(r=>[r.id,`${r.fecha} · ${r.hora?.slice(0,5)||''} · ${r.nombre}${r.puntaje_cerrado?' · Puntaje cerrado':r.guardada?' · Guardado':''}`]));if(captura)$('cpReunion').value=captura.id;
  if(tab==='puntaje'){
   $('cpPuntosNav').hidden=!panel.admin;
   if(vistaPuntos==='reunion'&&panel.admin)pintarHistorialPuntos();else pintarCaptura();
  }
  if(tab==='resultados')pintarResultados();
- if(panel.admin){if(tab==='criterios')pintarConfig();if(tab==='cortes')pintarCortes();if(tab==='bitacora')pintarBitacora();if(tab==='estadisticas')pintarEstadisticas();}}
+ if(panel.admin){if(tab==='criterios')pintarConfig();if(tab==='cortes')gestionPeriodos.pintar();if(tab==='bitacora')pintarBitacora();}}
+function resumenPeriodo(periodo,etiqueta='Periodo'){
+ const resumen=node('div');resumen.className='cp-periodo-resumen';
+ const fechaPeriodo=valor=>new Intl.DateTimeFormat('es-MX',{day:'numeric',month:'short',year:'numeric',timeZone:'UTC'}).format(new Date(`${valor}T12:00:00Z`));
+ const detalle=node('div');detalle.className='cp-periodo-detalle';detalle.append(node('span',etiqueta),node('strong',periodo.nombre));
+ const fechas=node('div');fechas.className='cp-periodo-fechas';
+ for(const [i,valor] of [periodo.desde,periodo.hasta].entries()){if(i)fechas.append(node('span','—'));const fecha=node('time',fechaPeriodo(valor));fecha.dateTime=valor;fechas.append(fecha);}
+ resumen.append(detalle,fechas);return resumen;
+}
+function cabeceraClasificacion(titulo,periodo,etiqueta='Periodo'){
+ const cabecera=node('header');cabecera.className='cp-clasificacion-cabecera';cabecera.append(node('h2',titulo));
+ if(periodo)cabecera.append(resumenPeriodo(periodo,etiqueta));
+ else {const aviso=node('p','No hay un periodo para la fecha actual.');aviso.className='cp-periodo-vacio';cabecera.append(aviso);}
+ return cabecera;
+}
 function pintarCaptura(){const destino=$('cpCaptura');destino.replaceChildren();marcas.clear();extras=[];
+ const resumen=$('cpPeriodoResumen');resumen.replaceChildren();resumen.hidden=true;
  $('cpReunion').parentElement.hidden=false;$('cpIrAsistencia').hidden=true;if(!captura){destino.append(node('p','Sin reuniones disponibles.'));return;}
  $('cpIrAsistencia').href='#asistencias/'+captura.id;
+ const periodo=panel.periodo_captura;
+ if(!periodo){const aviso=node('div');aviso.className='cp-aviso';aviso.id='cpFaltaPeriodo';aviso.append(node('p','No hay un periodo que incluya la fecha de esta reunión. Directiva debe crearlo antes de registrar puntajes.'));if(panel.admin){const enlace=node('a','Crear periodo');enlace.href='#periodos';enlace.className='boton-principal';aviso.append(enlace);}destino.append(aviso);return;}
+ resumen.append(...resumenPeriodo(periodo).childNodes);resumen.hidden=false;
+ if(captura.periodo_bloqueado){captura.cerrada=true;captura.puede_reabrir=false;panel.capitan_captura=false;panel.capitan_justifica=false;const aviso=node('p','El periodo o el ciclo está cerrado. Directiva debe reabrirlo antes de corregir puntajes.');aviso.className='cp-aviso';destino.append(aviso);}
+
  const estado=node('p');estado.id='cpEstadoPuntaje';estado.className='cp-separador';estado.setAttribute('role','status');destino.append(estado);
  for(const u of captura.integrantes)u.asistencia ||= 'falta';
  marcas=new Map(captura.integrantes.map(u=>[u.id_usuario,new Set(u.cumplidos)]));extras=structuredClone(captura.extras);
@@ -78,38 +103,44 @@ async function guardarCaptura(){
  await mutar('unidad_integrada',{reunion:captura.id,unidad:unidadSeleccionada,epoca:panel.epoca,version:captura.version,version_reunion:captura.version_reunion,version_config:captura.version_config,asistencias:miembros.map(u=>({id_usuario:u.id_usuario,estado:registro.estados.get(u.id_usuario)})),pagos,integrantes:miembros.map(u=>({id_usuario:u.id_usuario,cumplidos:[...marcas.get(u.id_usuario)]})),extras:extras.filter(e=>e.id_usuario?miembros.some(u=>u.id_usuario===e.id_usuario):(e.id_unidad||'sin-unidad')===unidadSeleccionada).map(e=>({id_usuario:e.id_usuario||null,id_unidad:e.id_unidad||null,puntos:e.puntos,motivo:e.motivo}))});
 }
 function rankingTabla(destino,titulo,filas,individual=false){destino.append(node('h2',titulo));if(!filas.length){destino.append(node('p','Sin puntos registrados.'));return;}const {wrap,body}=tabla(['Lugar',individual?'Integrante':'Unidad','Puntos']);let anterior=null,lugar=0;filas.forEach((f,i)=>{if(f.puntos!==anterior)lugar=i+1;anterior=f.puntos;const tr=node('tr'),nombre=node('td');nombre.append(individual?colorearNombre(node('strong',f.nombre),f.id_usuario):node('strong',f.nombre));tr.append(node('td',lugar),nombre,node('td',f.puntos));body.append(tr);});destino.append(wrap);}
-function pintarResultados(){
- $('cpFiltro').hidden=!panel.admin;opciones($('cpPeriodo'),[['actual','Actual'],['consulta','Fechas elegidas'],...panel.cortes.map(c=>[c.id,c.nombre]),...(panel.admin?[['anual','Acumulado anual']]:[])]);$('cpPeriodo').value=periodoSeleccionado;$('cpDesde').value=panel.desde||'';$('cpHasta').value=panel.hasta||'';
- const destino=$('cpRanking');destino.replaceChildren();
- const resultado=periodoSeleccionado==='anual'&&panel.admin?panel.anual:panel.resultados;
- if(panel.admin){rankingTabla(destino,'Unidades',resultado.unidades);rankingTabla(destino,'Conquistadores',resultado.individual,true);rankingTabla(destino,'Consejeros',resultado.consejeros||[],true);}
- else {
- destino.append(node('h2','Top 15'));
- const destacados=[...(resultado.destacados||[])].sort(ordenarPorClase),grupos=new Map();
- for(const u of destacados){const clase=claseIntegrante(u.id_usuario);if(!grupos.has(clase))grupos.set(clase,[]);grupos.get(clase).push(u);}
- for(const [clase,integrantes] of grupos){const seccion=node('section');seccion.className='cp-top-clase';seccion.append(node('h3',clase));const grid=node('div');grid.className='cp-grid cp-top-lista';
- for(const u of integrantes){const a=node('a');a.href='#perfil/'+u.id_usuario;a.className='cp-destacado';a.append(avatarIntegrante(u),colorearNombre(node('strong',u.nombre),u.id_usuario));grid.append(a);}seccion.append(grid);destino.append(seccion);}
- if(!destacados.length)destino.append(node('p','Aún no hay puntos registrados.'));
- }
+async function pintarResultados(){
+
+ $('cpFiltro').hidden=!panel.admin;opciones($('cpPeriodo'),[['actual','Actual'],['anual','Anual'],...(panel.periodos||panel.cortes).map(c=>[c.id,c.nombre])]);$('cpPeriodo').value=periodoSeleccionado;
+ const raiz=$('cpRanking'),destino=node('div');raiz.replaceChildren(destino);
  clearTimeout(publicacionTimer);
- if(panel.publicacion&&panel.publicados){destino.append(node('h2',panel.publicacion.nombre),node('p',`${panel.publicacion.desde} · ${panel.publicacion.hasta}`));rankingTabla(destino,'Unidades · Resultado final',panel.publicados.unidades);rankingTabla(destino,'Top 15 · Resultado final',panel.publicados.top_ordenado||[],true);rankingTabla(destino,'Consejeros · Resultado final',panel.publicados.consejeros||[],true);tarjetasEstadisticas(destino,panel.estadisticas_publicadas||[],false);
- if(!panel.publicacion.anual){const restante=new Date(panel.publicacion.publicado_hasta)-Date.now();publicacionTimer=setTimeout(()=>{caducarPublicacion();if(!vista.hidden&&navigator.onLine)void cargar();},Math.max(0,Math.min(restante+100,2147483647)));}}
+ if(periodoSeleccionado==='actual'){
+  const refrescar=()=>{if(destino.isConnected&&!vista.hidden&&tab==='resultados'&&!ocupado){publicacionElegida=null;void cargar();}};
+  publicacionTimer=setTimeout(refrescar,15000);
+  const publicada=await mostrarPublicaciones(destino,publicacionElegida,refrescar);
+  if(!destino.isConnected||publicada)return;
+ }
+
+ const resultado=periodoSeleccionado==='anual'&&panel.admin?panel.anual:panel.resultados;
+ if(periodoSeleccionado==='anual'&&!panel.admin)return;
+ if(panel.admin){for(const [titulo,filas,individual] of [['Unidades',resultado?.unidades,false],['Conquistadores',resultado?.individual,true],['Consejeros',resultado?.consejeros,true]])if(filas?.length)rankingTabla(destino,titulo,filas,individual);}
+ else {
+ for(const [titulo,resultadoTop] of [['Destacados del periodo',panel.destacados_periodo]]){
+ const bloque=node('section');bloque.className='cp-destacados-periodo';bloque.append(cabeceraClasificacion(titulo,panel.periodo_actual));
+ const destacados=panel.periodo_actual&&!panel.periodo_actual.cerrado&&!panel.ciclo_finalizado?[...(resultadoTop?.destacados||[])].slice(0,15):[];
+ if(!destacados.length)continue;
+ for(let i=destacados.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[destacados[i],destacados[j]]=[destacados[j],destacados[i]];}
+ const grid=node('div');grid.className='cp-grid cp-top-lista';
+ for(const u of destacados){const a=node('a');a.href='#perfil/'+u.id_usuario;a.className='cp-destacado';a.append(node('strong',u.nombre));grid.append(a);}bloque.append(grid);
+ destino.append(bloque);
+ }
+ }
+
 }
 function pintarConfig(){const destino=$('cpConfig');destino.replaceChildren();const {wrap,body}=tabla(['Criterio','Puntos','Activo','']);for(const k of panel.criterios){const tr=node('tr');tr.dataset.criterio=k.id;const nombre=document.createElement('input');nombre.value=k.nombre;nombre.maxLength=60;nombre.setAttribute('aria-label','Nombre del criterio');const valor=document.createElement('input');valor.type='number';valor.min=0;valor.max=10000;valor.value=k.valor;valor.setAttribute('aria-label',`Puntos de ${k.nombre}`);const activo=document.createElement('input');activo.type='checkbox';activo.checked=k.activo;activo.setAttribute('aria-label',`Activar ${k.nombre}`);for(const e of [nombre,valor,activo]){const td=node('td');td.append(e);tr.append(td);e.oninput=()=>sucio=true;}body.append(tr);}destino.append(wrap);const guardar=boton('Guardar criterios',()=>guardarCriterios());guardar.className='boton-principal cp-guardar';destino.append(guardar);
  const label=node('label',' Justificados otorgan puntos de asistencia');label.className='cp-form';const check=document.createElement('input');check.type='checkbox';check.checked=panel.justificados;check.onchange=()=>{if(sucio){check.checked=panel.justificados;mensaje('Guarda primero los cambios de criterios.');return;}void mutar('justificados',{valor:check.checked,version_config:panel.version_config});};label.prepend(check);destino.append(label);}
-function pintarCortes(){const desde=panel.desde.slice(0,7);$('cpMes').value=desde;$('cpMes').min=`${panel.anio}-01`;$('cpMes').max=`${panel.anio}-12`;fechasCorte();const destino=$('cpCortesLista');destino.replaceChildren();const ciclo=boton(panel.ciclo_finalizado?'Reabrir ciclo':'Finalizar ciclo',async()=>{if(confirm(panel.ciclo_finalizado?'¿Retirar el resultado anual y continuar el ciclo?':'¿Finalizar y publicar el puntaje anual de todo el ciclo?'))await mutar(panel.ciclo_finalizado?'reabrir_ciclo':'finalizar_ciclo',{});});ciclo.id='cpFinalizarCiclo';destino.append(ciclo);const periodos=panel.periodos||[];if(periodos.length){const {wrap,body}=tabla(['Periodo','Desde','Hasta','Estado']);for(const c of periodos){const tr=node('tr');const td=node('td');if(c.corte)td.textContent='Finalizado';else td.append(boton('Finalizar',async()=>{if(confirm('¿Finalizar el periodo con los puntajes guardados hasta hoy? Los resultados quedarán fijos y se publicarán durante 3 días.'))await mutar('finalizar',{periodo:c.id});}));tr.append(node('td',c.nombre),node('td',c.desde),node('td',c.hasta),td);body.append(tr);}destino.append(wrap);}
- if(!panel.cortes.length)return;destino.append(node('h3','Cortes finalizados'));const {wrap,body}=tabla(['Periodo','Desde','Hasta','Unidad ganadora','']);for(const c of panel.cortes){const tr=node('tr');tr.append(node('td',c.nombre),node('td',c.desde),node('td',c.hasta),node('td',c.unidades?.length&&c.unidades[0].puntos>0?c.unidades.filter(u=>u.puntos===c.unidades[0].puntos).map(u=>u.nombre).join(' · '):'Sin puntos'));const acc=node('td');acc.append(boton('Reabrir',async()=>{if(confirm('¿Reabrir este corte y retirar sus resultados publicados?'))await mutar('reabrir_corte',{corte:c.id});}));tr.append(acc);body.append(tr);}destino.append(wrap);}
-function fechasCorte(){const mensual=$('cpTipoCorte').value==='mes';$('cpMesCampo').hidden=!mensual;$('cpCorteDesde').readOnly=$('cpCorteHasta').readOnly=mensual;if(mensual&&$('cpMes').value){const [y,m]=$('cpMes').value.split('-').map(Number);$('cpCorteDesde').value=`${y}-${String(m).padStart(2,'0')}-01`;$('cpCorteHasta').value=`${y}-${String(m).padStart(2,'0')}-${new Date(y,m,0).getDate()}`;$('cpCorteNombre').value=new Date(y,m-1,15).toLocaleDateString('es-MX',{month:'long',year:'numeric'});}}
 function pintarBitacora(){const destino=$('cpBitacoraLista');destino.replaceChildren();const {wrap,body}=tabla(['Fecha','Registró','Acción']);for(const f of panel.bitacora){const tr=node('tr');tr.append(node('td',new Date(f.fecha).toLocaleString('es-MX',{timeZone:'America/Mexico_City'})),node('td',f.autor),node('td',({captura:'Captura de puntajes',criterio:'Criterio',criterios:'Criterios',justificados:'Regla de asistencia',corte:'Corte de periodo',periodo:'Nuevo periodo',finalizar:'Periodo finalizado',reabrir_corte:'Corte reabierto',finalizar_ciclo:'Ciclo finalizado',reabrir_ciclo:'Ciclo reabierto',cerrar_puntajes:'Puntaje cerrado',reabrir_puntajes:'Puntaje reabierto'})[f.accion]||f.accion));body.append(tr);}destino.append(wrap);}
-for(const b of vista.querySelectorAll('[data-cp-tab]'))b.onclick=async()=>{if(['criterios','cortes','estadisticas','bitacora','finanzas'].includes(b.dataset.cpTab)){location.hash='administracion/'+b.dataset.cpTab;return;}if(!puedeSalirCompetencia())return;tab=b.dataset.cpTab==='admin'?'criterios':b.dataset.cpTab;sucio=false;pestañas();await cargar(captura?.id||null,panel.desde,panel.hasta);if(tab==='finanzas')await abrirHistorialFinanciero(perfilActual,cuentaActual,$('cpFinanzas'));};
+for(const b of vista.querySelectorAll('[data-cp-tab]'))b.onclick=async()=>{if(['criterios','cortes','bitacora','finanzas'].includes(b.dataset.cpTab)){location.hash='administracion/'+b.dataset.cpTab;return;}if(!puedeSalirCompetencia())return;tab=b.dataset.cpTab==='admin'?'criterios':b.dataset.cpTab;sucio=false;pestañas();await cargar(captura?.id||null,panel.desde,panel.hasta);if(tab==='finanzas')await abrirHistorialFinanciero(perfilActual,cuentaActual,$('cpFinanzas'));};
 $('cpActualizar').onclick=async()=>{if(!puedeSalirCompetencia())return;bloquear(true);mensaje('Actualizando Competencia…');try{await actualizarCompetenciaCompleta();await cargar(captura?.id||null,panel?.desde,panel?.hasta);}catch(e){mensaje(e.message);}finally{bloquear(false);await pintarConexion();}};
 $('cpReunion').onchange=()=>{if(puedeSalirCompetencia())void cargar($('cpReunion').value,panel.desde,panel.hasta);else $('cpReunion').value=captura.id;};
-$('cpFiltro').onsubmit=e=>{e.preventDefault();periodoSeleccionado='consulta';void cargar(captura?.id||null,$('cpDesde').value,$('cpHasta').value);};
-$('cpPeriodo').onchange=async()=>{const id=$('cpPeriodo').value;periodoSeleccionado=id;if(id==='consulta')return;if(id==='anual'){pintarResultados();return;}const c=panel.cortes.find(c=>c.id===id);await cargar(captura?.id||null,c?.desde||null,c?.hasta||null);$('cpPeriodo').value=id;};
+$('cpFiltro').onsubmit=e=>{e.preventDefault();void $('cpPeriodo').onchange();};
+$('cpPeriodo').onchange=async()=>{const id=$('cpPeriodo').value;periodoSeleccionado=id;if(id==='anual'){pintarResultados();return;}const c=(panel.periodos||panel.cortes).find(c=>c.id===id);await cargar(captura?.id||null,c?.desde||null,c?.hasta||null);$('cpPeriodo').value=id;};
 $('cpNuevoCriterio').oninput=()=>sucio=true;
 $('cpNuevoCriterio').onsubmit=e=>{e.preventDefault();const fd=new FormData(e.target);void guardarCriterios({nombre:fd.get('nombre'),valor:Number(fd.get('valor')),activo:true});};
-$('cpTipoCorte').onchange=$('cpMes').onchange=fechasCorte;
-$('cpCortar').onsubmit=async e=>{e.preventDefault();await mutar('periodo',{nombre:$('cpCorteNombre').value,desde:$('cpCorteDesde').value,hasta:$('cpCorteHasta').value});};
 window.addEventListener('beforeunload',e=>{if(sucio){e.preventDefault();e.returnValue='';}});
 
 async function guardarCriterios(nuevo=null){const criterios=[];for(const tr of $('cpConfig').querySelectorAll('[data-criterio]')){const [nombre,valor,activo]=tr.querySelectorAll('input');if(!nombre.value.trim()||!valor.checkValidity()||valor.value===''){mensaje('Revisa los nombres y puntos de los criterios.');return;}criterios.push({id:tr.dataset.criterio,nombre:nombre.value,valor:Number(valor.value),activo:activo.checked});}if(nuevo)criterios.push(nuevo);if(await mutar('criterios',{criterios,version_config:panel.version_config}))$('cpNuevoCriterio').reset();}
@@ -117,11 +148,6 @@ async function guardarCriterios(nuevo=null){const criterios=[];for(const tr of $
 let publicacionTimer;
 function criterioPermitido(u,k){return u.asistencia==='asistencia'&&!(u.rol==='consejero'&&(k.solo_conquistadores||k.nombre.toLowerCase()==='cuadernillo'));}
 function filtrarUnidad(){vista.querySelectorAll('[data-cp-unidad]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.cpUnidad===unidadSeleccionada)));vista.querySelectorAll('#cpMatriz tr[data-unidad]').forEach(tr=>tr.hidden=tr.dataset.unidad!==unidadSeleccionada);const aviso=$('cpAvisoPase');if(aviso)aviso.hidden=captura.cerrada||!captura.integrantes.some(u=>(u.id_unidad||'sin-unidad')===unidadSeleccionada&&!u.asistencia);}
-function avatarIntegrante(u){const a=node('span',u.nombre.split(/\s+/).slice(0,2).map(n=>n[0]).join(''));a.className='cp-avatar';a.setAttribute('aria-hidden','true');colorearAvatar(a,u.id_usuario);return a;}
-function tarjetasEstadisticas(destino,grupos,admin){const grid=node('div');grid.className='cp-estadisticas';for(const g of grupos){const card=node('article');card.className='cp-stat';card.append(node('h3',g.criterio));const lista=node('div');g.integrantes.forEach((u,i)=>{const row=node('div');row.className='cp-stat-fila';row.append(avatarIntegrante(u),colorearNombre(node('strong',u.nombre),u.id_usuario),node('b',u.puntos));if(admin&&i>=3)row.hidden=true;lista.append(row);});card.append(lista);if(admin&&g.integrantes.length>3){const b=boton('Ver todos',()=>{lista.querySelectorAll('[hidden]').forEach(r=>r.hidden=false);b.hidden=true;});card.append(b);}grid.append(card);}if(!grupos.length)grid.append(node('p','Sin puntos registrados.'));destino.append(grid);}
-function pintarEstadisticas(){const destino=$('cpStats');destino.replaceChildren();$('cpStatsDesde').value=panel.desde;$('cpStatsHasta').value=panel.hasta;$('cpStatsConquis').setAttribute('aria-pressed',String(!statsConsejeros));$('cpStatsConsejeros').setAttribute('aria-pressed',String(statsConsejeros));tarjetasEstadisticas(destino,(statsConsejeros?panel.estadisticas_consejeros:panel.estadisticas)||[],true);}
-$('cpStatsConquis').onclick=()=>{statsConsejeros=false;pintarEstadisticas();};$('cpStatsConsejeros').onclick=()=>{statsConsejeros=true;pintarEstadisticas();};
-$('cpStatsFiltro').onsubmit=e=>{e.preventDefault();void cargar(captura?.id||null,$('cpStatsDesde').value,$('cpStatsHasta').value);};
 function caducarPublicacion(){if(panel?.publicacion&&!panel.publicacion.anual&&new Date(panel.publicacion.publicado_hasta)<=new Date()){panel.publicacion=null;panel.publicados=null;panel.estadisticas_publicadas=[];pintarResultados();}}
 window.addEventListener('focus',()=>{caducarPublicacion();if(!vista.hidden&&panel&&!panel.admin&&navigator.onLine)void cargar();});
 
@@ -147,3 +173,5 @@ function criteriosVisibles(){return captura.criterios.filter(k=>k.fuente!=='asis
 
 window.addEventListener('online',()=>{if(!vista.hidden&&!sucio&&!ocupado)void $('cpActualizar').onclick();});
 window.addEventListener('integrantes-actualizados',()=>{if(panel&&!vista.hidden&&tab==='resultados'&&!ocupado)pintarResultados();});
+
+window.addEventListener('resultados-publicados',()=>{if(!vista.hidden&&tab==='resultados'&&periodoSeleccionado==='actual'&&!ocupado){publicacionElegida=null;void cargar();}});
