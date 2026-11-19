@@ -114,12 +114,12 @@ function editar(tipo,g={}){
  if(['inscribir','baja'].includes(tipo)){
  const fecha=campo('fecha',tipo==='inscribir'?'Fecha de incorporación':'Fecha de baja (deja de participar desde este día)',hoyInscripcion(),'date');fecha.required=true;const anio=panel.ciclos.find(c=>c.id_ciclo===panel.id_ciclo).anio;fecha.min=tipo==='baja'?hoyInscripcion():`${anio}-01-01`;fecha.max=tipo==='baja'?hoyInscripcion():`${anio}-12-31`;if(tipo==='inscribir'){fecha.value=hoyInscripcion()<fecha.min?fecha.min:hoyInscripcion()>fecha.max?fecha.max:hoyInscripcion();
  if(g.rol!=='directiva'){
- campo('rol','Cargo',g.rol==='capitan'?'conquistador':g.rol,'text',['conquistador','consejero','capitan'].map(r=>[r,etiquetaRol(r)]));
+ campo('rol','Cargo',g.rol==='capitan'?'conquistador':g.rol,'text',['conquistador','consejero','capitan','directiva'].map(r=>[r,etiquetaRol(r)]));
  campo('unidad','Unidad','','text',[['','Sin unidad'],...panel.unidades.filter(u=>u.es_activa).map(u=>[u.id_unidad,u.nombre])]);
  campo('clase','Clase','','text',[['','Sin clase'],...panel.clases.filter(c=>c.es_activa).map(c=>[c.id_clase,c.nombre])]);
  }}
  }else if(tipo==='asignar'){
- campo('rol','Cargo',g.rol,'text',['conquistador','consejero','capitan'].map(r=>[r,etiquetaRol(r)]));
+ campo('rol','Cargo',g.rol,'text',['conquistador','consejero','capitan','directiva'].map(r=>[r,etiquetaRol(r)]));
  campo('unidad','Unidad',g.id_unidad,'text',[['','Sin unidad'],...panel.unidades.filter(u=>u.es_activa).map(u=>[u.id_unidad,u.nombre])]);
  campo('clase','Clase',g.id_clase,'text',[['','Sin clase'],...panel.clases.filter(c=>c.es_activa).map(c=>[c.id_clase,c.nombre])]);
  }else{

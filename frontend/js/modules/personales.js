@@ -1,0 +1,33 @@
+import {crearNodo as node} from '../lib/dom.js';
+import {leerPersonales,guardarPersonales,decidirCuenta,invitarCuenta} from '../services/personales.js';
+export function limpiarPersonales(){document.getElementById('perfilPersonales')?.remove();}
+export async function mostrarPersonales(id,rol,vigente){
+ limpiarPersonales();
+ if(!['directiva','capitan'].includes(rol))return;
+ const admin=rol==='directiva',bloque=node('section');bloque.id='perfilPersonales';bloque.className='modulo personales';
+ const titulo=node('h2','Datos personales y de salud');bloque.append(titulo);
+ try{
+ const datos=await leerPersonales(id);if(!vigente()||!datos)return;
+ const form=node('form'),grid=node('div');grid.className='personales-grid';
+ const campos=[['fecha_nacimiento','Fecha de nacimiento','date'],['correo_personal','Correo personal','email'],['telefono_personal','Teléfono personal (opcional)','tel'],['nombre_tutor','Padre, madre o tutor','text'],['telefono_tutor','Teléfono del tutor','tel'],['tipo_sangre','Tipo de sangre','select']];
+ for(const [nombre,titulo,tipo] of campos){const label=node('label',titulo);
+ if(admin){const input=node(tipo==='select'?'select':'input');input.name=nombre;
+ if(tipo==='select')for(const s of ['','A+','A-','B+','B-','AB+','AB-','O+','O-']){const op=node('option',s||'No registrado');op.value=s;input.append(op);}
+ else{input.type=tipo;input.maxLength=tipo==='tel'?20:tipo==='email'?254:150;if(tipo==='date'){input.min='1900-01-01';input.max=new Date().toLocaleDateString('en-CA');}}
+ input.value=datos[nombre]||'';label.append(input);
+ }else label.append(node('strong',datos[nombre]||'No registrado'));grid.append(label);}
+ form.append(grid);const estado=node('p');estado.setAttribute('role','status');form.append(estado);
+ if(admin){const save=node('button','Guardar datos');save.className='boton-principal';form.append(save);let ocupado=false;
+ form.onsubmit=async e=>{e.preventDefault();if(ocupado||!vigente())return;ocupado=true;save.disabled=true;
+ try{await guardarPersonales(id,Object.fromEntries(new FormData(form)));if(vigente()){estado.textContent='Datos guardados.';Object.assign(datos,Object.fromEntries(new FormData(form)));}}
+ catch(err){if(vigente())estado.textContent=err.message;}finally{ocupado=false;save.disabled=false;}};}
+ bloque.append(form);
+ if(admin){const cuenta=node('section');cuenta.className='personales-cuenta';cuenta.append(node('h3','Cuenta de acceso'));const status=node('p',datos.cuenta_estado||'Sin cuenta');cuenta.append(status);const acciones=node('div');acciones.className='so-acciones';cuenta.append(acciones);bloque.append(cuenta);
+ const accion=(texto,fn)=>{const b=node('button',texto);b.type='button';b.className='boton-volver';b.onclick=async()=>{if(!vigente())return;acciones.querySelectorAll('button').forEach(x=>x.disabled=true);try{await fn();if(vigente())await mostrarPersonales(id,rol,vigente);}catch(e){if(vigente())status.textContent=e.message;acciones.querySelectorAll('button').forEach(x=>x.disabled=false);}};acciones.append(b);};
+ if(datos.cuenta_estado!=='Cuenta vinculada'){
+ if(datos.cuenta_estado==='Invitación enviada'||datos.cuenta_estado==='Aprobada')accion(datos.cuenta_estado==='Aprobada'?'Enviar invitación':'Reenviar invitación',()=>invitarCuenta(id));
+ else{accion('Invitar a crear cuenta',async()=>{if(!datos.correo_personal)throw new Error('Guarda primero el correo personal.');if(!confirm('¿Aprobar la cuenta y enviar una invitación a '+datos.correo_personal+'?'))return;await decidirCuenta(id,true);await invitarCuenta(id);});accion('Rechazar cuenta',async()=>{if(confirm('¿Rechazar la creación de cuenta? El perfil se conservará.'))await decidirCuenta(id,false);});}
+ }}
+ if(vigente())document.getElementById('perfilPuntaje').before(bloque);
+ }catch(e){if(vigente()&&e.code!=='42501'){bloque.append(node('p','No se pudieron consultar los datos: '+e.message));document.getElementById('perfilPuntaje').before(bloque);}}
+}

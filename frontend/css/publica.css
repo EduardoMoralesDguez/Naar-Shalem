@@ -186,3 +186,30 @@
  #vistaSolicitudes .so-fila { flex-wrap:wrap; }
  #lpPrivacidad { padding:24px; }
 }
+
+#soDialogo {max-height:85dvh;overflow:auto;width:min(650px,94vw)}
+.so-datos-revision {display:grid;grid-template-columns:1fr 1fr;gap:16px;border-top:1px solid #dce3ed;padding-top:20px}.so-datos-revision strong{font-size:12px;color:#62758c}.so-datos-revision p{margin:6px 0;overflow-wrap:anywhere}.so-datos-revision>div:last-child{grid-column:1/-1}@media(max-width:600px){.so-datos-revision{grid-template-columns:1fr}}
+
+.personales{margin-top:24px;border-top:3px solid #193e75;padding:28px;background:#fff}
+.personales-grid,.so-datos-revision{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px}
+.personales-grid label,.so-datos-revision label,.activacion-cuenta label{display:flex;flex-direction:column;gap:8px;font-size:14px}
+.personales-grid input,.personales-grid select,.so-datos-revision input,.so-datos-revision textarea,.activacion-cuenta input{width:100%;min-width:0;box-sizing:border-box}
+.personales-grid strong{font-size:16px;font-weight:500;overflow-wrap:anywhere}
+.personales-cuenta{border-top:1px solid #d9e2ef;margin-top:28px;padding-top:20px}
+.activacion-cuenta{max-width:460px;margin:8vh auto;padding:32px;background:white;border-top:4px solid #e7b017;color:#102d52}
+.activacion-cuenta form{display:grid;gap:18px}
+@media(max-width:640px){.personales-grid,.so-datos-revision{grid-template-columns:1fr}.personales{padding:20px}.activacion-cuenta{margin:24px 16px}}
+
+#perfilPersonales{display:block;scroll-margin-top:110px}
+#perfilPersonales h2{padding:0;margin:0 0 24px;border:0;background:none;color:#102d52;font-size:22px}
+#perfilPersonales form{width:100%}
+#perfilPersonales input,#perfilPersonales select,.activacion-cuenta input{min-height:46px;padding:12px 14px;font:inherit;border:1px solid #d5dfeb;border-radius:0;color:#102b4e;background:#fff}
+#perfilPersonales .so-acciones{display:flex;gap:12px;flex-wrap:wrap;margin-top:16px}
+#perfilPersonales .personales-cuenta{background:#f7f9fc;padding:20px;margin-top:24px}
+#perfilPersonales .personales-cuenta h3{margin:0 0 8px}
+#perfilPersonales .personales-cuenta p{margin:0}
+#perfilPersonales [role=status]:empty{display:none}
+#perfilPersonales form>.boton-principal{margin-top:20px}
+.activacion-cuenta h1{margin:14px 0 24px}
+.activacion-cuenta .boton-principal{border-radius:4px}
+@media(max-width:640px){#perfilPersonales{scroll-margin-top:140px}#perfilPersonales .personales-cuenta{padding:16px}}

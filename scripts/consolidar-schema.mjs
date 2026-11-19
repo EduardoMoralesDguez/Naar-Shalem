@@ -7,7 +7,7 @@ const ident=s=>'"'+s.replaceAll('"','""')+'"';
 const literal=s=>s===null?'NULL':"'"+String(s).replaceAll("'","''")+"'";
 const name=r=>ident(r.nspname)+'.'+ident(r.relname||r.proname);
 const scope="n.nspname IN ('public','privado')";
-const out=[`-- Naar-Shalem: instalación NUEVA, estado final de 001–032.
+const out=[`-- Naar-Shalem: instalación NUEVA, estado final de 001–034.
 -- Generado desde catálogos PostgreSQL por scripts/consolidar-schema.mjs.
 -- No ejecutar sobre una instalación existente. No incluye personas ni movimientos de prueba.
 -- Supabase proporciona auth.uid(), auth.users, roles anon/authenticated y Storage.
@@ -58,10 +58,10 @@ for(const p of await rows("SELECT * FROM pg_policies WHERE schemaname IN ('publi
 emit('-- ACL efectivas: elimina grants implícitos de instalación antes de reproducir permisos.');
 const who=r=>r.grantee===0?'PUBLIC':ident(r.rolname);
 async function grants(kind,target,query){emit(`REVOKE ALL ON ${kind} ${target} FROM PUBLIC,anon,authenticated;`);for(const a of await rows(query))emit(`GRANT ${a.privilege_type} ON ${kind} ${target} TO ${who(a)}${a.is_grantable?' WITH GRANT OPTION':''};`);}
-for(const schema of ['public','privado'])await grants('SCHEMA',ident(schema),`SELECT a.*,r.rolname FROM pg_namespace n CROSS JOIN LATERAL aclexplode(coalesce(n.nspacl,acldefault('n',n.nspowner))) a LEFT JOIN pg_roles r ON r.oid=a.grantee WHERE n.nspname='${schema}' AND (a.grantee=0 OR r.rolname IN ('anon','authenticated')) ORDER BY a.grantee,a.privilege_type`);
-for(const t of [...tables,...views])await grants('TABLE',name(t),`SELECT a.*,r.rolname FROM pg_class c CROSS JOIN LATERAL aclexplode(coalesce(c.relacl,acldefault('r',c.relowner))) a LEFT JOIN pg_roles r ON r.oid=a.grantee WHERE c.oid=${t.oid} AND (a.grantee=0 OR r.rolname IN ('anon','authenticated')) ORDER BY a.grantee,a.privilege_type`);
-for(const f of functions)await grants('FUNCTION',name(f)+'('+f.args+')',`SELECT a.*,r.rolname FROM pg_proc p CROSS JOIN LATERAL aclexplode(coalesce(p.proacl,acldefault('f',p.proowner))) a LEFT JOIN pg_roles r ON r.oid=a.grantee WHERE p.oid=${f.oid} AND (a.grantee=0 OR r.rolname IN ('anon','authenticated')) ORDER BY a.grantee,a.privilege_type`);
-for(const t of tables)for(const c of await rows(`SELECT attname,a.*,r.rolname FROM pg_attribute col CROSS JOIN LATERAL aclexplode(col.attacl) a LEFT JOIN pg_roles r ON r.oid=a.grantee WHERE col.attrelid=${t.oid} AND (a.grantee=0 OR r.rolname IN ('anon','authenticated')) ORDER BY attname,a.grantee,a.privilege_type`))emit(`GRANT ${c.privilege_type} (${ident(c.attname)}) ON ${name(t)} TO ${who(c)};`);
+for(const schema of ['public','privado'])await grants('SCHEMA',ident(schema),`SELECT a.*,r.rolname FROM pg_namespace n CROSS JOIN LATERAL aclexplode(coalesce(n.nspacl,acldefault('n',n.nspowner))) a LEFT JOIN pg_roles r ON r.oid=a.grantee WHERE n.nspname='${schema}' AND (a.grantee=0 OR r.rolname IN ('anon','authenticated','service_role')) ORDER BY a.grantee,a.privilege_type`);
+for(const t of [...tables,...views])await grants('TABLE',name(t),`SELECT a.*,r.rolname FROM pg_class c CROSS JOIN LATERAL aclexplode(coalesce(c.relacl,acldefault('r',c.relowner))) a LEFT JOIN pg_roles r ON r.oid=a.grantee WHERE c.oid=${t.oid} AND (a.grantee=0 OR r.rolname IN ('anon','authenticated','service_role')) ORDER BY a.grantee,a.privilege_type`);
+for(const f of functions)await grants('FUNCTION',name(f)+'('+f.args+')',`SELECT a.*,r.rolname FROM pg_proc p CROSS JOIN LATERAL aclexplode(coalesce(p.proacl,acldefault('f',p.proowner))) a LEFT JOIN pg_roles r ON r.oid=a.grantee WHERE p.oid=${f.oid} AND (a.grantee=0 OR r.rolname IN ('anon','authenticated','service_role')) ORDER BY a.grantee,a.privilege_type`);
+for(const t of tables)for(const c of await rows(`SELECT attname,a.*,r.rolname FROM pg_attribute col CROSS JOIN LATERAL aclexplode(col.attacl) a LEFT JOIN pg_roles r ON r.oid=a.grantee WHERE col.attrelid=${t.oid} AND (a.grantee=0 OR r.rolname IN ('anon','authenticated','service_role')) ORDER BY attname,a.grantee,a.privilege_type`))emit(`GRANT ${c.privilege_type} (${ident(c.attname)}) ON ${name(t)} TO ${who(c)};`);
 emit("NOTIFY pgrst, 'reload schema';\nCOMMIT;\n");
 writeFileSync(new URL('../supabase/schema.sql',import.meta.url),out.join('\n\n'));
 console.log(`SQL maestro: ${tables.length} tablas, ${views.length} vistas, ${functions.length} funciones.`);await db.close();

@@ -1,3 +1,5 @@
+import {mostrarPersonales,limpiarPersonales} from './modules/personales.js';
+import {mostrarActivacion,esActivacion} from './modules/activar-cuenta.js';
 import {mostrarPortada} from './modules/portada.js';
 import {actualizarResultados,limpiarResultados} from './modules/publicaciones.js';
 import { cargarInicio } from './modules/inicio.js';
@@ -111,6 +113,7 @@ function ocultarVistas() {
 }
 
 function limpiar() {
+  limpiarPersonales();
   limpiarResultados();
   invalidarCatalogo();
   authRevision += 1;
@@ -305,10 +308,13 @@ async function renderRuta(forzar = false) {
         }
 
         mostrarPerfil(usuario);
+        void mostrarPersonales(id,perfil.rol,()=>actual===vistaRevision&&Boolean(perfil));
+
         $('perfilPuntaje').hidden=true;
         $('perfilPuntaje').replaceChildren();
         $('vistaPerfil').hidden = false;
 
+        $('asignarCicloPerfil').hidden = !admin() || !usuario.es_activo;
         $('editarPerfil').hidden = !admin() || !usuario.es_activo;
         $('editarPerfil').href = `#editar/${id}`;
 
@@ -364,6 +370,7 @@ async function aplicarSesion(nueva, forzar = false) {
 
   const actual = authRevision;
 
+  if(esActivacion()){mostrarPortada(false);$('panelLogin').hidden=true;$('panelEstadoAcceso').hidden=true;mostrarActivacion(sesion);return;}
   if (!sesion) {
     $('panelEstadoAcceso').hidden = true;
     mostrarAccesoPublico();
@@ -554,6 +561,7 @@ $('estadoPerfil').addEventListener('click', async () => {
 
 function mostrarAccesoPublico(){const login=location.hash==='#login';$('panelLogin').hidden=!login;mostrarPortada(!login);}
 window.addEventListener('hashchange', () => {
+  if(esActivacion())return;
   if(!sesion){mostrarAccesoPublico();return;}
   void renderRuta();
 });

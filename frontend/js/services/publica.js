@@ -17,3 +17,6 @@ async function resolverFotos(lista){
  return lista.map(d=>({...d,url_foto:d.foto_path?urls.get(d.foto_path)||null:d.url_foto}));
  }catch{return lista.map(d=>({...d,url_foto:d.foto_path?null:d.url_foto}));}
 }
+
+
+export const aceptarSolicitud=d=>rpc('admin_aceptar_solicitud',d);

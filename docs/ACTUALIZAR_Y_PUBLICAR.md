@@ -1,3 +1,7 @@
+> **Corrección 036:** si crear un ciclo muestra `UPDATE requires a WHERE clause`, ejecuta `database/migrations/036_ciclos_actualizaciones_acotadas.sql` después de 035 y vuelve a intentar. No repitas el reinicio ni desactives protecciones.
+
+> Actualización vigente: **035 — datos personales y cuentas**. Sigue [DATOS_Y_CUENTAS.md](DATOS_Y_CUENTAS.md). El reinicio es opcional y separado. Las instrucciones anteriores se conservan abajo como referencia.
+
 > Actualización 032: directorio automático de cuentas Directiva, fotos de perfil y aceptación de privacidad. Aplicar después de 031.
 
 > Nueva portada: aplicar 031 después de 030. Ver [PORTADA_PUBLICA.md](PORTADA_PUBLICA.md) para permisos, contenido y pruebas.

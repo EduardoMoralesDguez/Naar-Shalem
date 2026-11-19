@@ -15,7 +15,7 @@ window.fixture={actor:null,listener:null,progress:[],saves:0,
 window.fixture.emit=function(n){this.actor=n;this.listener('SIGNED_IN',{access_token:'token-'+n,user:{id:'auth-'+n}})};
 window.fixture.storage=new Map();
 `;
-const lib=`export function obtenerSupabase(){return {auth:{onAuthStateChange(cb){window.fixture.listener=cb;cb('INITIAL_SESSION',null)},async getSession(){return {data:{session:{access_token:'token-'+window.fixture.actor,user:{id:'auth-'+window.fixture.actor}}}}}},storage:{from(){return {
+const lib=`export function obtenerSupabase(){return {rpc:async n=>{sessionStorage.setItem('rpcActivacion',n);return {};},auth:{async updateUser(d){sessionStorage.setItem('claveActualizada',String(d.password.length));return {};},onAuthStateChange(cb){window.fixture.listener=cb;cb('INITIAL_SESSION',null)},async getSession(){return {data:{session:{access_token:'token-'+window.fixture.actor,user:{id:'auth-'+window.fixture.actor}}}}}},storage:{from(){return {
 async upload(path,blob){window.fixture.storage.set(path,URL.createObjectURL(blob));return {error:null}},
 async createSignedUrls(paths){return {data:paths.map(path=>({path,signedUrl:window.fixture.storage.get(path)}))}},
 async remove(paths){for(const p of paths)if(!window.fixture.users.some(u=>u.foto_path===p))window.fixture.storage.delete(p);return {error:null}}
@@ -85,16 +85,23 @@ export async function obtenerResultadoPublicado(id){return {...(f.notis?.find(p=
 export async function marcarResultado(id,tipo){const key=f.actor+':'+id;const mapa=tipo==='aviso'?(f.vistos||={}):(f.leidos||={});if(tipo==='aviso'&&mapa[key])return false;mapa[key]=true;return true;}
 `;
 const publicaMock=`const f=window.fixture;f.solicitudes=[];f.publicos=[];
+export async function aceptarSolicitud(d){const s=f.solicitudes.find(s=>s.id===d.p_solicitud);s.estado='Aceptada';s.id_usuario='d0000000-0000-4000-8000-000000000099';f.users.push({id_usuario:s.id_usuario,nombres:d.p_nombres,apellido:d.p_apellido,rol:'conquistador',es_activo:true,version_perfil:1});f.personales={...d.p_datos,tipo_sangre:null,cuenta_estado:'Sin cuenta'};return s.id_usuario;}
 export async function directivaPublicada(){return f.users.filter(u=>u.rol==='directiva').map(u=>({id_usuario:u.id_usuario,nombre:u.nombres+' '+u.apellido,cargo:f.publicos[0]?.cargo||'Directiva',telefono:f.publicos[0]?.telefono||'',url_foto:null}))}
 export function fotoPublica(){return null}
 export async function enviarSolicitud(d){f.solicitudes.push({...d,id:'solicitud',estado:'Pendiente',creado_en:new Date().toISOString()})}
 export async function listarSolicitudes(e){return f.solicitudes.filter(s=>!e||s.estado===e)}
-export async function resolverSolicitud(d){const s=f.solicitudes.find(s=>s.id===d.p_solicitud);s.estado=d.p_accion==='Aceptar'?'Aceptada':'Rechazada';s.id_usuario=d.p_accion==='Aceptar'?'nuevo-perfil':null;return s.id_usuario}
+export async function resolverSolicitud(d){const s=f.solicitudes.find(s=>s.id===d.p_solicitud);s.estado=d.p_accion==='Aceptar'?'Aceptada':'Rechazada';s.id_usuario=d.p_accion==='Aceptar'?'d0000000-0000-4000-8000-000000000099':null;return s.id_usuario}
 export async function directivaEditable(){return [{id_usuario:f.users[0].id_usuario,nombre:'Ezequiel Morales',cargo:'Director',telefono:'',visible:false}]}
 export async function publicarDirectivo(d){f.publicos=[{nombre:'Ezequiel Morales',cargo:d.p_cargo,telefono:d.p_telefono,visible:true}]}
 export async function subirFotoPublica(){return 'foto.webp'}
 `;
-const mocks={'/js/services/publica.js':publicaMock,'/js/services/organizacion.js':`export async function guardarOrganizacion(accion,datos){window.fixture.cicloCreado={accion,datos};}export async function obtenerOrganizacion(){return {};}`, '/js/services/periodos.js':periodosMock,'/js/services/cuotas.js':`export async function verificarCuenta(id){if(id!=='auth-'+window.fixture.actor)throw new Error('Cuenta incorrecta');}export async function enviarCuota(o){window.fixture.ultimoAbono=o;}export async function obtenerCuotas(){return {epoca:'epoca',id_ciclo:'ciclo',periodos:[],cargos:[],integrantes:[{id_usuario:'d0000000-0000-4000-8000-000000000003',nombre:'Ana Pérez',unidad:'Diamante',id_unidad:'u',version:1,saldo:0}],ingresos:[],aplicaciones:[],bitacora:[]};}`, '/js/services/competencia.js':competencia+`export async function obtenerPublicacion(){return window.fixture.cp?.cortes.length?{nombre:'Octubre',publicado_hasta:new Date(Date.now()+86400000).toISOString()}:null;}export async function obtenerPuntajeUnidad(){return null;}export async function obtenerPuntajePerfil(){return {nombre:'Octubre',desde:'2026-10-01',hasta:'2026-10-16',puntos:20};}`,'/js/services/asistencias.js':attendance,'/js/lib/supabase.js':lib,'/js/services/auth.js':auth,'/js/services/catalogo.js':catalogo,'/js/services/integrantes-admin.js':admin};
+const personalesMock=`const f=window.fixture;
+export async function leerPersonales(){return f.personales||{cuenta_estado:'Sin cuenta'}}
+export async function guardarPersonales(id,d){f.personales={...f.personales,...d}}
+export async function decidirCuenta(id,aprobar){f.personales.cuenta_estado=aprobar?'Aprobada':'Rechazada'}
+export async function invitarCuenta(){f.personales.cuenta_estado='Invitación enviada'}
+`;
+const mocks={'/js/services/personales.js':personalesMock,'/js/services/publica.js':publicaMock,'/js/services/organizacion.js':`export async function guardarOrganizacion(accion,datos){window.fixture.cicloCreado={accion,datos};}export async function obtenerOrganizacion(){return {};}`, '/js/services/periodos.js':periodosMock,'/js/services/cuotas.js':`export async function verificarCuenta(id){if(id!=='auth-'+window.fixture.actor)throw new Error('Cuenta incorrecta');}export async function enviarCuota(o){window.fixture.ultimoAbono=o;}export async function obtenerCuotas(){return {epoca:'epoca',id_ciclo:'ciclo',periodos:[],cargos:[],integrantes:[{id_usuario:'d0000000-0000-4000-8000-000000000003',nombre:'Ana Pérez',unidad:'Diamante',id_unidad:'u',version:1,saldo:0}],ingresos:[],aplicaciones:[],bitacora:[]};}`, '/js/services/competencia.js':competencia+`export async function obtenerPublicacion(){return window.fixture.cp?.cortes.length?{nombre:'Octubre',publicado_hasta:new Date(Date.now()+86400000).toISOString()}:null;}export async function obtenerPuntajeUnidad(){return null;}export async function obtenerPuntajePerfil(){return {nombre:'Octubre',desde:'2026-10-01',hasta:'2026-10-16',puntos:20};}`,'/js/services/asistencias.js':attendance,'/js/lib/supabase.js':lib,'/js/services/auth.js':auth,'/js/services/catalogo.js':catalogo,'/js/services/integrantes-admin.js':admin};
 const server=http.createServer((req,res)=>{
  let url=new URL(req.url,'http://localhost').pathname;
  if(url==='/sw.js'){res.statusCode=404;return res.end();}
@@ -132,14 +139,14 @@ await evaluate("location.hash='publica-directiva'");await shot('directiva-perfil
 await evaluate("location.hash='publica-galeria'");await shot('galeria-desktop');
 assert.equal(await evaluate("document.querySelectorAll('.lp-fotos img[loading=lazy]').length"),7);
 await evaluate("location.hash='publica-contacto'");
-await evaluate("var f=document.getElementById('lpSolicitud');Object.entries({nombre_tutor:'María Pérez',nombre_menor:'Ana Pérez',edad:12,telefono:'2291234567',correo:'tutor@example.com',mensaje:'Quisiera información'}).forEach(([k,v])=>f.elements[k].value=v);f.requestSubmit()");
+await evaluate("var f=document.getElementById('lpSolicitud');Object.entries({nombre_tutor:'María Pérez',nombre_menor:'Ana Pérez',fecha_nacimiento:'2012-05-12',telefono_personal:'',telefono:'2291234567',correo:'tutor@example.com',mensaje:'Quisiera información'}).forEach(([k,v])=>f.elements[k].value=v);f.requestSubmit()");
 assert.equal(await evaluate("fixture.solicitudes.length"),0);
 await evaluate("document.querySelector('[data-privacidad]').click()");
 assert.equal(await evaluate("document.getElementById('lpPrivacidad').open"),true);
 await evaluate("document.getElementById('lpCerrarPrivacidad').click();document.getElementById('lpSolicitud').elements.privacidad_aceptada.checked=true;document.getElementById('lpSolicitud').requestSubmit()");
 await waitFor("document.getElementById('lpRespuesta').textContent.includes('¡Gracias!')");
 assert.equal(await evaluate("fixture.solicitudes[0].privacidad_aceptada"),true);
-assert.equal(await evaluate("fixture.solicitudes[0].privacidad_version"),'2026-11-15');
+assert.equal(await evaluate("fixture.solicitudes[0].privacidad_version"),'2026-11-18');
 assert.equal(await evaluate("fixture.solicitudes.length"),1);
 await shot('solicitud-confirmada');
 await evaluate("location.hash='login'");await waitFor("!document.getElementById('panelLogin').hidden");
@@ -149,8 +156,24 @@ await evaluate("location.hash='administracion/solicitudes'");await waitFor("docu
 await shot('bandeja-directiva');
 await evaluate("document.querySelector('#soLista button').click()");
 await waitFor("document.getElementById('soDialogo').open");
+await shot('revision-datos');
 await evaluate("document.getElementById('soAceptar').elements.nombres.value='Ana';document.getElementById('soAceptar').elements.apellido.value='Pérez';document.getElementById('soAceptar').requestSubmit()");
 await waitFor("fixture.solicitudes[0].estado==='Aceptada'&&!document.getElementById('soDialogo').open");
+await waitFor("location.hash==='#perfil/d0000000-0000-4000-8000-000000000099'&&document.getElementById('perfilPersonales')");
+assert.equal(await evaluate("document.querySelector('#perfilPersonales [name=correo_personal]').value"),'tutor@example.com');
+assert.equal(await evaluate("document.querySelector('#perfilPersonales [name=fecha_nacimiento]').value"),'2012-05-12');
+assert.equal(await evaluate("document.querySelector('#perfilPersonales [name=tipo_sangre]').value"),'');
+await evaluate("document.querySelector('#perfilPersonales [name=tipo_sangre]').value='O+';document.querySelector('#perfilPersonales form').requestSubmit()");
+await waitFor("document.querySelector('#perfilPersonales [role=status]').textContent==='Datos guardados.'");
+assert.equal(await evaluate("fixture.personales.tipo_sangre"),'O+');
+await evaluate("document.getElementById('perfilPersonales').scrollIntoView({block:'center'})");
+await shot('perfil-datos-personales');
+await send('Emulation.setDeviceMetricsOverride',{width:390,height:844,deviceScaleFactor:1,mobile:true});
+await evaluate("document.getElementById('perfilPersonales').scrollIntoView()");
+await shot('perfil-personales-mobile');
+assert.equal(await evaluate("document.documentElement.scrollWidth<=innerWidth"),true);
+await send('Emulation.setDeviceMetricsOverride',{width:1440,height:1000,deviceScaleFactor:1,mobile:false});
+await evaluate("location.hash='administracion/solicitudes'");await waitFor("!document.getElementById('vistaSolicitudes').hidden");
 await evaluate("document.querySelector('.so-contactos').open=true;var f=document.querySelector('#soDirectiva form');f.elements.telefono.value='2291234567';f.requestSubmit()");
 await waitFor("fixture.publicos.length===1");
 await shot('contactos-directiva');
@@ -163,5 +186,13 @@ await evaluate("document.getElementById('lpMenu').click()");
 assert.equal(await evaluate("document.getElementById('lpMenu').getAttribute('aria-expanded')"),'true');
 await evaluate("document.querySelector('.lp-header-acciones a[href=\"#publica-contacto\"]').click()");await shot('contacto-mobile');
 assert.equal(await evaluate("document.documentElement.scrollWidth<=innerWidth"),true);
+await evaluate("history.replaceState(null,'','/?activar=1');fixture.emit(1)");
+await waitFor("document.querySelector('#activarCuenta form')");
+await evaluate("var f=document.querySelector('#activarCuenta form');f.clave.value='Prueba12345';f.confirmacion.value='Otra123456';f.requestSubmit()");
+assert.equal(await evaluate("document.querySelector('#activarCuenta [role=status]').textContent"),'Las contraseñas no coinciden.');
+await shot('activar-cuenta-mobile');
+await evaluate("var f=document.querySelector('#activarCuenta form');f.confirmacion.value='Prueba12345';f.requestSubmit()");
+await waitFor("!location.search&&sessionStorage.getItem('rpcActivacion')==='cuenta_activada'");
+assert.equal(await evaluate("sessionStorage.getItem('claveActualizada')"),'11');
 console.log('Portada UI OK: entrada pública, login, móvil, formulario, gestión exclusiva Directiva, aceptación y publicación de contactos. Capturas: '+output);
 }catch(e){console.error(await evaluate('document.body.innerText'));await shot('error');throw e;}finally{ws.close();chrome.kill();server.close();}

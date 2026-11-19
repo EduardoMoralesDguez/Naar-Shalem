@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import {historical} from '../scripts/lib/database.mjs';
-const db=await historical(),one=async(q,a=[])=>(await db.query(q,a)).rows[0];
+const db=await historical(34),one=async(q,a=[])=>(await db.query(q,a)).rows[0];
 const director='d0000000-0000-4000-8000-000000000004',otro=crypto.randomUUID(),sinCuenta=crypto.randomUUID();
 try{
  await db.query("insert into usuarios(id_usuario,nombres,apellido,rol) values($1,'Otro','Perfil','conquistador'),($2,'Sin','Cuenta','directiva')",[otro,sinCuenta]);

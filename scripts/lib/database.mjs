@@ -8,6 +8,7 @@ export async function database() {
   const db = new PGlite();
   await db.exec(`
     CREATE ROLE anon;
+    CREATE ROLE service_role;
     CREATE ROLE authenticated;
     CREATE SCHEMA auth;
     CREATE TABLE auth.users(id uuid PRIMARY KEY, email text);

@@ -1,0 +1,55 @@
+# Datos personales y cuentas — actualización 035
+
+Cambios preparados en el repositorio. No se ejecutó el reinicio ni se enviaron invitaciones reales.
+
+## Actualizar una base existente
+
+1. Revisar `SELECT version FROM privado.migraciones ORDER BY version;`.
+2. Aplicar las migraciones faltantes en orden, hasta `database/migrations/035_datos_cuentas.sql`. Las 033 y 034 permiten ver perfiles sin ciclo y asignar Directiva.
+3. Publicar el frontend actualizado. `supabase/schema.sql` incluye hasta 035 y se usa **solo para una base nueva**.
+
+## Activar las invitaciones
+
+Desplegar la función `supabase/functions/invitar-integrante` en el mismo proyecto Supabase:
+
+```sh
+supabase functions deploy invitar-integrante --project-ref TU_PROJECT_REF
+supabase secrets set APP_URL=https://naar-shalem.vercel.app/ --project-ref TU_PROJECT_REF
+```
+
+Supabase proporciona SUPABASE_URL, SUPABASE_ANON_KEY y SUPABASE_SERVICE_ROLE_KEY a las funciones alojadas. No copiar claves administrativas al frontend. La función valida la sesión con Auth y comprueba el rol Directiva en la base de datos; no confía en el rol enviado por el navegador.
+
+En Authentication → URL Configuration, configurar el sitio y añadir exactamente:
+`https://naar-shalem.vercel.app/?activar=1` a las URL permitidas. Si cambia el dominio, ajustar también APP_URL. Configurar el envío SMTP para los correos reales y revisar las plantillas de invitación y recuperación: deben mantener el enlace de confirmación de Supabase.
+
+La invitación inicial usa `inviteUserByEmail`. El reenvío para la cuenta ya vinculada utiliza un enlace de recuperación para establecer contraseña. Un correo con una cuenta previa no se vincula automáticamente a otro perfil: Directiva debe revisar ese caso en Supabase. Si el correo se envió pero el vínculo falló, se muestra un error explícito y no se anuncia éxito; revisar la cuenta y el perfil antes de reintentar.
+
+Referencias: [invitaciones de Supabase](https://supabase.com/docs/guides/auth/users), [redirecciones](https://supabase.com/docs/guides/auth/redirect-urls), [recuperación de contraseña](https://supabase.com/docs/reference/javascript/auth-resetpasswordforemail).
+
+## Flujo y permisos
+
+- Solicitud pública: fecha de nacimiento, correo personal y tutor/contacto obligatorios; teléfono personal opcional.
+- Directiva revisa y corrige todos los campos; aceptar crea el perfil, copia sus datos privados y abre el perfil. Sangre inicia como «No registrado».
+- Datos personales y de salud: Directiva consulta/edita todos; capitán consulta solo integrantes activos inscritos en su unidad del ciclo activo. No se concede acceso a subcapitanes, consejeros ni conquistadores. La base comprueba el permiso en cada lectura.
+- Desde el perfil, Directiva aprueba y envía la invitación, o rechaza la cuenta conservando el perfil. Estados: Sin cuenta, Aprobada (envío pendiente/reintento), Invitación enviada, Cuenta vinculada o Rechazada.
+- El correo de una cuenta vinculada no se cambia desde datos personales: hay que coordinarlo con Auth para no desvincular identidades.
+- No se inscribe automáticamente a un ciclo. Las cuentas no conceden acceso a los datos de otros integrantes.
+- Las solicitudes antiguas no se convierten de edad a fecha de nacimiento: Directiva debe completar la fecha real. No se inventaron datos en perfiles reales.
+- Datos sensibles no se incluyen en el directorio, caché offline ni respuestas públicas. El aviso de privacidad describe contactos, salud y permisos.
+
+## Reiniciar conservando a Ezequiel
+
+Archivo: `database/maintenance/reiniciar_conservando_ezequiel.sql`.
+Ejecutarlo manualmente **solo si se quiere borrar el club**, después de respaldar y aplicar 035. No forma parte de las migraciones automáticas.
+
+Conserva el único perfil activo de Directiva cuyo nombre comienza con Ezequiel y que tiene una cuenta vinculada. Si no existe exactamente uno, cancela sin borrar. Conserva su UUID, foto, contactos, salud y vínculo Auth, y lo deja sin ciclo.
+
+Borra los demás perfiles, solicitudes, ciclos, inscripciones, unidades, clases, especialidades, reuniones, asistencias, pagos, puntos, resultados y bitácoras. Restablece los criterios iniciales y renueva el identificador que invalida cobros offline anteriores. No elimina tablas, funciones ni políticas.
+
+**No borra ninguna cuenta de Supabase Auth ni archivos Storage.** Ezequiel conserva su contraseña y acceso Directiva. Otras cuentas Auth quedan sin vínculo al club y no podrán entrar; eliminar esas cuentas/archivos es una operación distinta. Tras el reinicio, crea el ciclo y la organización nuevamente.
+
+## Verificaciones
+
+`npm test`, `npm run check` y `node tests/portada-ui.mjs` cubren las migraciones, aceptación, permisos por unidad/cargo, servidor de invitaciones con Auth simulado, conservación del acceso al reiniciar y pantallas de escritorio/móvil. Las pruebas usan únicamente perfiles ficticios en bases aisladas.
+
+El envío y la entrega de correo requieren probar una invitación real después de configurar y desplegar Supabase; las pruebas locales no verifican SMTP.

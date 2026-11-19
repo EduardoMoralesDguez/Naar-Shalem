@@ -1,0 +1,36 @@
+import assert from 'node:assert/strict';
+import {historical} from '../scripts/lib/database.mjs';
+const db=await historical(),one=async(q,a=[])=>(await db.query(q,a)).rows[0];
+const director='f0000000-0000-4000-8000-000000000004',cap='d0000000-0000-4000-8000-000000000002',propia='d0000000-0000-4000-8000-000000000001',otra='d0000000-0000-4000-8000-000000000003',capAuth=crypto.randomUUID();
+const actor=async id=>{await db.exec('reset role');await db.query("select set_config('request.jwt.claim.sub',$1,false)",[id]);await db.exec('set role authenticated');};
+try{
+ await db.query('insert into auth.users(id,email) values($1,$2)',[capAuth,'capitan-prueba@example.com']);await db.query('select privado.vincular_cuenta($1,$2)',[cap,capAuth]);
+ await db.exec('set role anon');
+ const insert="insert into solicitudes_ingreso(nombre_tutor,nombre_menor,fecha_nacimiento,telefono,correo,privacidad_aceptada,privacidad_version) values('Tutor Prueba','Persona Prueba',$1,$2,'persona-prueba@example.com',true,'2026-11-18')";
+ await assert.rejects(db.query(insert,[null,'2290000000']));await assert.rejects(db.query(insert,['2012-05-12','']));await db.query(insert,['2012-05-12','2290000000']);
+ await assert.rejects(one('select perfil_personales($1)',[propia]),e=>e.code==='42501');
+ await actor(director);const s=await one("select id from solicitudes_ingreso where correo='persona-prueba@example.com'");
+ const datos={fecha_nacimiento:'2012-05-12',correo_personal:'persona-prueba@example.com',telefono_personal:'',nombre_tutor:'Tutor Prueba Corregido',telefono_tutor:'2290000001',mensaje:'Solicitud ficticia de prueba'};
+ const id=(await one("select admin_aceptar_solicitud($1,'Persona','Prueba',$2) id",[s.id,datos])).id;
+ assert.equal((await one("select admin_aceptar_solicitud($1,'Persona','Prueba',$2) id",[s.id,datos])).id,id);
+ let personal=(await one('select perfil_personales($1) d',[id])).d;assert.equal(personal.nombre_tutor,datos.nombre_tutor);assert.equal(personal.fecha_nacimiento,datos.fecha_nacimiento);assert.equal(personal.tipo_sangre,null);assert.equal(personal.cuenta_estado,'Sin cuenta');
+ assert.equal((await one('select id_ciclo from usuarios where id_usuario=$1',[id])).id_ciclo,null);
+ await db.query('select admin_personales($1,$2)',[id,{...datos,tipo_sangre:'O+'}]);assert.equal((await one('select perfil_personales($1) d',[id])).d.tipo_sangre,'O+');
+ await assert.rejects(db.query('select admin_personales($1,$2)',[id,{...datos,tipo_sangre:'X'}]));
+ await assert.rejects(db.query('select admin_personales($1,$2)',[id,{...datos,telefono_personal:'-------'}]),/teléfono/);
+ await assert.rejects(db.query('select admin_personales($1,$2)',[otra,datos]),/otro perfil/);
+ await db.query('select admin_decidir_cuenta($1,false)',[id]);assert.equal((await one('select perfil_personales($1) d',[id])).d.cuenta_estado,'Rechazada');
+ await assert.rejects(one('select cuenta_invitacion_preparar($1)',[id]),e=>e.code==='42501');
+ await db.query('select admin_decidir_cuenta($1,true)',[id]);
+ await assert.rejects(db.query('select admin_personales($1,$2)',[id,{...datos,correo_personal:'otro@example.com'}]),/invitación/);
+ await actor(capAuth);assert.ok((await one('select perfil_personales($1) d',[propia])).d);await assert.rejects(one('select perfil_personales($1)',[otra]),e=>e.code==='42501');await assert.rejects(one('select perfil_personales($1)',[id]),e=>e.code==='42501');
+ await assert.rejects(db.query('select admin_personales($1,$2)',[propia,datos]),e=>e.code==='42501');await assert.rejects(db.query('select admin_decidir_cuenta($1,true)',[id]),e=>e.code==='42501');await assert.rejects(one('select * from privado.usuarios_contacto'),e=>e.code==='42501');
+ await db.exec('reset role');await db.query("update privado.inscripciones set id_unidad='a0000000-0000-4000-8000-000000000002' where id_usuario=$1",[cap]);await actor(capAuth);await assert.rejects(one('select perfil_personales($1)',[propia]),e=>e.code==='42501');assert.ok((await one('select perfil_personales($1) d',[otra])).d);
+ await db.exec('reset role');await db.query("update privado.inscripciones set id_unidad='a0000000-0000-4000-8000-000000000001' where id_usuario=$1",[cap]);
+ await db.exec('reset role');await db.query("update privado.inscripciones set activo=false where id_usuario=$1",[cap]);await actor(capAuth);await assert.rejects(one('select perfil_personales($1)',[propia]),e=>e.code==='42501');
+ await db.exec('reset role');await db.query("update privado.inscripciones set activo=true where id_usuario=$1",[cap]);await db.query("update usuarios set rol='conquistador' where id_usuario=$1",[cap]);await actor(capAuth);await assert.rejects(one('select perfil_personales($1)',[propia]),e=>e.code==='42501');
+ const newAuth=crypto.randomUUID();await db.exec('reset role');await db.query('insert into auth.users(id,email) values($1,$2)',[newAuth,datos.correo_personal]);await db.exec('set role service_role');assert.equal((await one('select cuenta_invitacion_preparar($1) d',[id])).d.correo,datos.correo_personal);await db.query('select cuenta_invitacion_vincular($1,$2)',[id,newAuth]);
+ await actor(newAuth);assert.equal((await one('select * from mi_perfil()')).id_usuario,id);await assert.rejects(one('select perfil_personales($1)',[id]),e=>e.code==='42501');await db.exec('select cuenta_activada()');
+ await actor(director);assert.equal((await one('select perfil_personales($1) d',[id])).d.cuenta_estado,'Cuenta vinculada');await assert.rejects(db.query('select admin_decidir_cuenta($1,true)',[id]),/vinculada/);
+ console.log('Datos/cuentas OK: solicitud, aceptación atómica, perfil sin ciclo, permisos por unidad/cargo, aprobación y vínculo servidor.');
+}finally{await db.close();}
