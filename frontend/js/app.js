@@ -1,3 +1,4 @@
+import {iniciarActualizaciones} from './modules/actualizacion.js';
 import {mostrarPersonales,limpiarPersonales} from './modules/personales.js';
 import {mostrarActivacion,esActivacion} from './modules/activar-cuenta.js';
 import {mostrarPortada} from './modules/portada.js';
@@ -599,9 +600,7 @@ if (!navigator.onLine && cuentaRecordada()) {
   const id = cuentaRecordada();
   void aplicarSesion({ user: { id }, access_token: 'offline-' + id });
 }
-if ('serviceWorker' in navigator) {
-  navigator.serviceWorker.register(new URL('../sw.js', import.meta.url)).catch(console.error);
-}
+iniciarActualizaciones(()=>!cerrando&&!cambiandoEstado&&puedeSalir()&&puedeSalirCuotas()&&puedeSalirCalendario()&&puedeSalirOrganizacion()&&puedeSalirCompetencia()&&modulos.solicitudes.puedeSalir());
 window.addEventListener('online', async () => {
   if (!sesion?.access_token?.startsWith('offline-')) return;
   const { data } = await obtenerSupabase().auth.getSession();

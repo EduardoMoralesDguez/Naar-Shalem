@@ -1,13 +1,25 @@
-// Generado por scripts/build-sw.mjs. Solo archivos estáticos; nunca respuestas de Supabase.
-const CACHE='naar-static-3069636a5c7b8757';
-const ASSETS=["css/auth.css","css/calendario.css","css/competencia.css","css/cuotas.css","css/directorio.css","css/estetica.css","css/inicio.css","css/integrantes_admin.css","css/organizacion.css","css/panel.css","css/perfiles.css","css/portal.css","css/publica.css","css/style.css","img/icon-192.png","img/icon-512.png","img/logo-390.webp","img/publica/conquistadores.webp","img/publica/galeria-02.webp","img/publica/galeria-03.webp","img/publica/galeria-04.webp","img/publica/galeria-05.webp","img/publica/galeria-06.webp","img/publica/galeria-07.webp","img/publica/galeria-08.webp","img/publica/hero-club.webp","img/publica/iglesia.webp","index.html","js/app.js","js/config.js","js/lib/captura-reunion.js","js/lib/carga-modulos.js","js/lib/colores.js","js/lib/competencia-nav.js","js/lib/consultas.js","js/lib/cuotas-local.js","js/lib/dom.js","js/lib/foto-estatica.js","js/lib/panel.js","js/lib/rpc.js","js/lib/supabase.js","js/modules/activar-cuenta.js","js/modules/calendario.js","js/modules/competencia.js","js/modules/cuotas.js","js/modules/especialidades.js","js/modules/inicio.js","js/modules/integrantes-admin.js","js/modules/organizacion.js","js/modules/periodos.js","js/modules/personales.js","js/modules/portada.js","js/modules/progreso.js","js/modules/publicaciones.js","js/modules/solicitudes.js","js/modules/usuarios.js","js/services/asistencias-offline.js","js/services/asistencias.js","js/services/auth.js","js/services/calendario.js","js/services/catalogo.js","js/services/competencia-local.js","js/services/competencia.js","js/services/cuotas.js","js/services/fotos.js","js/services/integrantes-admin.js","js/services/organizacion.js","js/services/periodos.js","js/services/personales.js","js/services/publica.js","manifest.webmanifest","vendor/supabase-2.49.8.js"];
+// Generado automáticamente. Solo archivos estáticos; nunca datos de Supabase.
+const CACHE="naar-static-5871801660e32088";
+const ASSETS=["css/actualizacion.css","css/auth.css","css/calendario.css","css/competencia.css","css/cuotas.css","css/directorio.css","css/estetica.css","css/inicio.css","css/integrantes_admin.css","css/organizacion.css","css/panel.css","css/perfiles.css","css/portal.css","css/publica.css","css/style.css","img/icon-192.png","img/icon-512.png","img/logo-390.webp","img/publica/conquistadores.webp","img/publica/galeria-02.webp","img/publica/galeria-03.webp","img/publica/galeria-04.webp","img/publica/galeria-05.webp","img/publica/galeria-06.webp","img/publica/galeria-07.webp","img/publica/galeria-08.webp","img/publica/hero-club.webp","img/publica/iglesia.webp","index.html","js/app.js","js/config.js","js/lib/captura-reunion.js","js/lib/carga-modulos.js","js/lib/colores.js","js/lib/competencia-nav.js","js/lib/consultas.js","js/lib/cuotas-local.js","js/lib/dom.js","js/lib/foto-estatica.js","js/lib/panel.js","js/lib/rpc.js","js/lib/supabase.js","js/modules/activar-cuenta.js","js/modules/actualizacion.js","js/modules/calendario.js","js/modules/competencia.js","js/modules/cuotas.js","js/modules/especialidades.js","js/modules/inicio.js","js/modules/integrantes-admin.js","js/modules/organizacion.js","js/modules/periodos.js","js/modules/personales.js","js/modules/portada.js","js/modules/progreso.js","js/modules/publicaciones.js","js/modules/solicitudes.js","js/modules/usuarios.js","js/services/asistencias-offline.js","js/services/asistencias.js","js/services/auth.js","js/services/calendario.js","js/services/catalogo.js","js/services/competencia-local.js","js/services/competencia.js","js/services/cuotas.js","js/services/fotos.js","js/services/integrantes-admin.js","js/services/organizacion.js","js/services/periodos.js","js/services/personales.js","js/services/publica.js","manifest.webmanifest","vendor/supabase-2.49.8.js"];
+const VERSION={"version":"5871801660e32088","resumen":["Corrección de bugs.","Mejoras de interfaz."]};
 const urls=ASSETS.map(p=>new URL(p,self.registration.scope).href);
-self.addEventListener('install',event=>event.waitUntil(caches.open(CACHE).then(cache=>cache.addAll(urls))));
-self.addEventListener('activate',event=>event.waitUntil((async()=>{for(const key of await caches.keys())if(key.startsWith('naar-static-')&&key!==CACHE)await caches.delete(key);await self.clients.claim();})()));
+self.addEventListener('install',event=>event.waitUntil(caches.open(CACHE).then(cache=>cache.addAll(urls.map(url=>new Request(url,{cache:'reload'}))))));
+self.addEventListener('activate',event=>event.waitUntil((async()=>{
+ for(const key of await caches.keys())if(key.startsWith('naar-static-')&&key!==CACHE)await caches.delete(key);
+ await self.clients.claim();
+})()));
+self.addEventListener('message',event=>{
+ const responder=data=>event.ports[0]?.postMessage(data);
+ if(event.data?.tipo==='VERSION')responder(VERSION);
+ if(event.data?.tipo==='APLICAR_ACTUALIZACION')event.waitUntil((async()=>{
+  const ventanas=await self.clients.matchAll({type:'window',includeUncontrolled:true});
+  if(ventanas.some(c=>c.id!==event.source?.id)){responder({error:'Cierra las otras pestañas del club y vuelve a intentar.'});return;}
+  responder({ok:true});await self.skipWaiting();
+ })());
+});
 self.addEventListener('fetch',event=>{
  if(event.request.method!=='GET')return;
- const url=new URL(event.request.url);
- if(url.origin!==self.location.origin)return;
+ const url=new URL(event.request.url);if(url.origin!==self.location.origin)return;
  if(event.request.mode==='navigate'&&url.pathname.startsWith(new URL(self.registration.scope).pathname)){
   event.respondWith(caches.open(CACHE).then(async c=>(await c.match(new URL('index.html',self.registration.scope).href))||fetch(event.request)));return;
  }

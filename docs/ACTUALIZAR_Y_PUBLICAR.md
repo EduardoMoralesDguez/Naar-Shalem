@@ -1,3 +1,19 @@
+## Aviso único de nueva versión
+
+La portada y el portal comparten el mismo aviso. Solo aparece cuando una versión distinta terminó de descargarse. “Más tarde” lo oculta durante esa visita, también al cambiar de sección o iniciar sesión. Al volver a abrir la página se ofrece de nuevo si sigue pendiente.
+
+El resumen se edita en `frontend/novedades.json`. Para cambios habituales conservar “Corrección de bugs.” y “Mejoras de interfaz.”. Añadir detalles solo para funciones importantes, por ejemplo “Nuevo módulo de especialidades.”. Usar de uno a cuatro textos breves, sin datos de integrantes ni explicaciones internas.
+
+Vercel ya ejecuta `npm run build`: genera el identificador de la versión y añade el resumen al service worker. No requiere SQL ni cambios en Supabase. No editar `frontend/sw.js` a mano. El resumen, los archivos publicados y la lógica del worker intervienen en la versión; repetir el build sin cambios no genera otra actualización.
+
+Actualizar recarga únicamente después de la aceptación. Se comprueban formularios y operaciones en curso; si hay otras pestañas abiertas, se pide cerrarlas. Se conservan sesión, preferencias y movimientos offline: solo se renueva la caché de archivos estáticos. Sin internet se mantiene la versión instalada.
+
+**Primera instalación de este mecanismo:** una versión antigua no contiene el aviso. Después de publicar, abrir la página para descargar la actualización, cerrar todas las pestañas del club (también la app instalada, si se usa) y volver a abrir. No es necesario borrar historial ni almacenamiento. Las versiones posteriores ya mostrarán el aviso.
+
+Prueba real de actualización entre versiones: `node tests/actualizacion-ui.mjs` (Chrome/Edge). Incluye versión actual, posponer, nueva funcionalidad, móvil, varias pestañas, formularios, falta de conexión y conservación de almacenamiento local.
+
+---
+
 > **Corrección 036:** si crear un ciclo muestra `UPDATE requires a WHERE clause`, ejecuta `database/migrations/036_ciclos_actualizaciones_acotadas.sql` después de 035 y vuelve a intentar. No repitas el reinicio ni desactives protecciones.
 
 > Actualización vigente: **035 — datos personales y cuentas**. Sigue [DATOS_Y_CUENTAS.md](DATOS_Y_CUENTAS.md). El reinicio es opcional y separado. Las instrucciones anteriores se conservan abajo como referencia.

@@ -1,3 +1,4 @@
+import {generarWorker} from './lib/service-worker.mjs';
 // Ejecutar tras cambiar archivos del frontend: node scripts/build-sw.mjs
 import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
@@ -6,4 +7,8 @@ function files(dir) { return readdirSync(new URL(dir, root), { withFileTypes: tr
 const assets = files('').filter(p => /\.(js|css)$/.test(p) && p !== 'sw.js' || p.startsWith('img/publica/')).concat(['index.html', 'img/logo-390.webp', 'img/icon-192.png', 'img/icon-512.png', 'manifest.webmanifest']).sort();
 // Incluye rutas; normaliza saltos de texto para un hash estable en Windows/Linux.
 const version = createHash('sha256'); for (const f of assets) { const bytes=readFileSync(new URL(f, root)); version.update(f);version.update(/\.(js|css|html|webmanifest)$/.test(f)?bytes.toString('utf8').replaceAll('\r\n','\n'):bytes); }
-writeFileSync(new URL('sw.js', root), `// Generado por scripts/build-sw.mjs. Solo archivos estáticos; nunca respuestas de Supabase.\nconst CACHE='naar-static-${version.digest('hex').slice(0, 16)}';\nconst ASSETS=${JSON.stringify(assets)};\nconst urls=ASSETS.map(p=>new URL(p,self.registration.scope).href);\nself.addEventListener('install',event=>event.waitUntil(caches.open(CACHE).then(cache=>cache.addAll(urls))));\nself.addEventListener('activate',event=>event.waitUntil((async()=>{for(const key of await caches.keys())if(key.startsWith('naar-static-')&&key!==CACHE)await caches.delete(key);await self.clients.claim();})()));\nself.addEventListener('fetch',event=>{\n if(event.request.method!=='GET')return;\n const url=new URL(event.request.url);\n if(url.origin!==self.location.origin)return;\n if(event.request.mode==='navigate'&&url.pathname.startsWith(new URL(self.registration.scope).pathname)){\n  event.respondWith(caches.open(CACHE).then(async c=>(await c.match(new URL('index.html',self.registration.scope).href))||fetch(event.request)));return;\n }\n if(!urls.includes(url.href))return;\n event.respondWith(caches.open(CACHE).then(async cache=>(await cache.match(event.request))||fetch(event.request)));\n});\n`);
+const {resumen}=JSON.parse(readFileSync(new URL('novedades.json',root),'utf8'));
+if(!Array.isArray(resumen)||!resumen.length||resumen.length>4||resumen.some(t=>typeof t!=='string'||!t.trim()||t.length>160))throw new Error('Revisa novedades.json: usa de 1 a 4 textos breves.');
+version.update(JSON.stringify(resumen));
+version.update(readFileSync(new URL('./lib/service-worker.mjs',import.meta.url),'utf8').replaceAll('\r\n','\n'));
+writeFileSync(new URL('sw.js',root),generarWorker({version:version.digest('hex').slice(0,16),assets,resumen}));
