@@ -1,11 +1,11 @@
 /* Base visual del club: colores, letra, botones, campos, tablas y piezas que comparten todas las pantallas. */
 :root {
-  --azul:#292C98; --azul-fuerte:#1F2178; --azul-suave:#ECEDFA;
-  --oro:#FFCA00; --oro-suave:#FFF6D1; --oro-texto:#6B5200;
+  --azul:#173B70; --azul-fuerte:#0D274B; --azul-suave:#EDF2F8;
+  --oro:#E5AD16; --oro-suave:#FFF7DF; --oro-texto:#855B00;
   --rojo:#FF1A10; --rojo-texto:#C4120A; --rojo-suave:#FFEDEC;
   --verde-texto:#1B6B3F; --verde-suave:#E6F5EC;
-  --tinta:#1B1D3A; --suave:#5C5F80; --linea:#E1E3F0; --linea-campo:#C3C6DE;
-  --fondo:#F5F6FC; --blanco:#fff;
+  --tinta:#102B4E; --suave:#5B7090; --linea:#DCE3ED; --linea-campo:#CBD6E5;
+  --fondo:#F4F6F9; --blanco:#fff;
   --radio:14px; --radio-campo:10px;
   --letra:"Segoe UI Variable Text","Segoe UI",system-ui,-apple-system,Roboto,"Helvetica Neue",Arial,sans-serif;
 }
@@ -48,7 +48,7 @@ input:not([type=checkbox],[type=radio],[type=color]),select,textarea { width:100
 textarea { min-height:110px; resize:vertical; }
 input:hover:not(:disabled),select:hover:not(:disabled),textarea:hover:not(:disabled) { border-color:var(--azul); }
 input:disabled,select:disabled,textarea:disabled { background:var(--fondo); color:var(--suave); opacity:1; cursor:not-allowed; }
-input::placeholder,textarea::placeholder { color:#74779A; }
+input::placeholder,textarea::placeholder { color:#5B7090; }
 input[type=checkbox] { width:22px; height:22px; margin:0; flex-shrink:0; accent-color:var(--azul); }
 input[type=color] { width:64px; height:46px; padding:4px; border:1px solid var(--linea-campo); border-radius:var(--radio-campo); background:#fff; }
 .texto-suave,.cp-separador { color:var(--suave); font-size:.92rem; }
@@ -80,7 +80,7 @@ input[type=color] { width:64px; height:46px; padding:4px; border:1px solid var(-
 /* Avisos, etiquetas y pantallas sin información */
 .aviso,.cp-aviso,.cp-conexion { display:flex; flex-wrap:wrap; align-items:center; gap:8px 16px; margin-bottom:18px; padding:12px 16px; border-radius:var(--radio-campo); background:var(--azul-suave); color:var(--azul-fuerte); font-size:.95rem; overflow-wrap:anywhere; }
 .aviso:empty { display:none; }
-.cp-aviso,.cp-conexion { background:var(--oro-suave); color:#4D3B00; }
+.cp-aviso,.cp-conexion { background:var(--oro-suave); color:#102B4E; }
 .cp-aviso p { flex:1 1 260px; }
 .mensaje,[role=alert] { color:var(--rojo-texto); font-size:.95rem; }
 [role=alert]:empty { display:none; }
@@ -106,9 +106,9 @@ tbody tr:last-child > * { border-bottom:0; }
 tfoot > tr > * { border-top:2px solid var(--linea); border-bottom:0; font-weight:700; background:var(--fondo); }
 
 /* Ventanas */
-dialog { width:min(560px,calc(100vw - 32px)); max-height:min(88dvh,820px); overflow:auto; padding:24px; border:0; border-radius:18px; color:var(--tinta); background:#fff; box-shadow:0 24px 70px #14163D40; }
+dialog { width:min(560px,calc(100vw - 32px)); max-height:min(88dvh,820px); overflow:auto; padding:24px; border:0; border-radius:18px; color:var(--tinta); background:#fff; box-shadow:0 24px 70px #0D274B40; }
 dialog:focus-visible { outline:none; }
-dialog::backdrop { background:#14163D8C; }
+dialog::backdrop { background:#0D274B8C; }
 dialog form,.pe-formulario { display:grid; gap:16px; }
 dialog form label,.pe-formulario label { display:grid; gap:6px; }
 dialog form label:has(> input[type=checkbox]) { display:flex; align-items:center; gap:10px; font-weight:500; }

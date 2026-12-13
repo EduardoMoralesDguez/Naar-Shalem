@@ -54,7 +54,7 @@ Una sola suite: `node tests/<nombre>.mjs`. Las pruebas usan bases efímeras y se
 - `frontend/js/config.js` solo contiene valores públicos. Vercel no inyecta variables ahí.
 - `frontend/novedades.json` tiene el texto del aviso de actualización (1–4 frases breves).
 - Al cambiar el aviso de privacidad, actualizar a la vez `PRIVACIDAD_VERSION` en `portada.js` y la política de inserción SQL; si difieren, se rechazan las solicitudes.
-- Conservar identidad: azul `#292C98`, oro `#FFCA00`, rojo `#FF1A10`, blanco, "Siervo de Dios".
+- Conservar identidad: azul marino `#173B70` y `#0D274B`, dorado `#E5AD16`, rojo `#FF1A10`, blanco, "Siervo de Dios". Los colores se cambian en las variables de `base.css`.
 
 ## Reglas de negocio esenciales
 

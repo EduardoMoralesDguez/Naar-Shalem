@@ -19,13 +19,13 @@
 
 .lp-hero { position:relative; isolation:isolate; display:grid; align-content:end; gap:32px; min-height:min(82dvh,780px); padding:72px clamp(20px,6vw,96px) 48px; color:#fff; scroll-margin-top:80px; }
 .lp-hero-foto { position:absolute; inset:0; z-index:-2; width:100%; height:100%; object-fit:cover; }
-.lp-hero::before { content:""; position:absolute; inset:0; z-index:-1; background:linear-gradient(0deg,#1F2178F2 8%,#1F2178A6 45%,#1F217833); }
+.lp-hero::before { content:""; position:absolute; inset:0; z-index:-1; background:linear-gradient(0deg,#0D274BF2 8%,#0D274BA6 45%,#0D274B33); }
 .lp-hero-logo { width:112px; height:112px; object-fit:contain; }
 .lp-hero h1 { margin-top:16px; font-size:clamp(3rem,8vw,6rem); line-height:1; letter-spacing:-.04em; }
 .lp-lema { margin-top:14px; color:var(--oro); font-size:clamp(1.4rem,2.4vw,2rem); font-weight:700; line-height:1.3; }
 .lp-hero-texto { margin:8px 0 24px; font-size:1.15rem; }
-#portadaPublica .lp-hero .lp-boton { background:var(--oro); border-color:var(--oro); color:#1B1D3A; }
-#portadaPublica .lp-hero .lp-boton:hover { background:#FFD94A; }
+#portadaPublica .lp-hero .lp-boton { background:var(--oro); border-color:var(--oro); color:#102B4E; }
+#portadaPublica .lp-hero .lp-boton:hover { background:#F2C445; }
 .lp-hero :focus-visible { outline-color:var(--oro); }
 .lp-iglesia { display:flex; align-items:center; gap:14px; line-height:1.3; }
 .lp-iglesia img { width:52px; height:52px; padding:8px; border-radius:50%; background:#fff; object-fit:contain; }
@@ -53,7 +53,7 @@
 .lp-ley,.lp-legion ul { display:grid; grid-template-columns:1fr 1fr; gap:8px 28px; margin:14px 0 0; padding-left:22px; }
 .lp-ley li::marker { color:var(--azul); font-weight:700; }
 .lp-ideales article { padding:clamp(22px,3vw,32px); border-radius:var(--radio); background:var(--azul); color:#fff; }
-.lp-ideales article:nth-child(2) { background:var(--oro); color:#2B2100; }
+.lp-ideales article:nth-child(2) { background:var(--oro); color:#102B4E; }
 .lp-ideales h3 { font-size:1rem; font-weight:500; }
 .lp-ideales p { margin-top:6px; font-size:1.35rem; font-weight:700; line-height:1.35; }
 .lp-legion h3 { margin-bottom:10px; font-size:1.35rem; }
@@ -68,7 +68,7 @@
 .lp-fotos figure:is(:nth-child(1),:nth-child(5),:nth-child(6),:nth-child(7)) { grid-column:span 2; }
 .lp-fotos figure:nth-child(3) { grid-row:span 2; }
 .lp-fotos img { width:100%; height:100%; object-fit:cover; }
-.lp-fotos figcaption { position:absolute; inset:auto 0 0; padding:34px 16px 12px; background:linear-gradient(transparent,#14163DD9); color:#fff; font-weight:600; font-size:.97rem; line-height:1.3; }
+.lp-fotos figcaption { position:absolute; inset:auto 0 0; padding:34px 16px 12px; background:linear-gradient(transparent,#0D274BD9); color:#fff; font-weight:600; font-size:.97rem; line-height:1.3; }
 #publica-directiva { padding-top:0; }
 .lp-directivos { display:grid; grid-template-columns:repeat(auto-fill,minmax(230px,1fr)); gap:20px; margin-top:32px; }
 .lp-directivos > p { grid-column:1/-1; color:var(--suave); }
@@ -96,7 +96,7 @@
 #lpSolicitud > .lp-trampa { position:absolute; left:-10000px; width:1px; height:1px; overflow:hidden; }
 #lpRespuesta:empty { display:none; }
 #portadaPublica .lp-enlace { padding:0; border:0; background:none; color:var(--azul); font-weight:600; text-decoration:underline; }
-.lp-footer { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:18px 32px; padding:28px clamp(20px,4vw,56px); background:var(--azul); color:#fff; font-size:.95rem; }
+.lp-footer { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:18px 32px; padding:28px clamp(20px,4vw,56px); background:var(--azul-fuerte); color:#fff; font-size:.95rem; }
 .lp-footer .lp-marca img { padding:3px; border-radius:50%; background:#fff; }
 .lp-footer > div { display:flex; gap:22px; }
 #portadaPublica .lp-footer :is(.lp-enlace,div a) { color:#fff; font-weight:500; text-decoration:underline; }
