@@ -5,13 +5,15 @@ import {mostrarPortada} from './modules/portada.js';
 import {obtenerEstadoCiclo,invalidarCiclo} from './services/ciclo.js';
 import {desvioPorCiclo} from './lib/ciclo.js';
 import {actualizarResultados,limpiarResultados} from './modules/publicaciones.js';
-import { cargarInicio } from './modules/inicio.js';
+import { cargarInicio, mostrarPendientes } from './modules/inicio.js';
 import * as modulos from './lib/carga-modulos.js';
 import {actualizarPanel} from './lib/panel.js';
 import {pendientesPuntajes} from './services/competencia-local.js';
 import {obtenerPuntajePerfil} from './services/competencia.js';
 import {pendientesAsistencias} from './services/asistencias-offline.js';
 import {configurarColores} from './lib/colores.js';
+import {mensajeError} from './lib/errores.js';
+import {alVolver,hayDialogo} from './lib/recarga.js';
 // frontend/js/app.js
 import { SUPABASE_URL } from './config.js';
 import { localCuotas, recordarCuenta, olvidarCuenta, cuentaRecordada } from './lib/cuotas-local.js';
@@ -80,7 +82,6 @@ const abrirEditor=(...args)=>abrirModulo('editor','abrirEditor','editor',args);
 
 const vistas = [
   'inicio',
-  'menuIntegrantes',
   'directorio',
   'vistaPerfil',
   'editor',
@@ -97,6 +98,7 @@ let sesion = null;
 let authRevision = 0;
 let vistaRevision = 0;
 let rutaActual = '';
+let rutaPrevia = '';
 let token;
 let temporizador;
 let cerrando = false;
@@ -104,9 +106,16 @@ let cambiandoEstado = false;
 
 const admin = () => perfil?.rol === 'directiva';
 
-function aviso(texto) {
+function aviso(texto, accion = null) {
   $('avisoGlobal').textContent = texto;
   $('avisoGlobal').hidden = !texto;
+  if (!accion) return;
+  const boton = document.createElement('button');
+  boton.type = 'button';
+  boton.className = 'boton-volver';
+  boton.textContent = accion.texto;
+  boton.onclick = accion.alPulsar;
+  $('avisoGlobal').append(boton);
 }
 
 function ocultarVistas() {
@@ -125,6 +134,7 @@ function limpiar() {
   perfil = null;
   usuarios = [];
   rutaActual = '';
+  rutaPrevia = '';
 
   reiniciarCuotas();
   reiniciarCalendario();
@@ -174,6 +184,9 @@ function cuenta() {
   mostrarFoto($('sesionAvatar'), usuario);
 }
 
+const fechaCorta = valor => new Date(`${valor}T12:00:00`).toLocaleDateString('es-MX', { day: 'numeric', month: 'short' });
+const contarPendientes = async (id = sesion?.user.id) => (await pendientesCuotas(id)) + (await pendientesAsistencias(id)) + (await pendientesPuntajes(id));
+
 async function renderRuta(forzar = false) {
   if (!perfil || cerrando) return;
 
@@ -192,26 +205,27 @@ async function renderRuta(forzar = false) {
     return;
   }
 
-  if (
-    !admin() &&
-    (/^(registrar|editar\/)/.test(ruta) || ruta === 'integrantes')
-  ) {
-    ruta = 'consultar';
-  }
+  // Una sección que la cuenta no puede abrir termina en Inicio con una explicación.
+  let motivo = '';
+  if (ruta === 'integrantes') ruta = 'consultar';
+  if (!admin() && /^(registrar$|editar\/)/.test(ruta)) ruta = 'consultar';
 
   if (
-    !/^(inicio|periodos|competencia(?:\/(?:puntaje(?:\/[0-9a-f-]{36})?|resultados(?:\/[0-9a-f-]{36})?|admin|criterios|cortes|bitacora|finanzas))?|administracion(?:\/(?:criterios|cortes|bitacora|finanzas|asignaciones|ciclos|solicitudes))?|organizacion|calendario(?:\/nueva)?|cuotas|asistencias(?:\/[0-9a-f-]{36})?|integrantes|consultar|registrar|perfil\/[0-9a-f-]{36}|editar\/[0-9a-f-]{36})$/.test(ruta)
+    !/^(inicio|periodos(?:\/(?:ciclo|\d{4}-\d{2}-\d{2}))?|competencia(?:\/(?:puntaje(?:\/[0-9a-f-]{36})?|resultados(?:\/[0-9a-f-]{36})?|admin|criterios|cortes|bitacora|finanzas))?|administracion(?:\/(?:criterios|cortes|bitacora|finanzas|asignaciones(?:\/(?:sin-unidad|sin-inscripcion|[0-9a-f-]{36}))?|ciclos|solicitudes))?|organizacion|calendario(?:\/(?:nueva|\d{4}-\d{2}-\d{2}))?|cuotas|asistencias(?:\/[0-9a-f-]{36})?|consultar|registrar|perfil\/[0-9a-f-]{36}|editar\/[0-9a-f-]{36})$/.test(ruta)
   ) {
     ruta = 'inicio';
   }
 
   if(ruta.startsWith('asistencias'))ruta='competencia/puntaje'+(ruta.split('/')[1]?'/'+ruta.split('/')[1]:'');
-  if(ruta==='cuotas')ruta='administracion/finanzas';
+  // Cada cuenta tiene sus cuotas en un lugar: Directiva en el historial, el capitán al cobrar y los demás en su perfil.
+  if(ruta==='cuotas')ruta=admin()?'administracion/finanzas':['capitan','subcapitan'].includes(perfil.rol)?'competencia/puntaje':'perfil/'+perfil.id_usuario;
   if (/^competencia\/(admin|criterios|cortes|bitacora|finanzas)$/.test(ruta)) ruta='administracion/'+(ruta.split('/')[1]==='admin'?'criterios':ruta.split('/')[1]);
+  if(ruta==='administracion')ruta='administracion/solicitudes';
   if(ruta==='administracion/cortes'||ruta==='administracion/ciclos')ruta='periodos';
-  if((ruta.startsWith('administracion')||ruta==='periodos') && !admin()) ruta='competencia';
-  if (!navigator.onLine && ruta !== 'cuotas' && !ruta.startsWith('competencia') && !ruta.startsWith('administracion') && ruta!=='periodos' && !ruta.startsWith('asistencias') && ruta !== 'inicio') ruta = 'inicio';
+  if(/^(administracion|periodos)/.test(ruta) && !admin()){ruta='inicio';motivo='Esa sección es solo para la Directiva.';}
+  if (!navigator.onLine && !/^(inicio|competencia|administracion|periodos)/.test(ruta)){ruta='inicio';motivo='Necesitas conexión para abrir esa sección.';}
   history.replaceState(null, '', `#${ruta}`);
+  if (rutaActual !== ruta) rutaPrevia = rutaActual;
   rutaActual = ruta;
   actualizarPanel(ruta);
 
@@ -224,21 +238,7 @@ async function renderRuta(forzar = false) {
   modulos.solicitudes.reiniciar();
   reiniciarEditor();
   ocultarVistas();
-  aviso('');
-
-  $('subtituloPagina').textContent = '';
-
-  const enlaceModulo = document.querySelector(
-    '.ruta a:nth-of-type(2)'
-  );
-
-  enlaceModulo.href =
-    ruta==='periodos' ? '#periodos' : ruta.startsWith('administracion') ? '#administracion' :
-    (ruta.startsWith('competencia')||ruta==='cuotas'||ruta.startsWith('asistencias')) ? '#competencia' : ruta === 'organizacion' ? '#organizacion' : ruta.startsWith('calendario') ? '#calendario' : ruta === 'cuotas' ? '#cuotas' : ruta.startsWith('asistencias') ? '#asistencias' : '#integrantes';
-
-  enlaceModulo.textContent =
-    ruta==='periodos' ? 'Periodos y ciclos' : ruta.startsWith('administracion') ? 'Administración' :
-    (ruta.startsWith('competencia')||ruta==='cuotas'||ruta.startsWith('asistencias')) ? 'Competencia' : ruta === 'organizacion' ? 'Organización' : ruta.startsWith('calendario') ? 'Calendario' : ruta === 'cuotas' ? 'Cuotas' : ruta.startsWith('asistencias') ? 'Asistencias' : 'Integrantes';
+  aviso(motivo);
 
   actualizarResultados(perfil.id_usuario,ruta==='inicio');
   try {
@@ -255,34 +255,32 @@ async function renderRuta(forzar = false) {
     }
     if (ruta === 'inicio') {
 
-      void cargarInicio(perfil, () => actual === vistaRevision && !!perfil);
+      const vigente = () => actual === vistaRevision && !!perfil;
+      void cargarInicio(perfil, vigente);
+      void contarPendientes().then(n => { if (vigente()) mostrarPendientes(n); }).catch(() => {});
       $('inicio').hidden = false;
     } else if(ruta==='administracion/solicitudes'){
       await abrirModulo('solicitudes','abrirSolicitudes','vistaSolicitudes',[perfil]);
-    } else if (ruta==='periodos') {
-      await abrirCompetencia(perfil,'cortes',sesion.user.id);
-    } else if (ruta.startsWith('administracion') && !/^administracion\/(asignaciones|ciclos)$/.test(ruta)) {
+    } else if (ruta.startsWith('periodos')) {
+      await abrirCompetencia(perfil,'cortes',sesion.user.id,ruta.split('/')[1]||null);
+      // El formulario ya se abrió: volver a esta pantalla no debe ofrecerlo otra vez.
+      if (actual === vistaRevision) { rutaActual = 'periodos'; history.replaceState(null, '', '#periodos'); }
+    } else if (ruta.startsWith('administracion') && !ruta.startsWith('administracion/asignaciones')) {
       await abrirCompetencia(perfil, ruta.split('/')[1] || 'criterios', sesion.user.id);
     } else if (ruta.startsWith('competencia')) {
 
       await abrirCompetencia(perfil,ruta.split('/')[1],sesion.user.id,ruta.split('/')[2]||null);
-    } else if (ruta === 'organizacion' || /^administracion\/(asignaciones|ciclos)$/.test(ruta)) {
+    } else if (ruta === 'organizacion' || ruta.startsWith('administracion/asignaciones')) {
 
-      await abrirOrganizacion(perfil, async () => { const rev = authRevision; const lista = await obtenerUsuarios(true); if (rev !== authRevision) return; usuarios = lista; cuenta(); }, async () => {
-        if ((await pendientesCuotas(sesion.user.id))+(await pendientesAsistencias(sesion.user.id))+(await pendientesPuntajes(sesion.user.id))) throw new Error('Sincroniza o resuelve tus cuotas, asistencias y puntajes pendientes antes de iniciar otro ciclo.');
-      }, ruta.split('/')[1] || 'unidades');
+      const [, seccion = 'unidades', filtro = null] = ruta.split('/');
+      await abrirOrganizacion(perfil, async () => { const rev = authRevision; const lista = await obtenerUsuarios(true); if (rev !== authRevision) return; usuarios = lista; cuenta(); }, seccion, filtro, rutaPrevia.startsWith('perfil/'));
 
     } else if (ruta.startsWith('calendario')) {
 
-      await abrirCalendario(perfil, ruta === 'calendario/nueva');
+      await abrirCalendario(perfil, ruta.split('/')[1] || null);
 
-    } else if (ruta === 'integrantes') {
-      $('menuIntegrantes').hidden = false;
     } else if (ruta === 'registrar' || ruta.startsWith('editar/')) {
       $('editor').hidden = false;
-
-      $('subtituloPagina').textContent =
-        ruta === 'registrar' ? ' / Registrar' : ' / Editar';
 
       await abrirEditor(ruta.split('/')[1] || null, async id => {
         const revision = authRevision;
@@ -295,20 +293,17 @@ async function renderRuta(forzar = false) {
         location.hash = `perfil/${id}`;
       });
     } else {
-      aviso('Cargando integrantes…');
-
       const lista = await obtenerUsuarios();
 
       if (actual !== vistaRevision || !perfil) return;
 
       usuarios = lista;
       cuenta();
-      aviso('');
 
       if (ruta === 'consultar') {
         mostrarUsuarios(usuarios, admin());
         $('directorio').hidden = false;
-        $('subtituloPagina').textContent = ' / Consultar';
+        $('directorioRegistrar').hidden = !admin();
       } else {
         const id = ruta.split('/')[1];
 
@@ -318,7 +313,7 @@ async function renderRuta(forzar = false) {
 
         if (!usuario) {
           throw new Error(
-            'Este perfil no está disponible para tu cuenta.'
+            'Este perfil no está disponible.'
           );
         }
 
@@ -329,7 +324,10 @@ async function renderRuta(forzar = false) {
         $('perfilPuntaje').replaceChildren();
         $('vistaPerfil').hidden = false;
 
+        // Vuelve a la sección de la que se abrió el perfil.
+        $('volverPerfil').href = /^(organizacion|administracion|competencia)/.test(rutaPrevia) ? `#${rutaPrevia}` : '#consultar';
         $('asignarCicloPerfil').hidden = !admin() || !usuario.es_activo;
+        $('asignarCicloPerfil').href = `#administracion/asignaciones/${id}`;
         $('editarPerfil').hidden = !admin() || !usuario.es_activo;
         $('editarPerfil').href = `#editar/${id}`;
 
@@ -337,11 +335,8 @@ async function renderRuta(forzar = false) {
           !admin() || id === perfil.id_usuario;
 
         $('estadoPerfil').textContent = usuario.es_activo
-          ? 'Desactivar integrante'
-          : 'Reactivar integrante';
-
-        $('subtituloPagina').textContent =
-          id === perfil.id_usuario ? ' / Mi perfil' : ' / Perfil';
+          ? 'Desactivar'
+          : 'Reactivar';
 
         const vigente = () =>
           actual === vistaRevision && Boolean(perfil);
@@ -349,7 +344,7 @@ async function renderRuta(forzar = false) {
         // El dashboard incluye cuotas y conserva sus permisos.
         // Al abrir el perfil consulta nuevamente los registros guardados.
         if(!usuario.es_directiva&&usuario.rol!=='directiva'){
-          void obtenerPuntajePerfil(id).then(p=>{if(!vigente()||!p)return;const titulo=document.createElement('h3');titulo.textContent=p.nombre;const valor=document.createElement('strong');valor.textContent=`${p.puntos} puntos`;const fechas=document.createElement('small');fechas.textContent=`${p.desde} · ${p.hasta}`;$('perfilPuntaje').replaceChildren(titulo,valor,fechas);$('perfilPuntaje').hidden=false;}).catch(()=>{if(vigente()){$('perfilPuntaje').textContent='No se pudo consultar el puntaje.';$('perfilPuntaje').hidden=false;}});
+          void obtenerPuntajePerfil(id).then(p=>{if(!vigente()||!p)return;const titulo=document.createElement('h3');titulo.textContent=p.nombre;const valor=document.createElement('strong');valor.textContent=`${p.puntos} puntos`;const fechas=document.createElement('small');fechas.textContent=`${fechaCorta(p.desde)} – ${fechaCorta(p.hasta)}`;$('perfilPuntaje').replaceChildren(titulo,valor,fechas);$('perfilPuntaje').hidden=false;}).catch(error=>console.error('Puntaje:',error));
           if(admin()||id===perfil.id_usuario)void cargarProgreso(id, vigente, ['conquistador', 'capitan', 'subcapitan'].includes(usuario.rol),admin());
         }
 
@@ -363,11 +358,9 @@ async function renderRuta(forzar = false) {
   } catch (error) {
     if (actual !== vistaRevision) return;
 
-    console.error(error);
-
     aviso(
-      error.message ||
-      'No se pudo cargar la pantalla. Vuelve a intentarlo desde Inicio.'
+      mensajeError(error, 'No se pudo abrir esta pantalla.'),
+      { texto: 'Reintentar', alPulsar: () => void renderRuta(true) }
     );
   }
 }
@@ -393,7 +386,7 @@ async function aplicarSesion(nueva, forzar = false) {
   }
 
   mostrarPortada(false);
-  estado('Comprobando acceso…');
+  estado('Entrando…');
 
   try {
     const cache = !navigator.onLine ? await localCuotas(sesion.user.id) : null;
@@ -436,7 +429,7 @@ async function aplicarSesion(nueva, forzar = false) {
     estado(
       error.code === 'SIN_EXPEDIENTE'
         ? error.message
-        : 'No se pudo comprobar el acceso. Revisa la conexión.',
+        : 'No pudimos abrir tu cuenta. Revisa tu conexión.',
       true
     );
   }
@@ -456,7 +449,7 @@ $('formLogin').addEventListener('submit', async evento => {
     $('errorLogin').textContent =
       error.code === 'invalid_credentials'
         ? 'Correo o contraseña incorrectos.'
-        : 'No se pudo iniciar sesión. Revisa tus datos y la conexión.';
+        : 'No se pudo iniciar sesión. Revisa tu conexión.';
 
     $('errorLogin').hidden = false;
   } finally {
@@ -484,8 +477,8 @@ $('botonSalir').addEventListener('click', async () => {
     return;
   }
 
-  const pendientes = (await pendientesCuotas(sesion?.user.id))+(await pendientesAsistencias(sesion?.user.id))+(await pendientesPuntajes(sesion?.user.id));
-  if (pendientes && !confirm(`Hay ${pendientes} movimientos sin sincronizar. Quedarán guardados para esta cuenta; tendrás que volver a iniciar sesión para enviarlos. ¿Cerrar sesión?`)) return;
+  const pendientes = await contarPendientes();
+  if (pendientes && !confirm(`Tienes ${pendientes} ${pendientes === 1 ? 'registro' : 'registros'} por enviar. Se enviarán cuando vuelvas a entrar con esta cuenta. ¿Cerrar sesión?`)) return;
   olvidarCuenta();
   cerrando = true;
   clearTimeout(temporizador);
@@ -506,7 +499,7 @@ $('botonSalir').addEventListener('click', async () => {
     await aplicarSesion(null, true);
   } catch {
     $('barraSesion').hidden = false;
-    estado('No se pudo cerrar la sesión. Pulsa Salir para reintentar.');
+    estado('No se pudo cerrar la sesión. Inténtalo de nuevo.');
   } finally {
     cerrando = false;
     $('botonSalir').disabled = false;
@@ -521,7 +514,7 @@ $('reintentarAcceso').addEventListener('click', async () => {
 
     await aplicarSesion(data.session, true);
   } catch {
-    estado('No se pudo recuperar la sesión. Revisa tu conexión.', true);
+    estado('No pudimos abrir tu cuenta. Revisa tu conexión.', true);
   }
 });
 
@@ -537,7 +530,7 @@ $('estadoPerfil').addEventListener('click', async () => {
   if (!usuario) return;
 
   const texto = usuario.es_activo
-    ? `¿Desactivar a ${usuario.nombres} ${usuario.apellido}? Conservará su historial, pero perderá el acceso al portal.`
+    ? `¿Desactivar a ${usuario.nombres} ${usuario.apellido}? Su historial se conserva, pero ya no podrá entrar.`
     : `¿Reactivar a ${usuario.nombres} ${usuario.apellido}?`;
 
   if (!confirm(texto)) return;
@@ -561,12 +554,12 @@ $('estadoPerfil').addEventListener('click', async () => {
 
     aviso(
       usuario.es_activo
-        ? 'Integrante desactivado. Su historial se conserva.'
+        ? 'Integrante desactivado.'
         : 'Integrante reactivado.'
     );
   } catch (error) {
     if (actual === authRevision) {
-      aviso(error.message || 'No se pudo cambiar el estado.');
+      aviso(mensajeError(error, 'No se pudo cambiar el estado.'));
     }
   } finally {
     cambiandoEstado = false;
@@ -607,7 +600,7 @@ try {
   });
 } catch (error) {
   limpiar();
-  estado(error.message);
+  estado(mensajeError(error, 'No se pudo abrir el portal.'));
 }
 // Recuperación offline no depende de renovar el token contra la red.
 if (!navigator.onLine && cuentaRecordada()) {
@@ -619,6 +612,14 @@ window.addEventListener('online', async () => {
   if (!sesion?.access_token?.startsWith('offline-')) return;
   const { data } = await obtenerSupabase().auth.getSession();
   await aplicarSesion(data.session, true);
+});
+
+// Inicio se consulta de nuevo al regresar a la aplicación; cada módulo hace lo mismo con su vista.
+alVolver(() => {
+  if (!perfil || rutaActual !== 'inicio' || hayDialogo()) return;
+  const actual = vistaRevision, vigente = () => actual === vistaRevision && !!perfil;
+  invalidarCiclo();
+  void cargarInicio(perfil, vigente, true);
 });
 
 window.addEventListener('ciclo-creado',async()=>{invalidarCiclo();aviso('');const rev=authRevision;try{const lista=await obtenerUsuarios(true);if(rev!==authRevision||!perfil)return;usuarios=lista;cuenta();}catch{/* El ciclo ya se creó; el directorio se puede actualizar al volver a entrar. */}});

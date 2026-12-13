@@ -7,7 +7,7 @@ export function desvioPorCiclo(ruta,estado,admin){
  const seccion=ruta.split('/')[0];
  if(estado.situacion==='vencido'){
   // Competencia y Administración siguen disponibles para terminar y cerrar el año anterior.
-  if(!admin||!(['calendario','organizacion'].includes(seccion)||ruta==='administracion/asignaciones'))return null;
+  if(!admin||!(['calendario','organizacion'].includes(seccion)||ruta.startsWith('administracion/asignaciones')))return null;
   return {ruta:'periodos',texto:`El ciclo ${estado.anio} terminó. Ciérralo y crea el ciclo ${estado.anio_actual} para continuar.`};
  }
  if(!['calendario','organizacion','competencia','administracion'].includes(seccion)||ruta==='administracion/solicitudes')return null;
@@ -20,13 +20,13 @@ export function avisoCiclo(estado,admin){
  if(!estado)return null;
  const {situacion,anio,anio_actual:actual,finalizado}=estado;
  if(situacion==='sin_ciclo')return admin
-  ?{titulo:`No se ha abierto el ciclo ${actual}`,texto:'Créalo para usar Calendario, Competencia y Organización. Los perfiles de los integrantes se conservan.',enlace:'Crear ciclo'}
-  :{titulo:`La Directiva aún no ha abierto el ciclo ${actual}`,texto:'Mientras tanto puedes consultar tu perfil y el directorio.'};
+  ?{titulo:`No se ha abierto el ciclo ${actual}`,texto:'Créalo para empezar a trabajar el año.',enlace:'Crear ciclo',ruta:'periodos/ciclo'}
+  :{titulo:`La Directiva aún no ha abierto el ciclo ${actual}`,texto:'Mientras tanto puedes ver tu perfil y a los integrantes.'};
  if(situacion==='vencido')return admin
-  ?{titulo:`Falta abrir el ciclo ${actual}`,texto:finalizado?`El ciclo ${anio} ya está cerrado. Crea el ciclo ${actual} para comenzar el año.`:`El ciclo ${anio} terminó. Cierra sus periodos, finaliza el ciclo y crea el de ${actual}.`,enlace:finalizado?'Crear ciclo':'Cerrar ciclo'}
-  :{titulo:`La Directiva aún no ha abierto el ciclo ${actual}`,texto:`Por ahora se muestra la información del ciclo ${anio}.`};
+  ?{titulo:`Falta abrir el ciclo ${actual}`,texto:finalizado?`El ciclo ${anio} ya está cerrado.`:`El ciclo ${anio} terminó: cierra sus periodos y finalízalo primero.`,enlace:finalizado?'Crear ciclo':'Cerrar ciclo',ruta:finalizado?'periodos/ciclo':'periodos'}
+  :{titulo:`La Directiva aún no ha abierto el ciclo ${actual}`,texto:`Por ahora ves la información de ${anio}.`};
  if(!admin)return null;
- if(finalizado)return {titulo:`El ciclo ${anio} está cerrado`,texto:`Cuando el club esté listo, crea el ciclo ${anio+1}.`,enlace:'Periodos y ciclos'};
- if(anio===actual&&!periodoDe(estado.periodos,estado.hoy))return {titulo:'No hay un periodo para hoy',texto:'Crea el periodo del mes para registrar los puntos de las unidades.',enlace:'Crear periodo'};
+ if(finalizado)return {titulo:`El ciclo ${anio} está cerrado`,texto:`Cuando el club esté listo, crea el ciclo ${anio+1}.`,enlace:'Crear ciclo',ruta:'periodos/ciclo'};
+ if(anio===actual&&!periodoDe(estado.periodos,estado.hoy))return {titulo:'No hay un periodo para hoy',texto:'Créalo para registrar los puntos de las unidades.',enlace:'Crear periodo',ruta:'periodos/'+estado.hoy};
  return null;
 }

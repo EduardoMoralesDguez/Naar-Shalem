@@ -5,16 +5,11 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <link rel="manifest" href="manifest.webmanifest">
-  <meta name="theme-color" content="#0d274b">
+  <meta name="theme-color" content="#292C98">
   <title>Naar-Shalem | Club de Conquistadores</title>
   <meta name="description" content="Conoce al Club de Conquistadores Naar-Shalem: identidad, horarios, actividades y contacto con nuestra directiva. Salvar y servir.">
-  <link rel="stylesheet" href="css/style.css">
-  <link rel="stylesheet" href="css/directorio.css">
-  <link rel="stylesheet" href="css/perfiles.css">
+  <link rel="stylesheet" href="css/base.css">
   <link rel="stylesheet" href="css/portal.css">
-  <link rel="stylesheet" href="css/panel.css">
-  <link rel="stylesheet" href="css/inicio.css">
-  <link rel="stylesheet" href="css/estetica.css">
   <link rel="stylesheet" href="css/publica.css">
   <link rel="stylesheet" href="css/actualizacion.css">
   <script defer src="vendor/supabase-2.49.8.js"></script>
@@ -23,7 +18,6 @@
   <section id="panelLogin" class="login" aria-labelledby="tituloLogin" hidden>
     <div class="login-imagen">
       <div class="login-lema">
-        <span>CLUB NAAR-SHALEM</span>
         <h2>Siervo de<br>Dios</h2>
         <p>Un sentimiento que se lleva en el corazón.</p>
       </div>
@@ -31,17 +25,13 @@
 
     <div class="login-formulario">
       <img src="img/logo-390.webp" alt="Naar-Shalem" class="login-logo" width="130">
-      <span class="sobre-titulo">BIENVENIDO AL CLUB</span>
-      <h1 id="tituloLogin">Tu próxima aventura<br>comienza aquí.</h1>
-      <p class="texto-suave">Inicia sesión para entrar a tu espacio.</p>
-
+      <h1 id="tituloLogin">Inicia sesión</h1>
       <form id="formLogin">
         <label for="loginCorreo">Correo electrónico</label>
         <input
           id="loginCorreo"
           type="email"
           autocomplete="username"
-          placeholder="tu@correo.com"
           required
         >
 
@@ -64,19 +54,14 @@
         <p id="errorLogin" class="mensaje" role="alert" hidden></p>
       </form>
 
-      <a href="#publica-inicio" class="boton-volver">← Volver al sitio del club</a>
-      <p class="login-ayuda">
-        ¿Necesitas acceso? Contacta a la directiva del club.
-      </p>
+      <p class="login-ayuda">¿Aún no tienes cuenta? Pídela a la Directiva.</p>
+      <a href="#publica-inicio" class="enlace">Volver al sitio del club</a>
     </div>
   </section>
 
   <header id="barraSesion" class="portal-cabecera" hidden>
     <button id="panelMenu" class="panel-menu" type="button" aria-label="Abrir menú" aria-expanded="false" aria-controls="panelLateral">☰</button>
-    <a href="#inicio" class="portal-inicio">
-      Portal del club
-      <span>Inicio</span>
-    </a>
+    <a href="#inicio" class="portal-inicio"><img src="img/logo-390.webp" alt="" width="36" height="36"><span>Inicio</span></a>
 
     <div class="cabecera-derecha">
       <a id="miPerfil" class="cuenta" href="#inicio" aria-label="Abrir mi perfil">
@@ -87,12 +72,7 @@
         </span>
       </a>
 
-      <a class="marca" href="#inicio" aria-label="Naar-Shalem, inicio">
-        <img src="img/logo-390.webp" alt="" width="76">
-        <strong>Naar-Shalem</strong>
-      </a>
-
-      <button id="botonSalir" class="boton-volver" type="button">Salir</button>
+      <button id="botonSalir" class="boton-icono" type="button" aria-label="Cerrar sesión" title="Cerrar sesión"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"/></svg></button>
     </div>
   </header>
 
@@ -110,78 +90,50 @@
       <button id="panelSombra" class="panel-sombra" type="button" aria-label="Cerrar menú"></button>
       <aside id="panelLateral" class="panel-lateral" aria-label="Menú principal">
         <a class="panel-marca" href="#inicio"><img src="img/logo-390.webp" alt="" width="40"><span>Naar-Shalem<small>Club de Conquistadores</small></span></a>
-        <label class="panel-buscar"><span class="sr-only">Buscar módulo</span><input id="panelBuscar" type="search" placeholder="Buscar módulo" autocomplete="off"></label>
-        <span class="panel-grupo">Gestión del club</span>
         <nav>
           <a href="#inicio" data-panel-ruta="inicio"><span aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 10 9-7 9 7M5 9v12h5v-7h4v7h5V9"/></svg></span>Inicio</a>
           <a href="#consultar" data-panel-ruta="comunidad"><span aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/><circle cx="9" cy="7" r="4"/></svg></span>Integrantes</a>
           <a href="#organizacion" data-panel-ruta="organizacion"><span aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="6" rx="1"/><rect x="14" y="3" width="7" height="6" rx="1"/><rect x="8.5" y="16" width="7" height="6" rx="1"/><path d="M6.5 9v3h11V9M12 12v4"/></svg></span>Organización</a>
           <a href="#calendario" data-panel-ruta="calendario"><span aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 11h18M7 15h2M11 15h2M15 15h2M7 18h2M11 18h2"/></svg></span>Calendario</a>
           <a href="#competencia" data-panel-ruta="competencia"><span aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 3h8v6a4 4 0 0 1-8 0ZM8 5H4v2a4 4 0 0 0 4 4M16 5h4v2a4 4 0 0 1-4 4M12 13v7M8 21h8"/></svg></span>Competencia</a>
-          <a id="panelPeriodos" href="#periodos" data-panel-ruta="periodos" hidden><span aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 11h18M7 15h4M7 18h7"/></svg></span>Periodos y ciclos</a>
+          <a id="panelPeriodos" href="#periodos" data-panel-ruta="periodos" hidden><span aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 11h18M7 15h4M7 18h7"/></svg></span>Periodos</a>
           <a id="panelAdministracion" href="#administracion" data-panel-ruta="administracion" hidden><span aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M9 3h6l1 3 3 1 2 5-2 5-3 1-1 3H9l-1-3-3-1-2-5 2-5 3-1Z"/><circle cx="12" cy="12" r="3"/></svg></span>Administración</a>
         </nav>
-        <p class="panel-pie">Siervo de Dios<br><span>Un sentimiento que se lleva en el corazón.</span></p>
+        <p class="panel-pie">Siervo de Dios</p>
       </aside>
-      <nav class="ruta" aria-label="Navegación">
-        <a href="#inicio">Inicio</a>
-        <span aria-hidden="true">/</span>
-        <a href="#integrantes">Integrantes</a>
-        <span id="subtituloPagina"></span>
-      </nav>
 
-      <p id="avisoGlobal" class="aviso" role="status" hidden></p>
+      <div id="avisoGlobal" class="aviso" role="status" hidden></div>
 
       <section id="inicio" class="vista" hidden>
-        <div class="inicio-bienvenida">
-          <div><span id="inicioFecha" class="sobre-titulo"></span><h1>Buen día, <span id="saludoNombre"></span>.</h1><p id="inicioDescripcion">Este es el estado general del club.</p></div>
-          <a id="inicioNueva" href="#calendario/nueva" class="inicio-nueva" hidden><span aria-hidden="true">＋</span> Nueva actividad</a>
-        </div>
-        <section id="inicioCiclo" class="inicio-ciclo" role="status" hidden><div><h2 id="inicioCicloTitulo"></h2><p id="inicioCicloTexto"></p></div><a id="inicioCicloEnlace" href="#periodos" class="inicio-nueva"></a></section>
+        <header class="vista-cabecera">
+          <div><h1>Hola, <span id="saludoNombre"></span></h1><p id="inicioFecha" class="fecha"></p></div>
+          <a id="inicioNueva" href="#calendario/nueva" class="boton-principal" hidden>Nueva actividad</a>
+        </header>
+        <section id="inicioCiclo" class="inicio-ciclo" role="status" hidden><div><h2 id="inicioCicloTitulo"></h2><p id="inicioCicloTexto"></p></div><a id="inicioCicloEnlace" href="#periodos" class="boton-principal"></a></section>
+        <div id="inicioAvisos" class="inicio-avisos" role="status"></div>
         <section class="inicio-indicadores" aria-label="Resumen del club">
-          <div class="inicio-estado"><span class="inicio-punto" aria-hidden="true"></span><strong id="inicioEstado">Portal del club</strong></div>
-          <div><span>Integrantes activos</span><strong id="inicioIntegrantes">—</strong></div>
-          <div><span>Asistencia promedio</span><strong id="inicioAsistencia">—</strong></div>
-          <div><span>Unidades</span><strong id="inicioUnidades">—</strong></div>
-          <div><span>Próxima actividad</span><strong id="inicioProxima" class="inicio-proxima">—</strong></div>
+          <a href="#consultar"><span>Integrantes</span><strong id="inicioIntegrantes"></strong></a>
+          <a href="#organizacion"><span>Unidades</span><strong id="inicioUnidades"></strong></a>
+          <div><span>Asistencia</span><strong id="inicioAsistencia"></strong></div>
+          <a id="inicioProximaEnlace" href="#calendario"><span>Próxima actividad</span><strong id="inicioProxima" class="inicio-proxima"></strong></a>
         </section>
         <div class="inicio-columnas">
-          <div class="inicio-principal"><section class="inicio-panel inicio-calendario" aria-labelledby="inicioAgendaTitulo">
-            <header><div><span class="sobre-titulo">CALENDARIO</span><h2 id="inicioAgendaTitulo">Próximas actividades</h2></div><a href="#calendario">Ver calendario <span aria-hidden="true">→</span></a></header>
-            <div id="inicioAgenda" class="inicio-agenda" aria-live="polite">Cargando actividades…</div>
-          </section>
-          <div id="inicioPublicacion"></div></div>
-          <div class="inicio-secundario">
-            <section class="inicio-panel" aria-labelledby="inicioAccionesTitulo">
-              <header><div><span class="sobre-titulo">OPERACIONES</span><h2 id="inicioAccionesTitulo">Accesos rápidos</h2></div></header>
-              <nav class="inicio-accesos" aria-label="Accesos rápidos">
-                <a id="inicioRegistrar" href="#registrar"><span class="inicio-icono" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M22 21v-2a4 4 0 0 0-3-3.87"/><circle cx="9" cy="7" r="4"/></svg></span>Registrar integrante<span aria-hidden="true">›</span></a>
-                <a id="inicioPuntos" href="#competencia/puntaje"><span class="inicio-icono" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 3h8v6a4 4 0 0 1-8 0ZM8 5H4v2a4 4 0 0 0 4 4M16 5h4v2a4 4 0 0 1-4 4M12 13v7M8 21h8"/></svg></span><span id="inicioPuntosTexto">Consultar puntos</span><span aria-hidden="true">›</span></a>
-                <a id="inicioConsultar" href="#consultar" hidden><span class="inicio-icono" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M22 21v-2a4 4 0 0 0-3-3.87"/><circle cx="9" cy="7" r="4"/></svg></span>Consultar integrantes<span aria-hidden="true">›</span></a>
-                <a href="#organizacion"><span class="inicio-icono" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="6" rx="1"/><rect x="14" y="3" width="7" height="6" rx="1"/><rect x="8.5" y="16" width="7" height="6" rx="1"/><path d="M6.5 9v3h11V9M12 12v4"/></svg></span>Ver organización<span aria-hidden="true">›</span></a>
-              </nav>
+          <div class="inicio-principal">
+            <section class="tarjeta-panel" aria-labelledby="inicioAgendaTitulo">
+              <header><h2 id="inicioAgendaTitulo">Próximas actividades</h2><a class="enlace" href="#calendario">Ver calendario</a></header>
+              <div id="inicioAgenda" class="inicio-agenda" aria-live="polite"></div>
             </section>
-            <aside class="inicio-aviso" aria-labelledby="inicioAvisoTitulo"><span class="inicio-icono" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4"/></svg></span><div><span class="sobre-titulo">AVISO IMPORTANTE</span><h2 id="inicioAvisoTitulo">Información del club</h2><p id="inicioAvisoTexto" role="status">Cargando información…</p><a id="inicioAvisoEnlace" href="#calendario">Ver calendario →</a></div></aside>
+            <div id="inicioPublicacion"></div>
           </div>
-        </div>
-      </section>
-
-      <section id="menuIntegrantes" class="vista" hidden>
-        <span class="sobre-titulo">COMUNIDAD</span>
-        <h1>Integrantes</h1>
-
-        <div class="menu-grid">
-          <a class="modulo" href="#consultar">
-            <span class="modulo-icono" aria-hidden="true">⌕</span>
-            <h2>Consultar integrantes</h2>
-            <strong>Consultar →</strong>
-          </a>
-
-          <a class="modulo" href="#registrar">
-            <span class="modulo-icono" aria-hidden="true">＋</span>
-            <h2>Registrar integrante</h2>
-            <strong>Registrar →</strong>
-          </a>
+          <section class="tarjeta-panel inicio-secundario" aria-labelledby="inicioAccionesTitulo">
+            <header><h2 id="inicioAccionesTitulo">Accesos rápidos</h2></header>
+            <nav class="inicio-accesos" aria-label="Accesos rápidos">
+              <a id="inicioRegistrar" href="#registrar"><span class="icono" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M19 8v6M16 11h6"/><circle cx="9" cy="7" r="4"/></svg></span>Registrar integrante</a>
+              <a id="inicioPuntos" href="#competencia/puntaje"><span class="icono" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3h8v6a4 4 0 0 1-8 0ZM8 5H4v2a4 4 0 0 0 4 4M16 5h4v2a4 4 0 0 1-4 4M12 13v7M8 21h8"/></svg></span><span id="inicioPuntosTexto">Consultar puntos</span></a>
+              <a id="inicioConsultar" href="#consultar" hidden><span class="icono" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/><circle cx="9" cy="7" r="4"/></svg></span>Ver integrantes</a>
+              <a href="#organizacion"><span class="icono" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M5 21V4M5 4h13l-3 4 3 4H5"/></svg></span>Ver unidades y clases</a>
+            </nav>
+          </section>
         </div>
       </section>
 
@@ -191,17 +143,15 @@
         aria-labelledby="directorioTitulo"
         hidden
       >
-        <div class="directorio-cabecera">
-          <h1 id="directorioTitulo" tabindex="-1">Consultar integrantes</h1>
-        </div>
+        <header class="vista-cabecera"><h1 id="directorioTitulo" tabindex="-1">Integrantes</h1><a id="directorioRegistrar" class="boton-principal" href="#registrar" hidden>Registrar integrante</a></header>
 
         <div class="directorio-herramientas">
           <div class="buscador">
-            <label for="buscarIntegrante" class="etiqueta">Buscar integrante</label>
+            <label for="buscarIntegrante" class="sr-only">Buscar integrante</label>
             <input
               id="buscarIntegrante"
               type="search"
-              placeholder="Nombre, unidad o clase…"
+              placeholder="Buscar por nombre, unidad o clase"
               aria-controls="listaIntegrantes"
             >
           </div>
@@ -218,7 +168,7 @@
               </div>
 
               <div class="filtro-campo" id="campoFiltroRol">
-                <label for="filtroRol" class="etiqueta">Tipo de usuario</label>
+                <label for="filtroRol" class="etiqueta">Cargo</label>
                 <select id="filtroRol">
                   <option value="">Todos los tipos</option>
                 </select>
@@ -241,20 +191,20 @@
               </div>
             </div>
 
-            <button id="limpiarFiltros" class="boton-limpiar" type="button">
-              Limpiar búsqueda y filtros
+            <button id="limpiarFiltros" class="boton-volver" type="button">
+              Limpiar filtros
             </button>
           </details>
         </div>
 
-        <p id="estadoDirectorio" class="directorio-estado" role="status"></p>
+        <div id="estadoDirectorio" role="status"></div>
         <ul id="listaIntegrantes" class="integrantes-grid" aria-label="Integrantes"></ul>
       </section>
 
       <section id="vistaPerfil" class="vista" hidden>
         <nav id="navegacionPerfil" class="acciones" aria-label="Acciones del perfil">
-          <a href="#consultar" class="boton-volver">← Volver a consultar</a>
-          <a id="asignarCicloPerfil" href="#administracion/asignaciones" class="boton-volver" hidden>Asignar a un ciclo</a>
+          <a id="volverPerfil" href="#consultar" class="boton-volver">← Volver</a>
+          <a id="asignarCicloPerfil" href="#administracion/asignaciones" class="boton-volver" hidden>Asignar unidad y clase</a>
           <a id="editarPerfil" href="#inicio" class="boton-volver" hidden>
             Editar perfil
           </a>
@@ -262,8 +212,6 @@
             Desactivar
           </button>
         </nav>
-
-        <p id="perfilEstado" class="aviso" hidden>Este integrante está inactivo.</p>
 
         <section
           id="tarjeta"
@@ -273,12 +221,12 @@
         >
           <div class="perfil-cabecera">
             <span id="perfilAvatar" class="perfil-avatar" aria-hidden="true"></span>
-            <h2 id="tarjetaNombre" tabindex="-1"></h2>
+            <div><h1 id="tarjetaNombre" tabindex="-1"></h1><span id="perfilEstado" class="insignia" hidden>Inactivo</span></div>
           </div>
 
           <dl>
             <div>
-              <dt>Rol</dt>
+              <dt>Cargo</dt>
               <dd id="tarjetaRol"></dd>
             </div>
             <div>
@@ -291,9 +239,9 @@
             </div>
           </dl>
 
-          <section id="perfilPuntaje" class="perfil-puntaje" hidden aria-label="Puntaje del último corte"></section>
+          <section id="perfilPuntaje" class="perfil-puntaje" hidden aria-label="Puntaje del periodo"></section>
           <div id="dashboard" class="dashboard" hidden>
-            <h3>Dashboard de progreso</h3>
+            <h3>Progreso</h3>
             <p id="dashboardError" class="mensaje" hidden></p>
 
             <div id="dashboardMetricas">
@@ -310,7 +258,7 @@
 
               <div class="metrica">
                 <div class="metrica-cabecera">
-                  <span>Cumplimiento de cuotas</span>
+                  <span>Cuotas</span>
                   <strong id="cuotasPorcentaje">0%</strong>
                 </div>
                 <div class="barra">
@@ -333,16 +281,15 @@
             aria-labelledby="especialidadesTitulo"
             hidden
           >
-            <h3 id="especialidadesTitulo">Banda de Especialidades</h3>
+            <h3 id="especialidadesTitulo">Especialidades</h3>
 
             <div class="banda">
-              <p
-                id="especialidadesEstado"
+              <div
+              id="especialidadesEstado"
                 class="banda-estado"
                 role="status"
                 aria-live="polite"
-                aria-atomic="true"
-              ></p>
+                aria-atomic="true"></div>
 
               <ul
                 id="especialidadesLista"
@@ -355,10 +302,7 @@
       </section>
 
       <section id="editor" class="vista" hidden>
-        <div class="editor-titulo">
-          <span class="sobre-titulo">INTEGRANTES</span>
-          <h1 id="adminTitulo" tabindex="-1">Registrar integrante</h1>
-        </div>
+        <header class="vista-cabecera"><h1 id="adminTitulo" tabindex="-1">Registrar integrante</h1></header>
 
         <p id="adminEstado" role="status" class="texto-suave"></p>
         <p id="adminError" role="alert" class="mensaje" hidden></p>
@@ -366,12 +310,10 @@
         <form id="adminFormulario" class="editor-formulario">
           <fieldset id="adminCampos" class="editor-layout" disabled>
             <div class="editor-foto">
-              <span class="sobre-titulo">FOTO DEL INTEGRANTE</span>
               <span id="fotoPreview" class="foto-preview" aria-hidden="true">NS</span>
 
-              <label for="fotoRuta" class="etiqueta">Foto del perfil</label>
-              <input id="fotoRuta" type="text" maxlength="500" placeholder="img/perfiles/archivo.webp" aria-describedby="fotoRutaAyuda">
-              <p id="fotoRutaAyuda" class="texto-suave">Nombre o ruta de la imagen publicada en la carpeta de perfiles.</p>
+              <label for="fotoRuta" class="etiqueta">Archivo de la foto</label>
+              <input id="fotoRuta" type="text" maxlength="500" placeholder="img/perfiles/archivo.webp">
               <button id="quitarFoto" class="boton-volver" type="button">
                 Quitar foto
               </button>
@@ -379,7 +321,6 @@
             </div>
 
             <div class="editor-datos">
-              <h2>Información del integrante</h2>
 
               <div class="campos-grid">
                 <label>
@@ -393,8 +334,8 @@
                 </label>
 
                 <label>
-                  Rol
-                  <select name="rol" required>
+              Cargo
+              <select name="rol" required>
                     <option value="conquistador">Conquistador</option>
                     <option value="consejero">Consejero</option>
                     <option value="capitan">Capitán</option>
@@ -416,11 +357,11 @@
           </fieldset>
 
           <div class="editor-pie">
-            <a id="cancelarEdicion" href="#integrantes" class="boton-volver">
+            <a id="cancelarEdicion" href="#consultar" class="boton-volver">
               Cancelar
             </a>
             <button id="adminGuardar" class="boton-principal" type="submit" disabled>
-              Guardar integrante
+              Guardar
             </button>
           </div>
         </form>

@@ -5,7 +5,7 @@ export function iniciarActualizaciones(puedeActualizar=()=>true){
  let registro,esperando,version,aplicando=false,recargando=false,ultimaConsulta=0;
  const pospuestas=new Set(),editados=new WeakSet();
  const aviso=document.createElement('aside');aviso.id='avisoActualizacion';aviso.hidden=true;aviso.setAttribute('aria-live','polite');aviso.setAttribute('aria-labelledby','tituloActualizacion');
- aviso.innerHTML='<span class="actualizacion-ceja">NAAR-SHALEM</span><h2 id="tituloActualizacion">Nueva versión disponible</h2><ul id="resumenActualizacion"></ul><p id="estadoActualizacion" role="status"></p><div class="actualizacion-acciones"><button id="aplicarActualizacion" type="button">Actualizar ahora</button><button id="posponerActualizacion" type="button">Más tarde</button></div>';
+ aviso.innerHTML='<h2 id="tituloActualizacion">Hay una versión nueva</h2><ul id="resumenActualizacion"></ul><p id="estadoActualizacion" role="status"></p><div class="actualizacion-acciones"><button id="aplicarActualizacion" type="button">Actualizar ahora</button><button id="posponerActualizacion" type="button">Más tarde</button></div>';
  document.body.append(aviso);
  const aplicar=aviso.querySelector('#aplicarActualizacion'),posponer=aviso.querySelector('#posponerActualizacion'),estado=aviso.querySelector('#estadoActualizacion');
  const visible=e=>!!e.getClientRects().length;
@@ -33,8 +33,8 @@ export function iniciarActualizaciones(puedeActualizar=()=>true){
   if([...document.querySelectorAll('dialog[open],form button:disabled,#perfilPersonales button:disabled')].some(visible)){
    estado.textContent='Termina o cierra el formulario abierto antes de actualizar.';return;
   }
-  if(!await puedeActualizar()){estado.textContent='Guarda o termina la operación actual antes de actualizar.';return;}
-  if([...document.forms].some(f=>visible(f)&&editados.has(f))&&!confirm('Los cambios del formulario que no hayas guardado se perderán. ¿Actualizar ahora?'))return;
+  if(!await puedeActualizar()){estado.textContent='Guarda tus cambios antes de actualizar.';return;}
+  if([...document.forms].some(f=>visible(f)&&editados.has(f))&&!confirm('Se perderá lo que no hayas guardado. ¿Actualizar ahora?'))return;
   aplicando=true;aplicar.disabled=posponer.disabled=true;estado.textContent='Actualizando…';
   try{const respuesta=await mensaje(esperando,'APLICAR_ACTUALIZACION');if(respuesta.error)throw new Error(respuesta.error);}
   catch(e){aplicando=false;aplicar.disabled=posponer.disabled=false;estado.textContent=e.message;}

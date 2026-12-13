@@ -158,7 +158,7 @@ for(const tipo of ['practica','parcial','evento']) {
 }
 await evaluate("document.getElementById('calSiguiente').click()");
 await waitFor("document.getElementById('calAgenda').textContent.includes('Aviso evento')&&!document.getElementById('calNueva').disabled");
-assert.ok(await evaluate("document.querySelector('#calDias button').textContent.includes('actividad')"));
+assert.ok(await evaluate("document.querySelector('#calDias button').textContent.includes('Aviso evento')"));
 // Una reunión regular sin periodo se avisa, sin impedir programarla.
 await evaluate("document.getElementById('calNueva').click()");await waitFor("!document.getElementById('calPeriodo').hidden&&document.getElementById('calPeriodo').textContent.includes('no tiene un periodo')");await shot('calendario-sin-periodo');
 await evaluate("{const a=document.getElementById('calDia').value.slice(0,4);fixture.periodos=[{id:'p',nombre:'Año',desde:a+'-01-01',hasta:a+'-12-31',cerrado:false}];document.getElementById('calDia').dispatchEvent(new Event('change'));}");await waitFor("document.getElementById('calPeriodo').hidden");
@@ -171,7 +171,16 @@ await waitFor("fixture.actividades.some(a=>a.nombre==='Reunión lunes'&&a.cobra_
 await shot('calendario-tipos-desktop');
 await send('Emulation.setDeviceMetricsOverride',{width:390,height:844,deviceScaleFactor:1,mobile:true});await shot('calendario-mobile');
 assert.ok(await evaluate('document.documentElement.scrollWidth<=innerWidth'));
+// Cada actividad de Inicio abre su día; una ruta retirada lleva al directorio.
+await evaluate("location.hash='inicio'");await waitFor("!!document.querySelector('.inicio-actividad')");await shot('inicio-agenda-mobile');
+await evaluate("fixture.destino=document.querySelector('.inicio-actividad').getAttribute('href').split('/')[1];document.querySelector('.inicio-actividad').click()");
+await waitFor("!document.getElementById('vistaCalendario').hidden&&!document.getElementById('calNueva').disabled");
+assert.equal(await evaluate("document.querySelector('.cal-dia[aria-pressed=true]').dataset.fecha===fixture.destino"),true);
+await evaluate("location.hash='integrantes'");await waitFor("location.hash==='#consultar'&&!document.getElementById('directorio').hidden");assert.equal(await evaluate("document.getElementById('directorioRegistrar').hidden"),false);
+await evaluate("location.hash='calendario'");await waitFor("!document.getElementById('vistaCalendario').hidden&&!document.getElementById('calNueva').disabled");
 await evaluate('fixture.emit(1)');await waitFor("!document.getElementById('vistaCalendario').hidden&&document.getElementById('calNueva').hidden");
 assert.equal(await evaluate("document.querySelectorAll('#calAgenda button').length"),0);
+await evaluate("location.hash='administracion/cuotas-x'");await waitFor("!document.getElementById('inicio').hidden");
+await evaluate("location.hash='periodos'");await waitFor("document.getElementById('avisoGlobal').textContent.includes('solo para la Directiva')");
 console.log('Calendario UI OK: domingo–sábado, tipos, rangos, destinos, cobro entre semana, enlace a captura, eliminar, permisos y móvil. Capturas: '+output);
 } catch(e) {console.error(await evaluate('document.body.innerText'));throw e;} finally { ws.close();chrome.kill();server.close(); }

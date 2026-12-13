@@ -30,17 +30,17 @@ export async function sincronizarAsistencias(){
 }
 export async function resolverAsistencia(idOp){const id=cuenta;await local(id,d=>{const op=d.cola.find(o=>o.id===idOp);if(!op)return;d.cola=d.cola.filter(o=>o.id!==idOp);for(const x of d.cola.filter(o=>o.reunion===op.reunion)){x.revisar=true;x.error='Se descartó un cambio anterior. Revisa esta reunión.';}delete d.paneles[op.reunion];});}
 export async function listarReuniones(){const d=await local(cuenta);return d.lista;}
-export async function obtenerReunion(id){const d=await local(cuenta);if(!d.paneles[id])throw new Error('Esta reunión no está preparada. Actualiza con conexión.');return d.paneles[id];}
+export async function obtenerReunion(id){const d=await local(cuenta);if(!d.paneles[id])throw new Error('Abre esta reunión con conexión al menos una vez.');return d.paneles[id];}
 export async function obtenerMatriz(){return (await local(cuenta)).matriz;}
 export const obtenerBitacoraAsistencias=()=>remoto.obtenerBitacoraAsistencias();
 export async function actuarReunion(panel,accion,datos={}){
  const id=cuenta;if(!id)throw new Error('Inicia sesión.');
  const estado=await local(id);
- if(['cerrar','anular','restaurar'].includes(accion)&&(!navigator.onLine||estado.cola.length))throw new Error('Actualiza y resuelve los pendientes antes de cerrar o cambiar la actividad.');
- if(!estado.contexto)throw new Error('Actualiza con conexión antes de registrar asistencias.');
+ if(['cerrar','anular','restaurar'].includes(accion)&&(!navigator.onLine||estado.cola.length))throw new Error('Aún hay registros por enviar en este dispositivo. Espera a que terminen.');
+ if(!estado.contexto)throw new Error('Abre esta reunión con conexión al menos una vez.');
  await local(id,d=>{
  if(d.cola.some(o=>o.reunion===panel.id&&o.error))throw new Error('Revisa los pendientes de esta reunión antes de guardar más cambios.');
- const p=d.paneles[panel.id];if(!p||p.version!==panel.version)throw new Error('La reunión cambió. Actualiza antes de guardar.');
+ const p=d.paneles[panel.id];if(!p||p.version!==panel.version)throw new Error('La reunión cambió. Vuelve a abrirla antes de guardar.');
  const op={id:crypto.randomUUID(),epoca:d.contexto.epoca,reunion:p.id,version:p.version,accion,datos,guardado:new Date().toISOString()};
  d.cola.push(op);
  if(accion==='unidad'){for(const u of datos.integrantes){const fila=p.integrantes.find(x=>x.id_usuario===u.id_usuario);if(fila)fila.estado=u.estado;}const g=p.grupos.find(g=>g.clave===datos.clave);if(g)g.revisada=true;}
@@ -52,7 +52,7 @@ export async function actuarReunion(panel,accion,datos={}){
   try{await sincronizarAsistencias();await prepararAsistencias();}
   catch(e){
    // Guardar ya terminó en IndexedDB. Una caída de red no convierte ese guardado en fallo.
-   await local(id,d=>{for(const op of d.cola.filter(o=>o.reunion===panel.id&&!o.error))op.error=e.message||'No se pudo conectar. Reintenta con Actualizar.';});
+   await local(id,d=>{for(const op of d.cola.filter(o=>o.reunion===panel.id&&!o.error))op.error=e.message||'No se pudo conectar.';});
   }
  }
 }

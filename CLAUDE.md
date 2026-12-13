@@ -15,6 +15,7 @@ Portal y página pública del Club de Conquistadores Naar-Shalem. Maneja datos p
 | `frontend/js/modules/` | Vistas; los módulos grandes se importan al abrirse (`lib/carga-modulos.js`) |
 | `frontend/js/services/` | RPC, consultas, fotos y colas offline |
 | `frontend/js/lib/` | Cliente Supabase único, `crearRpc`, DOM, IndexedDB (`cuotas-local.js`) |
+| `frontend/css/` | `base.css` (colores, botones, campos, tablas), `portal.css` (pantallas), `publica.css`, `actualizacion.css` |
 | `database/migrations/` | Migraciones 001–037, la fuente de verdad del SQL |
 | `supabase/schema.sql` | Instalador **generado** para bases nuevas |
 | `database/admin/`, `database/maintenance/` | Scripts manuales; varios borran datos |
@@ -47,6 +48,9 @@ Una sola suite: `node tests/<nombre>.mjs`. Las pruebas usan bases efímeras y se
 - Las escrituras offline usan UUID estable, versión y época. Conservarlos: evitan duplicar cobros.
 - Pintar datos de usuarios con `textContent` / `crearNodo`, no con `innerHTML`.
 - Los módulos exponen `reiniciar…` y `puedeSalir…`; registrar ambos en `carga-modulos.js` y `app.js`. Una vista nueva también requiere su ruta en la expresión regular de `renderRuta`.
+- Pantallas sin datos: `vacio()` de `lib/vacio.js`, con la acción que lo resuelve. Errores: `mensajeError()` de `lib/errores.js`; nunca mostrar `error.message` directo.
+- No hay botones «Actualizar»: `alVolver()` de `lib/recarga.js` recarga al recuperar la conexión o regresar a la app, sin interrumpir capturas ni diálogos. Cuotas y Competencia reintentan lo pendiente cada 30 s.
+- Los avisos enlazan a donde se resuelven: `#periodos/ciclo`, `#periodos/AAAA-MM-DD`, `#calendario/AAAA-MM-DD`, `#administracion/asignaciones/(sin-unidad|sin-inscripcion|<id>)`.
 - `frontend/js/config.js` solo contiene valores públicos. Vercel no inyecta variables ahí.
 - `frontend/novedades.json` tiene el texto del aviso de actualización (1–4 frases breves).
 - Al cambiar el aviso de privacidad, actualizar a la vez `PRIVACIDAD_VERSION` en `portada.js` y la política de inserción SQL; si difieren, se rechazan las solicitudes.

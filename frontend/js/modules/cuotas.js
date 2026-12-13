@@ -1,65 +1,63 @@
 import {crearNodo as nodo} from '../lib/dom.js';
-import {navegacionCompetencia,permisosNavegacion} from '../lib/competencia-nav.js';
 import {colorearNombre,colorearAvatar,ordenarIntegrantes} from '../lib/colores.js';
 import { obtenerCuotas, enviarCuota, verificarCuenta } from '../services/cuotas.js';
 import { localCuotas, guardarOperacion, recordarCuenta } from '../lib/cuotas-local.js';
+import { vacio } from '../lib/vacio.js';
+import { mensajeError } from '../lib/errores.js';
+import { alVolver, hayDialogo } from '../lib/recarga.js';
 const $ = id => document.getElementById(id);
 const dinero = c => new Intl.NumberFormat('es-MX', { style: 'currency', currency: 'MXN' }).format(c / 100);
 const etiquetaPeriodo = p => p ? `${p.fecha} · ${p.hora?.slice(0, 5) || '09:00'} · ${p.nombre || 'Cobro anterior'}` : 'Actividad anterior';
 const hoy = () => { const parts = new Intl.DateTimeFormat('en', { timeZone: 'America/Mexico_City', year: 'numeric', month: '2-digit', day: '2-digit' }).formatToParts(new Date()); return ['year', 'month', 'day'].map(t => parts.find(p => p.type === t).value).join('-'); };
-const estilo = document.createElement('link'); estilo.rel = 'stylesheet'; estilo.href = new URL('../../css/cuotas.css', import.meta.url).href; document.head.append(estilo);
 const vista = document.createElement('section'); vista.id = 'vistaCuotas'; vista.className = 'vista'; vista.hidden = true;
 vista.innerHTML = `
- <span class="sobre-titulo">VIDA DEL CLUB</span><h1>Competencia</h1>${navegacionCompetencia('cuotas')}<h2>Cuotas</h2><p id="cuCumplimiento" hidden></p>
- <div class="aviso cu-estado"><p id="cuEstado" role="status"></p><span id="cuPreparacion"></span></div>
- <div class="cu-herramientas"><span id="cuConexion" role="status"></span><button id="cuSync" class="boton-volver">Actualizar</button></div>
- <nav class="cu-tabs" aria-label="Secciones de cuotas"><button id="cuTabCobro" class="boton-volver" aria-pressed="true">Cobro</button><button id="cuTabHistorial" class="boton-volver" aria-pressed="false">Historial</button><button id="cuTabBitacora" class="boton-volver" aria-pressed="false" hidden>Bitácora</button></nav>
- <section id="cuPendientes" class="cu-panel" hidden><h2>Guardado en este dispositivo</h2><p>Estos movimientos todavía no están confirmados en Supabase. Se enviarán con la cuenta que los capturó.</p><div id="cuCola"></div></section>
- <div id="cuVistaCobro"><section id="cuCalendario" class="cu-panel" hidden><h2>Actividades</h2><a href="#calendario" class="boton-volver">Abrir calendario</a></section>
- <section class="cu-panel"><div class="cu-form"><label>Actividad<select id="cuPeriodo"></select></label><label id="cuUnidadCampo">Unidad<select id="cuUnidad"></select></label></div>
- <div class="cu-scroll"><table class="cu-tabla"><caption>Registro de cuotas</caption><thead><tr><th>Integrante</th><th>Aplicado</th><th id="cuSaldoCabecera">Saldo a favor</th><th>Registro</th></tr></thead><tbody id="cuLista"></tbody><tfoot id="cuTotales"></tfoot></table></div>
+ <p id="cuCumplimiento" hidden></p><p id="cuEstado" class="aviso" role="status"></p>
+ <nav class="cu-secciones" aria-label="Secciones de cuotas"><button id="cuTabCobro" class="boton-volver" aria-pressed="true">Cobro</button><button id="cuTabHistorial" class="boton-volver" aria-pressed="false">Historial</button><button id="cuTabBitacora" class="boton-volver" aria-pressed="false" hidden>Bitácora</button></nav>
+ <section id="cuPendientes" class="tarjeta-panel cu-panel" hidden><h2>Por enviar</h2><div id="cuCola"></div></section>
+ <div id="cuVistaCobro"><section id="cuCalendario" class="tarjeta-panel cu-panel" hidden><h2>Actividades</h2><a href="#calendario" class="boton-volver">Abrir calendario</a></section>
+ <section class="tarjeta-panel cu-panel"><div class="cu-form"><label>Actividad<select id="cuPeriodo"></select></label><label id="cuUnidadCampo">Unidad<select id="cuUnidad"></select></label></div>
+ <div class="tabla-caja cu-scroll"><table class="cu-tabla"><caption>Registro de cuotas</caption><thead><tr><th>Integrante</th><th>Aplicado</th><th id="cuSaldoCabecera">Saldo a favor</th><th>Registro</th></tr></thead><tbody id="cuLista"></tbody><tfoot id="cuTotales"></tfoot></table></div>
  <p id="cuVacio"></p><button id="cuGuardar" class="boton-principal" hidden>Guardar pagos marcados</button><button id="cuCerrar" class="boton-volver" hidden>Cerrar cobro de unidad</button><p id="cuCierreEstado" role="status"></p></section>
  </div>
- <section id="cuVistaHistorial" class="cu-panel" hidden>
-  <div class="cu-tabs" aria-label="Vistas del historial"><button id="cuPorUnidad" class="boton-volver" aria-pressed="true">Por unidad</button><button id="cuPorIntegrante" class="boton-volver" aria-pressed="false">Por integrante</button></div>
-  <label id="cuHistUnidadCampo">Unidad<select id="cuHistUnidad"></select></label>
+ <section id="cuVistaHistorial" class="tarjeta-panel cu-panel" hidden>
+  <div class="barra-seccion filtros"><label id="cuHistUnidadCampo">Unidad<select id="cuHistUnidad"></select></label><div class="segmentos" role="group" aria-label="Vistas del historial"><button id="cuPorUnidad" class="boton-volver" aria-pressed="true">Por unidad</button><button id="cuPorIntegrante" class="boton-volver" aria-pressed="false">Por integrante</button></div></div>
   <h2 id="cuMiUnidad"></h2>
-  <div id="cuHistMatriz" class="cu-scroll" tabindex="0" role="region" aria-label="Cuotas por unidad"><table id="cuMatriz" class="cu-tabla cu-matriz"></table></div>
-  <div id="cuHistDirectorio" hidden><label>Buscar integrante<input id="cuBuscar" type="search" placeholder="Nombre del integrante"></label><div id="cuIntegrantes" class="cu-integrantes"></div></div>
-  <div id="cuHistDetalle" hidden><button id="cuAbono" class="boton-principal" type="button">Registrar abono</button><button id="cuHistVolver" class="boton-volver">← Integrantes</button><h2 id="cuHistNombre"></h2><div class="cu-scroll"><table class="cu-tabla"><caption>Historial de ingresos</caption><thead><tr><th>Fecha</th><th>Importe</th><th>Aplicación</th><th>Registró / estado</th><th>Acciones</th></tr></thead><tbody id="cuHistorial"></tbody></table></div></div>
+  <div id="cuHistMatriz" class="tabla-caja cu-scroll" tabindex="0" role="region" aria-label="Cuotas por unidad"><table id="cuMatriz" class="cu-tabla cu-matriz"></table></div>
+  <div id="cuHistVacio"></div><div id="cuHistDirectorio" hidden><label>Buscar integrante<input id="cuBuscar" type="search" placeholder="Nombre del integrante"></label><div id="cuIntegrantes" class="cu-integrantes"></div></div>
+  <div id="cuHistDetalle" hidden><button id="cuHistVolver" class="boton-volver">← Integrantes</button><div class="barra-seccion"><h2 id="cuHistNombre"></h2><button id="cuAbono" class="boton-principal" type="button">Registrar abono</button></div><div id="cuIngresosVacio"></div><div id="cuIngresosTabla" class="tabla-caja cu-scroll"><table class="cu-tabla"><thead><tr><th>Fecha</th><th>Importe</th><th>Aplicado a</th><th>Registró</th><th><span class="sr-only">Acciones</span></th></tr></thead><tbody id="cuHistorial"></tbody></table></div></div>
  </section>
- <section id="cuAuditoria" class="cu-panel" hidden><h2>Bitácora de cambios</h2><div class="cu-scroll"><table class="cu-tabla"><thead><tr><th>Fecha</th><th>Registró</th><th>Movimiento</th><th>Integrante / actividad</th><th>Motivo</th></tr></thead><tbody id="cuBitacora"></tbody></table></div></section>
+ <section id="cuAuditoria" class="tarjeta-panel cu-panel" hidden><h2>Bitácora de cambios</h2><div class="tabla-caja cu-scroll"><table class="cu-tabla"><thead><tr><th>Fecha</th><th>Registró</th><th>Movimiento</th><th>Integrante / actividad</th><th>Motivo</th></tr></thead><tbody id="cuBitacora"></tbody></table></div></section>
  <dialog id="cuDialogo" class="cu-dialogo"><form id="cuFormulario"><h2 id="cuTitulo"></h2><p id="cuAyuda"></p>
  <label id="cuMontoCampo">Importe recibido ($)<input id="cuMonto" type="number" min="0.01" max="100000" step="0.01" required></label>
  <label id="cuFechaCampo">Fecha de recepción<input id="cuFechaPago" type="date" required></label>
- <fieldset id="cuAplicar"><legend>Aplicar a estas actividades (del más antiguo al más reciente)</legend><div id="cuOpciones"></div><p>Lo que no se aplique queda como saldo a favor para próximas actividades.</p></fieldset>
+ <fieldset id="cuAplicar"><legend>Aplicar a</legend><div id="cuOpciones"></div><p class="texto-suave">Lo que sobre queda como saldo a favor.</p></fieldset>
  <label>Nota / motivo<input id="cuNota" maxlength="500"></label>
- <p id="cuError" role="alert"></p><div class="acciones"><button class="boton-principal">Guardar en el dispositivo</button><button id="cuCancelar" type="button" class="boton-volver">Cancelar</button></div></form></dialog>`;
+ <p id="cuError" role="alert"></p><div class="acciones"><button id="cuCancelar" type="button" class="boton-volver">Cancelar</button><button class="boton-principal">Guardar</button></div></form></dialog>`;
 $('aplicacion').append(vista);
 let cuenta, perfil, local, revision = 0, ocupado = false, guardando = false, editando = null;
 const marcados = new Set();
 let seleccionPeriodo = '', seleccionUnidad = '';
 let pestaña = 'cobro', historialVista = 'unidad', historialUsuario = null;
 function cambiaFiltro() {
-  if (marcados.size && !confirm('Hay pagos marcados sin guardar. ¿Descartarlos y cambiar el filtro?')) {
+  if (marcados.size && !confirm('¿Descartar los pagos marcados sin guardar?')) {
     $('cuPeriodo').value = seleccionPeriodo; $('cuUnidad').value = seleccionUnidad; return;
   }
   marcados.clear(); pintar();
 }
 const admin = () => perfil?.rol === 'directiva';
 const cobra = () => ['directiva', 'capitan', 'subcapitan'].includes(perfil?.rol);
-function mensaje(t) { $('cuEstado').textContent = vista.classList.contains('cu-embebido')&&['Todos los movimientos están sincronizados.','Actualizado. Disponible sin conexión.'].includes(t)?'':t; }
+function mensaje(t) { $('cuEstado').textContent = t; }
 function boton(t, fn) { const b = nodo('button', t); b.type = 'button'; b.className = 'boton-volver'; b.addEventListener('click', fn); return b; }
 function opciones(select, rows, value, label) {
   const anterior = select.value; select.replaceChildren(...rows.map(r => { const o = nodo('option', label(r)); o.value = value(r); return o; }));
   if (rows.some(r => value(r) === anterior)) select.value = anterior;
 }
-export function puedeSalirCuotas() { return !ocupado && !guardando && ((!marcados.size && !editando) || confirm('Hay cambios sin guardar. ¿Salir de cuotas?')); }
+export function puedeSalirCuotas() { return !ocupado && !guardando && ((!marcados.size && !editando) || confirm('¿Salir sin guardar los cambios?')); }
 export function reiniciarCuotas() {
   revision++; cuenta = null; perfil = null; local = null; marcados.clear(); editando = null; ocupado = false; guardando = false;
   pestaña = 'cobro'; historialVista = 'unidad'; historialUsuario = null;
   $('cuBuscar').value = ''; $('cuDialogo').close(); $('cuFormulario').reset();
-  for (const id of ['cuLista', 'cuHistorial', 'cuCola', 'cuBitacora', 'cuPeriodo', 'cuUnidad', 'cuHistUnidad', 'cuMatriz', 'cuIntegrantes', 'cuHistNombre', 'cuMiUnidad', 'cuConexion', 'cuPreparacion', 'cuEstado', 'cuOpciones', 'cuTitulo', 'cuAyuda', 'cuError', 'cuVacio']) $(id).replaceChildren();
+  for (const id of ['cuLista', 'cuHistorial', 'cuCola', 'cuBitacora', 'cuPeriodo', 'cuUnidad', 'cuHistUnidad', 'cuMatriz', 'cuIntegrantes', 'cuHistNombre', 'cuMiUnidad', 'cuEstado', 'cuOpciones', 'cuTitulo', 'cuAyuda', 'cuError', 'cuVacio']) $(id).replaceChildren();
   for (const id of ['cuCalendario', 'cuGuardar', 'cuAuditoria', 'cuPendientes']) $(id).hidden = true;
 }
 export async function pendientesCuotas(id) { return id ? (await localCuotas(id)).cola.length : 0; }
@@ -68,9 +66,6 @@ function pintar() {
   $('cuSaldoCabecera').hidden=!admin();$('cuTabHistorial').hidden=!admin();$('cuCumplimiento').hidden=cobra();$('cuCumplimiento').textContent=p.cumplimiento==null?'Sin cuotas asignadas':`Cumplimiento de cuotas: ${p.cumplimiento}%`;
   $('cuCalendario').hidden = !admin(); $('cuUnidadCampo').hidden = !admin();
   $('cuGuardar').hidden = !cobra(); $('cuGuardar').disabled = ocupado || !marcados.size;
-  $('cuSync').disabled = ocupado || !navigator.onLine;
-  $('cuConexion').textContent = `${navigator.onLine ? 'Con conexión' : 'Sin conexión'} · ${local.cola.length ? `${local.cola.length} pendientes` : 'Sin pendientes'}`;
-  $('cuPreparacion').textContent = `Actualizado · ${new Date(local.actualizado).toLocaleString('es-MX', { dateStyle: 'short', timeStyle: 'short', timeZone: 'America/Mexico_City' })}`;
   const actuales = p.periodos.filter(x => !x.legado && x.fecha <= hoy());
   const visibles = admin() || !cobra() ? p.periodos : actuales.filter(p => p.fecha === actuales[0]?.fecha);
   opciones($('cuPeriodo'), visibles, r => r.id, etiquetaPeriodo);
@@ -87,7 +82,7 @@ function pintar() {
     const pendiente = pendientes.some(o => o.revisar || o.error || o.accion !== 'pago' || o.datos.importe !== 1000 || o.datos.periodos?.length !== 1 || o.datos.periodos.includes(periodo?.id));
     const fila = document.createElement('tr'); fila.append(colorearNombre(nodo('th', u.nombre),u.id_usuario), nodo('td', cargo ? dinero(cargo.pagado) : '—'));if(admin())fila.append(nodo('td',dinero(u.saldo)));
     const acciones = document.createElement('td'); acciones.className = 'cu-acciones';
-    if (pendiente) acciones.append(nodo('span', 'Pendiente de sincronizar / revisar'));
+    if (pendiente) acciones.append(nodo('span', 'Por enviar'));
     else if (cobra()) {
       if (cargo && !cargo.cerrado && cargo.pagado === 0 && periodo.fecha <= hoy() && !periodo.legado) {
         const label = document.createElement('label'); const check = document.createElement('input'); check.type = 'checkbox'; check.checked = marcados.has(u.id_usuario); check.disabled = ocupado;
@@ -104,20 +99,20 @@ function pintar() {
   const cerrado = cargosUnidad.length && cargosUnidad.every(c => c.cerrado);
   $('cuCerrar').hidden = !cobra() || !grupo || !cargosUnidad.length || Boolean(cerrado);
   $('cuCerrar').disabled = ocupado || guardando || !navigator.onLine || Boolean(local.cola.length) || Boolean(marcados.size) || cargosUnidad.some(c => typeof c.cerrado !== 'boolean');
-  $('cuCierreEstado').textContent = cerrado ? 'Cobro de unidad cerrado' : cobra() && grupo && cargosUnidad.length && !navigator.onLine ? 'Conecta y actualiza para cerrar el cobro.' : '';
-  $('cuVacio').textContent = !p.integrantes.length ? 'No tienes cuotas asignadas ni permiso de cobro en este módulo.' : !periodo ? 'La directiva debe preparar las actividades con cobro.' : '';
+  $('cuCierreEstado').textContent = cerrado ? 'Cobro de unidad cerrado' : cobra() && grupo && cargosUnidad.length && !navigator.onLine ? 'Necesitas conexión para cerrar el cobro.' : '';
+  $('cuVacio').textContent = !p.integrantes.length ? 'Aún no hay cuotas asignadas.' : !periodo ? 'Aún no hay actividades con cobro.' : '';
   $('cuPendientes').hidden = !local.cola.length; $('cuCola').replaceChildren();
   for (const o of local.cola) {
     const u = p.integrantes.find(x => x.id_usuario === o.datos.id_usuario);
-    const div = nodo('div', `${u?.nombre || 'Calendario'} · ${o.accion} ${o.datos.importe ? dinero(o.datos.importe) : ''} · ${o.error || 'Pendiente de sincronizar'}`);
+    const div = nodo('div', `${u?.nombre || 'Actividad'} · ${({ pago: 'Abono', saldo: 'Saldo', corregir: 'Corrección', anular: 'Anulación', cerrar: 'Cierre' })[o.accion] || o.accion} ${o.datos.importe ? dinero(o.datos.importe) : ''} · ${o.error ? mensajeError({ message: o.error }, 'No se pudo enviar.') : 'Se enviará al recuperar la conexión.'}`);
     if (o.error && o.revisar) {
-      div.append(boton('Resolver registro', async () => {
-        if (ocupado || !navigator.onLine) return mensaje('Conecta el dispositivo para revisar este registro.');
-        if (!confirm('Revisa el historial actualizado antes de descartarlo. Si el dinero NO está registrado, vuelve a capturarlo después. ¿Quitar este intento pendiente?')) return;
+      div.append(boton('Descartar', async () => {
+        if (ocupado || !navigator.onLine) return mensaje('Necesitas conexión para descartar este registro.');
+        if (!confirm('¿Descartar este movimiento? Si el dinero no aparece en el historial, tendrás que registrarlo otra vez.')) return;
         await localCuotas(cuenta, d => {
           const posicion = d.cola.findIndex(x => x.id === o.id);
           for (const posterior of d.cola.slice(posicion + 1)) if (posterior.datos.id_usuario === o.datos.id_usuario) {
-            posterior.revisar = true; posterior.error = 'Se descartó un pago anterior. Revisa el historial y vuelve a capturar este movimiento si falta.';
+            posterior.revisar = true; posterior.error = 'Se descartó un movimiento anterior. Revísalo y regístralo de nuevo si falta.';
           }
           d.cola = d.cola.filter(x => x.id !== o.id);
         }); await cargar();
@@ -160,6 +155,9 @@ function pintarVistaHistorial() {
   $('cuHistDirectorio').hidden = historialVista !== 'integrante' || Boolean(historialUsuario);
   $('cuHistDetalle').hidden = !historialUsuario;
   $('cuHistVolver').hidden = individual;
+  const hayDatos = p.integrantes.length > 0;
+  $('cuHistVacio').replaceChildren(...(hayDatos ? [] : [vacio('dinero', 'Aún no hay cuotas', 'Aparecerán al programar actividades con cobro.', { texto: 'Ir al calendario', href: '#calendario' })]));
+  if (!hayDatos) { $('cuHistMatriz').hidden = $('cuHistDirectorio').hidden = $('cuHistUnidadCampo').hidden = true; }
   const usuarios = p.integrantes.filter(u => !admin() || (u.id_unidad || 'sin-unidad') === $('cuHistUnidad').value);
   const periodos = p.periodos.slice().reverse().filter(periodo => p.cargos.some(c => c.periodo === periodo.id && usuarios.some(u => u.id_usuario === c.id_usuario)));
   $('cuMatriz').replaceChildren();
@@ -177,7 +175,7 @@ function pintarVistaHistorial() {
     }
     fila.append(nodo('td', dinero(total))); body.append(fila);
   }
-  if (!usuarios.length) { const row = document.createElement('tr'), td = nodo('td', 'No hay integrantes.'); td.colSpan = periodos.length + 2; row.append(td); body.append(row); }
+  if (!usuarios.length) { const row = document.createElement('tr'), td = nodo('td', 'Aún no hay integrantes en esta unidad.'); td.colSpan = periodos.length + 2; row.append(td); body.append(row); }
   $('cuMatriz').append(body);const foot=document.createElement('tfoot'),tr=nodo('tr','');tr.append(nodo('th','Total'));let general=0;for(const periodo of periodos){const total=p.cargos.filter(c=>c.periodo===periodo.id&&usuarios.some(u=>u.id_usuario===c.id_usuario)).reduce((a,c)=>a+c.pagado,0);general+=total;tr.append(nodo('td',dinero(total)));}tr.append(nodo('td',dinero(general)));foot.append(tr);$('cuMatriz').append(foot);
   const buscar = $('cuBuscar').value.toLocaleLowerCase('es').normalize('NFD').replace(/[\u0300-\u036f]/g, '');
   const encontrados = usuarios.filter(u => u.nombre.toLocaleLowerCase('es').normalize('NFD').replace(/[\u0300-\u036f]/g, '').includes(buscar));
@@ -187,7 +185,7 @@ function pintarVistaHistorial() {
     const avatar = nodo('span', u.nombre.split(/\s+/).slice(0, 2).map(n => n[0]).join('')); avatar.className = 'cu-avatar';colorearAvatar(avatar,u.id_usuario,u); avatar.setAttribute('aria-hidden', 'true');
     const texto = nodo('span', ''); texto.append(colorearNombre(nodo('strong', u.nombre),u.id_usuario), nodo('small', u.unidad)); b.append(avatar, texto); $('cuIntegrantes').append(b);
   }
-  if (!encontrados.length) $('cuIntegrantes').append(nodo('p', 'No hay integrantes que coincidan.'));
+  if (!encontrados.length) $('cuIntegrantes').append(vacio('buscar', 'Sin resultados', 'Prueba con otro nombre.'));
   $('cuHistNombre').textContent = p.integrantes.find(u => u.id_usuario === historialUsuario)?.nombre || '';
   $('cuHistNombre').tabIndex = -1;colorearNombre($('cuHistNombre'),historialUsuario);
   pintarHistorial();
@@ -196,6 +194,7 @@ function pintarHistorial() {
   const p = local?.panel; if (!p) return;
   const id = historialUsuario; $('cuHistorial').replaceChildren();$('cuAbono').hidden=!admin();$('cuAbono').disabled=ocupado||local.cola.some(o=>o.datos.id_usuario===id);
   const ingresos = p.ingresos.filter(i => i.id_usuario === id);
+  $('cuIngresosTabla').hidden = !ingresos.length; $('cuIngresosVacio').replaceChildren(...(ingresos.length ? [] : [vacio('dinero', 'Aún no hay pagos registrados')]));
   for (const i of ingresos) {
     const tr = document.createElement('tr');
     const aplicadas = p.aplicaciones.filter(a => a.ingreso === i.id).map(a => etiquetaPeriodo(p.periodos.find(x => x.id === a.periodo)));
@@ -212,7 +211,7 @@ function abrir(accion, u, ingreso) {
   if (ocupado) return;
   editando = { accion, u, ingreso }; $('cuFormulario').reset(); $('cuError').textContent = '';
   $('cuTitulo').textContent = `${{ pago: 'Registrar abono', saldo: 'Aplicar saldo', corregir: 'Corregir ingreso', anular: 'Anular ingreso' }[accion]} · ${u.nombre}`;
-  $('cuAyuda').textContent = accion === 'pago' ? 'Registra el dinero recibido una sola vez. Por ejemplo, $50 pueden cubrir cinco cuotas de $10.' : 'El cambio conservará su autor y motivo en la bitácora.';
+  $('cuAyuda').textContent = accion === 'pago' ? '' : 'El cambio quedará en la bitácora.';
   $('cuMontoCampo').hidden = !['pago', 'corregir'].includes(accion); $('cuMonto').disabled = $('cuMontoCampo').hidden;
   $('cuMonto').value = ingreso ? ingreso.importe / 100 : 10;
   $('cuFechaCampo').hidden = accion !== 'pago'; $('cuFechaPago').disabled = accion !== 'pago'; $('cuFechaPago').value = hoy(); $('cuFechaPago').max = hoy();
@@ -236,11 +235,11 @@ async function cargar() {
   recordarCuenta(id); pintar();
 }
 export async function abrirCuotas(p, id) {
-  perfil = p; permisosNavegacion(vista,perfil);cuenta = id; const rev = ++revision;
+  perfil = p; cuenta = id; const rev = ++revision;
   try { const actual = await localCuotas(id); if (rev !== revision) return; local = actual;
     if (navigator.onLine) { await cargar(); if (rev !== revision) return; await sincronizar(); }
-    else { pintar(); mensaje(local.panel ? 'Sin conexión: puedes guardar cuotas en este dispositivo.' : 'Conecta el dispositivo y prepara la lista antes de usarla sin internet.'); }
-  } catch (error) { if (rev === revision) mensaje(error.message || 'No se pudo cargar cuotas.'); }
+    else { pintar(); mensaje(local.panel ? 'Sin conexión. Los abonos se enviarán después.' : 'Abre las cuotas con conexión al menos una vez.'); }
+  } catch (error) { if (rev === revision) mensaje(mensajeError(error, 'No se pudieron cargar las cuotas.')); }
 }
 async function sincronizar() {
   if (!cuenta || ocupado || !navigator.onLine) return;
@@ -253,7 +252,7 @@ async function sincronizar() {
       if (rev !== revision) return;
       if (o.revisar) { if (o.accion === 'cerrar') break; bloqueados.add(o.datos.id_usuario); continue; }
       if (bloqueados.has(o.datos.id_usuario)) {
-        await localCuotas(id, d => { const item = d.cola.find(x => x.id === o.id); if (item) { item.revisar = true; item.error = 'Un pago anterior de este integrante necesita revisión. Comprueba ambos movimientos antes de recapturar.'; } });
+        await localCuotas(id, d => { const item = d.cola.find(x => x.id === o.id); if (item) { item.revisar = true; item.error = 'Un movimiento anterior de este integrante necesita revisión.'; } });
         continue;
       }
       try {
@@ -261,22 +260,22 @@ async function sincronizar() {
         await localCuotas(id, d => { d.cola = d.cola.filter(x => x.id !== o.id); });
       } catch (e) {
         const revisar = ['40001', '42501', '22023', '23505', '22P02'].includes(e.code);
-        await localCuotas(id, d => { const item = d.cola.find(x => x.id === o.id); if (item) { item.error = e.message || 'Sin confirmación del servidor. Se reintentará con el mismo identificador.'; item.revisar = revisar; } });
+        await localCuotas(id, d => { const item = d.cola.find(x => x.id === o.id); if (item) { item.error = e.message || 'Se volverá a enviar.'; item.revisar = revisar; } });
         bloqueados.add(o.datos.id_usuario);
         if (!revisar || o.accion === 'cerrar') break;
       }
     }
     await cargar();
-    if (rev === revision) mensaje(local.cola.length ? 'Hay movimientos pendientes. Revisa el aviso de cada uno; no se han duplicado.' : 'Todos los movimientos están sincronizados.');
+    if (rev === revision) mensaje(local.cola.length ? 'Hay movimientos por enviar.' : '');
     return rev === revision;
-  } catch (e) { if (rev === revision) { local = await localCuotas(id); mensaje(e.message || 'Sin conexión. Los movimientos siguen guardados aquí.'); } }
+  } catch (e) { if (rev === revision) { local = await localCuotas(id); mensaje(mensajeError(e, 'Los movimientos siguen guardados en este dispositivo.')); } }
   finally { if (rev === revision) { ocupado = false; pintar(); } }
 }
 async function guardar(accion, datos) {
-  if (local?.cola.some(o => o.accion === 'cerrar')) throw new Error('Actualiza o resuelve el cierre pendiente antes de registrar más movimientos.');
-  if (!cuenta || !local?.panel) throw new Error('Prepara la lista primero.');
+  if (local?.cola.some(o => o.accion === 'cerrar')) throw new Error('Hay un cierre por enviar. Espera a que termine.');
+  if (!cuenta || !local?.panel) throw new Error('Abre las cuotas con conexión al menos una vez.');
   local = await guardarOperacion(cuenta, { id: crypto.randomUUID(), accion, datos: { id_ciclo: local.panel.id_ciclo, epoca: local.panel.epoca, ...datos }, guardado: new Date().toISOString() });
-  mensaje('Guardado en este dispositivo. Pendiente de sincronizar.');
+  mensaje(navigator.onLine ? 'Guardando…' : 'Guardado. Se enviará al recuperar la conexión.');
 }
 $('cuFormulario').addEventListener('submit', async e => {
   e.preventDefault(); if (ocupado || guardando || !editando) return;
@@ -285,7 +284,7 @@ $('cuFormulario').addEventListener('submit', async e => {
     const { accion, u, ingreso } = editando;
     await guardar(accion, { id_usuario: u.id_usuario, version: u.version, importe: Math.round(Number($('cuMonto').value) * 100), fecha: $('cuFechaPago').value, periodos: [...$('cuOpciones').querySelectorAll('input:checked')].map(c => c.value), nota: $('cuNota').value.trim(), motivo: $('cuNota').value.trim(), ingreso: ingreso?.id || null });
     editando = null; $('cuDialogo').close(); pintar(); await sincronizar();
-  } catch (e) { $('cuError').textContent = e.message; }
+  } catch (e) { $('cuError').textContent = mensajeError(e); }
   finally { guardando = false; pintar(); }
 });
 $('cuCancelar').onclick = () => { editando = null; $('cuDialogo').close(); };
@@ -298,18 +297,9 @@ $('cuGuardar').onclick = async () => {
     const periodo = local.panel.periodos.find(p => p.id === $('cuPeriodo').value);
     for (const id of [...marcados]) { const u = local.panel.integrantes.find(u => u.id_usuario === id); await guardar('pago', { id_usuario: id, version: u.version, importe: 1000, fecha: periodo.fecha, periodos: [periodo.id] }); marcados.delete(id); }
     pintar(); await sincronizar();
-  } catch (e) { mensaje(e.message); pintar(); }
+  } catch (e) { mensaje(mensajeError(e)); pintar(); }
   finally { guardando = false; pintar(); }
 };
-async function actualizar() {
-  if (!puedeSalirCuotas()) return; marcados.clear(); if (!await sincronizar()) return;
-  try {
-    if (!('serviceWorker' in navigator)) throw new Error('Este navegador no permite preparar la app sin conexión.');
-    await Promise.race([navigator.serviceWorker.ready, new Promise((_, reject) => setTimeout(() => reject(new Error('Aún no termina de descargar la app. Reintenta con conexión.')), 15000))]);
-    if (navigator.storage?.persist) await navigator.storage.persist();
-    if (!local.cola.length) mensaje('Actualizado. Disponible sin conexión.');
-  } catch (e) { mensaje(e.message); }
-}
 $('cuCerrar').onclick = async () => {
   if (ocupado || guardando || !navigator.onLine || local.cola.length || marcados.size) return;
   const periodo = $('cuPeriodo').value, unidad = admin() ? $('cuUnidad').value : (perfil.id_unidad || 'sin-unidad');
@@ -320,10 +310,9 @@ $('cuCerrar').onclick = async () => {
   try {
     await guardar('cerrar', { periodo, unidad, versiones: Object.fromEntries(cargos.map(c => [c.id_usuario, local.panel.integrantes.find(u => u.id_usuario === c.id_usuario)?.version])) });
     await sincronizar();
-  } catch (e) { mensaje(e.message); }
+  } catch (e) { mensaje(mensajeError(e)); }
   finally { guardando = false; pintar(); }
 };
-$('cuSync').onclick = () => void actualizar();
 $('cuPeriodo').onchange = cambiaFiltro;
 $('cuUnidad').onchange = cambiaFiltro;
 $('cuTabCobro').onclick = () => cambiarSeccion('cobro');
@@ -335,8 +324,11 @@ $('cuHistUnidad').onchange = () => { historialUsuario = null; pintarVistaHistori
 $('cuBuscar').oninput = pintarVistaHistorial;
 $('cuHistVolver').onclick = () => { historialUsuario = null; pintarVistaHistorial(); };
 
-window.addEventListener('online', () => { if (!vista.hidden) void sincronizar(); });
-window.addEventListener('offline', () => { if (!vista.hidden) { mensaje('Sin conexión. Guarda los pagos antes de cerrar la app.'); pintar(); } });
+// Envía lo pendiente y vuelve a consultar sin que nadie tenga que pulsar un botón.
+const libre = () => cuenta && vista.offsetParent && !ocupado && !guardando && !marcados.size && !editando && !hayDialogo();
+alVolver(() => { if (libre()) return sincronizar(); });
+setInterval(() => { if (libre() && navigator.onLine && local?.cola.some(o => !o.revisar)) void sincronizar(); }, 30000);
+window.addEventListener('offline', () => { if (cuenta && vista.offsetParent) { mensaje('Sin conexión. Los abonos se enviarán después.'); pintar(); } });
 window.addEventListener('beforeunload', e => { if (marcados.size || editando) { e.preventDefault(); e.returnValue = ''; } });
 
 export async function abrirHistorialFinanciero(p,id,contenedor){

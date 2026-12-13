@@ -1,4 +1,5 @@
 import {colorearNombre,colorearAvatar,ordenarIntegrantes} from '../lib/colores.js';
+import {vacio} from '../lib/vacio.js';
 // frontend/js/modules/usuarios.js
 
 const $ = id => document.getElementById(id);
@@ -20,6 +21,7 @@ const normalizar = texto => String(texto || '')
   .trim();
 
 let filas = [];
+let esAdmin = false;
 
 export function nombreRol(rol) {
   return roles[rol] || '';
@@ -90,6 +92,7 @@ export function limpiarUsuarios() {
 
 export function mostrarUsuarios(usuarios, admin) {
   filas = [...usuarios].sort(ordenarIntegrantes);
+  esAdmin = admin;
 
   $('campoFiltroRol').hidden = !admin;
   $('campoFiltroEstado').hidden = !admin;
@@ -101,7 +104,7 @@ export function mostrarUsuarios(usuarios, admin) {
 
   const configuraciones = [
     ['filtroUnidad', 'unidad', 'Todas las unidades'],
-    ['filtroRol', 'rol', 'Todos los tipos'],
+    ['filtroRol', 'rol', 'Todos los cargos'],
     ['filtroClase', 'clase', 'Todas las clases'],
   ];
 
@@ -176,7 +179,7 @@ function renderizar() {
     const detalle = document.createElement('span');
     detalle.className = 'integrante-detalles';
     detalle.textContent =
-      `${usuario.unidad || 'Sin unidad'} · ${usuario.clase || 'Sin clase'}`;
+      [usuario.unidad || 'Sin unidad', usuario.clase].filter(Boolean).join(' · ');
 
     detalle.hidden = usuario.es_directiva || usuario.rol === 'directiva';
     informacion.append(nombre, detalle);
@@ -198,16 +201,16 @@ function renderizar() {
 
   $('listaIntegrantes').replaceChildren(fragmento);
 
-  $('estadoDirectorio').textContent = encontrados.length
-    ? ''
-    : 'No hay integrantes que coincidan con tu búsqueda.';
+  $('estadoDirectorio').replaceChildren(...(encontrados.length ? [] : [filas.length
+    ? vacio('buscar', 'Sin resultados', 'Prueba con otro nombre o quita los filtros.')
+    : vacio('personas', 'Aún no hay integrantes', esAdmin ? 'Registra al primero del club.' : '', esAdmin ? { texto: 'Registrar integrante', href: '#registrar' } : null)]));
 
   const cantidad =
     filtros.filter(id => $(id).value).length +
     Number(estado !== 'activos');
 
   $('cantidadFiltros').textContent = cantidad
-    ? `(${cantidad} activos)`
+    ? `(${cantidad})`
     : '';
 }
 
@@ -217,11 +220,11 @@ export function mostrarPerfil(usuario) {
     `${usuario.nombres} ${usuario.apellido}`;
 
   delete $('tarjetaNombre').dataset.colorIntegrante;
-  $('tarjetaNombre').style.color='#ffffff';
+  $('tarjetaNombre').style.color='';
   $('tarjetaRol').textContent = nombreRol(usuario.rol);
   $('tarjetaRol').parentElement.hidden = !usuario.rol;
-  $('tarjetaUnidad').textContent = usuario.unidad || 'Sin asignar';
-  $('tarjetaClase').textContent = usuario.clase || 'Sin asignar';
+  $('tarjetaUnidad').textContent = usuario.unidad || 'Sin unidad';
+  $('tarjetaClase').textContent = usuario.clase || 'Sin clase';
   const esDirectiva = usuario.es_directiva || usuario.rol === 'directiva';
   $('tarjetaUnidad').parentElement.hidden = esDirectiva;
   $('tarjetaClase').parentElement.hidden = esDirectiva;

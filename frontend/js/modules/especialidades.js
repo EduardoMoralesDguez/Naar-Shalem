@@ -1,6 +1,7 @@
 // frontend/js/modules/especialidades.js
 
 import { obtenerEspecialidades } from '../services/catalogo.js';
+import { vacio } from '../lib/vacio.js';
 
 const seccion = document.getElementById('especialidades');
 const estado = document.getElementById('especialidadesEstado');
@@ -41,7 +42,7 @@ function crearInsignia(especialidad) {
 
   const fallback = document.createElement('span');
   fallback.className = 'banda-fallback';
-  fallback.textContent = 'Imagen no disponible';
+  fallback.textContent = 'Sin imagen';
   fallback.hidden = true;
 
   const ruta = resolverImagen(especialidad.url_imagen);
@@ -82,7 +83,7 @@ function pintarEspecialidades(especialidades) {
 
 export async function cargarEspecialidades(idUsuario, sigueVigente) {
   seccion.hidden = false;
-  estado.textContent = 'Cargando especialidades…';
+  estado.textContent = 'Cargando…';
   estado.hidden = false;
 
   try {
@@ -92,9 +93,7 @@ export async function cargarEspecialidades(idUsuario, sigueVigente) {
 
     pintarEspecialidades(especialidades);
 
-    estado.textContent = especialidades.length
-      ? ''
-      : 'Aún no hay especialidades obtenidas';
+    estado.replaceChildren(...(especialidades.length ? [] : [vacio('estrella', 'Aún no hay especialidades', 'Aparecerán conforme las vaya completando.')]));
 
     estado.hidden = especialidades.length > 0;
   } catch (error) {
@@ -104,7 +103,7 @@ export async function cargarEspecialidades(idUsuario, sigueVigente) {
 
     lista.replaceChildren();
     estado.textContent =
-      'No se pudieron cargar las especialidades. Vuelve a seleccionar al usuario para reintentar.';
+      'No se pudieron cargar las especialidades.';
     estado.hidden = false;
   }
 }

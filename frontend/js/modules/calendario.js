@@ -2,6 +2,9 @@ import { listarActividades, guardarActividad, cancelarActividad, eliminarActivid
 import { obtenerOpcionesIntegrante } from '../services/integrantes-admin.js';
 import { obtenerEstadoCiclo } from '../services/ciclo.js';
 import { periodoDe } from '../lib/ciclo.js';
+import { vacio } from '../lib/vacio.js';
+import { mensajeError, esConflicto } from '../lib/errores.js';
+import { alVolver, hayDialogo } from '../lib/recarga.js';
 const $ = id => document.getElementById(id);
 const fechaHoy = () => {
   const partes = new Intl.DateTimeFormat('en', { timeZone: 'America/Mexico_City', year: 'numeric', month: '2-digit', day: '2-digit' }).formatToParts(new Date());
@@ -9,27 +12,25 @@ const fechaHoy = () => {
 };
 const iso = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 const fechaLocal = s => new Date(`${s}T12:00:00`);
-const tipos = { regular: 'Reunión regular', practica: 'Prácticas', parcial: 'Reunión parcial', evento: 'Evento' };
+const tipos = { regular: 'Reunión regular', practica: 'Práctica', parcial: 'Reunión parcial', evento: 'Evento' };
+const corta = s => fechaLocal(s).toLocaleDateString('es-MX', { day: 'numeric', month: 'short' });
 const abarca = (a, fecha) => a.fecha <= fecha && (a.fecha_fin || a.fecha) >= fecha;
-const estilo = document.createElement('link');
-estilo.rel = 'stylesheet'; estilo.href = new URL('../../css/calendario.css', import.meta.url).href; document.head.append(estilo);
 const vista = document.createElement('section'); vista.id = 'vistaCalendario'; vista.className = 'vista'; vista.hidden = true;
 vista.innerHTML = `
- <span class="sobre-titulo">ORGANIZA EL CLUB</span><h1>Calendario</h1>
+ <header class="vista-cabecera"><h1>Calendario</h1><button id="calNueva" class="boton-principal" hidden>Nueva actividad</button></header>
  <p id="calMensaje" class="aviso" role="status" hidden></p>
- <div class="cal-barra"><div class="acciones"><button id="calAnterior" class="boton-volver" aria-label="Mes anterior">←</button><button id="calHoy" class="boton-volver">Hoy</button><button id="calSiguiente" class="boton-volver" aria-label="Mes siguiente">→</button></div><h2 id="calMes"></h2><button id="calNueva" class="boton-principal" hidden>Nueva actividad</button></div>
- <div class="cal-panel"><div class="cal-semana" aria-hidden="true"><span>Dom</span><span>Lun</span><span>Mar</span><span>Mié</span><span>Jue</span><span>Vie</span><span>Sáb</span></div><div id="calDias" class="cal-dias" aria-label="Días del mes"></div></div>
- <section class="cal-panel"><div class="cal-barra"><h2 id="calFecha"></h2><button id="calTodo" class="boton-volver">Ver agenda del mes</button></div><div id="calAgenda" class="cal-agenda"></div></section>
+ <div class="cal-columnas">
+ <div class="tarjeta-panel cal-panel"><div class="cal-barra"><button id="calAnterior" class="boton-icono" aria-label="Mes anterior">‹</button><h2 id="calMes"></h2><button id="calSiguiente" class="boton-icono" aria-label="Mes siguiente">›</button><button id="calHoy" class="boton-volver">Hoy</button></div><div class="cal-semana" aria-hidden="true"><span>Dom</span><span>Lun</span><span>Mar</span><span>Mié</span><span>Jue</span><span>Vie</span><span>Sáb</span></div><div id="calDias" class="cal-dias" aria-label="Días del mes"></div></div>
+ <section class="tarjeta-panel cal-lado"><header><h2 id="calFecha"></h2><button id="calTodo" class="enlace">Todo el mes</button></header><div id="calAgenda" class="cal-agenda"></div></section></div>
  <dialog id="calDialogo" class="cal-dialogo"><form id="calForm"><h2 id="calTitulo"></h2>
  <fieldset id="calCampos" aria-label="Datos de la actividad">
- <label>Tipo de actividad<select id="calTipo"><option value="regular">Reunión regular</option><option value="practica">Prácticas</option><option value="parcial">Reunión parcial</option><option value="evento">Evento</option></select></label>
- <label>Nombre de la actividad<input id="calNombre" required maxlength="60" placeholder="Club / Camporee — mañana"></label>
- <div class="cal-form-grid"><label>Fecha de inicio<input id="calDia" type="date" required></label><label>Hora de inicio<input id="calHora" type="time" required value="09:00"></label></div>
- <label id="calFinCampo" hidden>Fecha de término (incluida)<input id="calFin" type="date"></label>
- <div id="calDestinoCampos" class="cal-form-grid" hidden><label>Convocar por<select id="calDestinoTipo"><option value="unidad">Unidad</option><option value="clase">Clase</option></select></label><label>Destinatario<select id="calDestino"></select></label></div>
- <label id="calCobroCampo" class="cal-check"><input id="calCobro" type="checkbox"> Cobrar cuota de $10 por esta reunión</label>
-
- </fieldset><p id="calPeriodo" class="aviso" role="status" hidden></p><p id="calError" role="alert"></p><div class="acciones"><button id="calGuardar" class="boton-principal">Guardar actividad</button><button id="calCerrar" class="boton-volver" type="button">Volver sin guardar</button></div></form></dialog>`;
+ <label>Tipo<select id="calTipo"><option value="regular">Reunión regular</option><option value="practica">Práctica</option><option value="parcial">Reunión parcial</option><option value="evento">Evento</option></select></label>
+ <label>Nombre<input id="calNombre" required maxlength="60"></label>
+ <div class="cal-form-grid"><label>Fecha<input id="calDia" type="date" required></label><label>Hora<input id="calHora" type="time" required value="09:00"></label></div>
+ <label id="calFinCampo" hidden>Último día<input id="calFin" type="date"></label>
+ <div id="calDestinoCampos" class="cal-form-grid" hidden><label>Convocar por<select id="calDestinoTipo"><option value="unidad">Unidad</option><option value="clase">Clase</option></select></label><label>¿Cuál?<select id="calDestino"></select></label></div>
+ <label id="calCobroCampo" class="cal-check"><input id="calCobro" type="checkbox"> Cobrar cuota de $10</label>
+ </fieldset><p id="calPeriodo" class="aviso" role="status" hidden></p><p id="calError" role="alert"></p><div class="acciones"><button id="calCerrar" class="boton-volver" type="button">Cancelar</button><button id="calGuardar" class="boton-principal">Guardar</button></div></form></dialog>`;
 $('aplicacion').append(vista);
 let perfil = null, mes = fechaHoy().slice(0, 7), dia = fechaHoy(), lista = [], revision = 0, ocupado = false, editor = null;
 let opciones = { unidades: [], clases: [] };
@@ -37,7 +38,7 @@ const admin = () => perfil?.rol === 'directiva';
 function n(tag, texto) { const e = document.createElement(tag); e.textContent = texto; return e; }
 function boton(texto, fn) { const b = n('button', texto); b.type = 'button'; b.className = 'boton-volver'; b.onclick = fn; return b; }
 function mensaje(texto) { $('calMensaje').textContent = texto; $('calMensaje').hidden = !texto; }
-export function puedeSalirCalendario() { return !ocupado && (!editor || confirm('Hay una actividad abierta sin guardar. ¿Descartarla?')); }
+export function puedeSalirCalendario() { return !ocupado && (!editor || confirm('¿Salir sin guardar la actividad?')); }
 export function reiniciarCalendario() {
   revision++; perfil = null; lista = []; editor = null; ocupado = false; opciones = { unidades: [], clases: [] };
   $('calDialogo').close(); $('calAgenda').replaceChildren(); $('calDias').replaceChildren();
@@ -55,33 +56,34 @@ function pintar() {
   for (let numero = 1; numero <= ultimo.getDate(); numero++) {
     const fecha = `${mes}-${String(numero).padStart(2, '0')}`, actividades = lista.filter(a => abarca(a, fecha) && a.estado !== 'anulada');
     const b = boton(String(numero), () => { dia = fecha; pintar(); }); b.className = 'cal-dia'; b.dataset.fecha = fecha;
-    b.setAttribute('aria-pressed', String(dia === fecha)); b.setAttribute('aria-label', `${fecha}: ${actividades.length} actividades`);
+    b.setAttribute('aria-pressed', String(dia === fecha)); b.setAttribute('aria-label', `${fechaLocal(fecha).toLocaleDateString("es-MX", { weekday: "long", day: "numeric", month: "long" })}${actividades.length ? `: ${actividades.map(a => a.nombre).join(", ")}` : ""}`);
     if (fecha === fechaHoy()) b.setAttribute('aria-current', 'date');
-    if (actividades.length) b.append(n('small', `${actividades.length} ${actividades.length === 1 ? 'actividad' : 'actividades'}`));
-    const cobros = actividades.filter(a => a.cobra_cuota).length;
-    if (cobros) b.append(n('span', `${cobros} ${cobros === 1 ? 'cobro' : 'cobros'}`));
+    if (actividades.length) { const marca = n('small', actividades[0].nombre); if (actividades.length > 1) marca.append(n('b', ` +${actividades.length - 1}`)); b.append(marca); }
     $('calDias').append(b);
   }
   $('calFecha').textContent = dia ? fechaLocal(dia).toLocaleDateString('es-MX', { weekday: 'long', day: 'numeric', month: 'long' }) : 'Agenda del mes';
   $('calAgenda').replaceChildren(); const actividades = lista.filter(a => !dia || abarca(a, dia));
-  if (!actividades.length) $('calAgenda').append(n('p', 'No hay actividades programadas en esta selección.'));
+  $('calTodo').hidden = !dia;
+  if (!actividades.length) $('calAgenda').append(vacio('calendario', dia ? 'Nada programado este día' : 'Aún no hay actividades este mes', '', admin() ? { texto: 'Programar actividad', alPulsar: () => abrirEditor() } : null));
   for (const a of actividades) {
     const tipo = a.tipo || 'regular';
     const card = document.createElement('article'); card.className = 'cal-actividad'; card.dataset.estado = a.estado;
     const datos = document.createElement('div');
     const cabecera = n('div', ''); cabecera.className = 'cal-actividad-titulo';
-    const hora = n('time', `${a.hora} h`); hora.dateTime = `${a.fecha}T${a.hora}`;
+    const hora = n('time', a.hora); hora.dateTime = `${a.fecha}T${a.hora}`;
     cabecera.append(n('h3', a.nombre), hora); datos.append(cabecera);
     // La agenda mensual necesita fecha; en la selección diaria ya está en el encabezado.
     if (!dia || (a.fecha_fin && a.fecha_fin !== a.fecha)) {
-      datos.append(n('small', a.fecha_fin && a.fecha_fin !== a.fecha ? `${a.fecha} — ${a.fecha_fin}` : a.fecha));
+      datos.append(n('small', a.fecha_fin && a.fecha_fin !== a.fecha ? `Del ${corta(a.fecha)} al ${corta(a.fecha_fin)}` : corta(a.fecha)));
     }
-    if (a.estado === 'anulada') datos.append(n('small', 'Cancelada'));
+    if (a.estado !== 'anulada') datos.append(n('small', tipos[tipo] + (a.cobra_cuota ? ' · Cobra cuota' : '')));
+    else datos.append(n('small', 'Cancelada'));
     const acciones = document.createElement('div'); acciones.className = 'acciones';
     if (a.estado !== 'anulada') {
       if (tipo === 'regular') {
         const link = n('a', 'Abrir reunión'); link.href = `#competencia/puntaje/${a.id}`; link.className = 'boton-volver'; acciones.append(link);
-        if (a.cobra_cuota) { const q = n('a', 'Ver cuotas'); q.href = '#cuotas'; q.className = 'boton-volver'; acciones.append(q); }
+        // El historial de cuotas es de Directiva; los demás ven su cuota al abrir la reunión.
+        if (a.cobra_cuota && admin()) { const q = n('a', 'Ver cuotas'); q.href = '#administracion/finanzas'; q.className = 'boton-volver'; acciones.append(q); }
       }
       if (admin()) acciones.append(boton('Editar', () => abrirEditor(a)), boton('Cancelar actividad', () => void cancelar(a)));
     }
@@ -90,15 +92,20 @@ function pintar() {
   }
 }
 async function cargar() {
-  const actual = ++revision; bloquear(true); mensaje('Cargando calendario…');
+  const actual = ++revision; bloquear(true); mensaje('');
   const base = fechaLocal(`${mes}-01`), fin = iso(new Date(base.getFullYear(), base.getMonth() + 1, 0));
   try {
     const [datos, catalogos] = await Promise.all([listarActividades(`${mes}-01`, fin), admin() ? obtenerOpcionesIntegrante() : Promise.resolve(opciones)]);
     if (actual !== revision) return; lista = datos; opciones = catalogos; pintar(); mensaje('');
-  } catch (e) { if (actual === revision) mensaje(e.message || 'No se pudo cargar el calendario. Reintenta con conexión.'); }
+  } catch (e) { if (actual === revision) mensaje(mensajeError(e, 'No se pudo cargar el calendario.')); }
   finally { if (actual === revision) bloquear(false); }
 }
-export async function abrirCalendario(cuenta, nueva = false) { perfil = cuenta; mes = fechaHoy().slice(0, 7); dia = fechaHoy(); $('calNueva').hidden = !admin(); await cargar(); if(nueva && admin()) abrirEditor(); }
+// destino: 'nueva' abre el formulario; una fecha muestra ese día.
+export async function abrirCalendario(cuenta, destino = null) {
+  perfil = cuenta; dia = /^\d{4}-\d{2}-\d{2}$/.test(destino || '') && iso(fechaLocal(destino)) === destino ? destino : fechaHoy();
+  mes = dia.slice(0, 7); $('calNueva').hidden = !admin();
+  await cargar(); if (destino === 'nueva' && admin()) abrirEditor();
+}
 function destinos(valor = '') {
   const unidad = $('calDestinoTipo').value === 'unidad';
   const filas = unidad ? opciones.unidades : opciones.clases;
@@ -128,26 +135,27 @@ async function comprobarPeriodo() {
   const estado = await obtenerEstadoCiclo().catch(() => null);
   if (!estado || !editor || fecha !== $('calDia').value || $('calTipo').value !== 'regular') return;
   const periodo = periodoDe(estado.periodos, fecha);
-  const texto = Number(fecha.slice(0, 4)) !== estado.anio ? `La fecha no pertenece al ciclo ${estado.anio}.`
-    : !periodo ? 'Esta fecha no tiene un periodo. Créalo en Periodos y ciclos para poder registrar puntos en la reunión.'
-    : periodo.cerrado ? `El periodo «${periodo.nombre}» está cerrado. Habrá que reabrirlo para registrar puntos en la reunión.` : '';
+  const texto = Number(fecha.slice(0, 4)) !== estado.anio ? `Esta fecha no pertenece al ciclo ${estado.anio}.`
+    : !periodo ? 'Esta fecha no tiene un periodo. Créalo antes de registrar puntos.'
+    : periodo.cerrado ? `El periodo «${periodo.nombre}» está cerrado.` : '';
   $('calPeriodo').textContent = texto; $('calPeriodo').hidden = !texto;
+  if (!periodo && Number(fecha.slice(0, 4)) === estado.anio) { const enlace = n('a', 'Crear periodo'); enlace.href = `#periodos/${fecha}`; $('calPeriodo').append(' ', enlace); }
 }
 async function mutar(operacion, error) {
   const actual = revision; bloquear(true);
   try { await operacion(); if (actual !== revision) return; await cargar(); }
-  catch (e) { if (actual === revision) mensaje(e.message || error); }
+  catch (e) { if (actual !== revision) return; if (esConflicto(e)) await cargar(); mensaje(mensajeError(e, error)); }
   finally { if (actual === revision) bloquear(false); }
 }
 async function cancelar(a) {
   if (!admin() || ocupado) return;
-  const motivo = prompt(`Cancelar “${a.nombre}”. Su asistencia dejará de contar y su cobro se desactivará. Los pagos quedan como saldo a favor. Escribe el motivo:`);
+  const motivo = prompt(`¿Por qué se cancela «${a.nombre}»? Los pagos recibidos quedarán como saldo a favor.`);
   if (motivo === null) return; if (motivo.trim().length < 3) return mensaje('Escribe un motivo de al menos 3 caracteres.');
   await mutar(() => cancelarActividad(a, motivo.trim()), 'No se pudo cancelar.');
 }
 async function eliminar(a) {
   if (!admin() || ocupado) return;
-  if (!confirm(`¿Eliminar “${a.nombre}”? Desaparecerá del calendario y del pase de lista. Su asistencia dejará de contar. Los pagos recibidos se conservan como saldo a favor; queda una bitácora del cambio.`)) return;
+  if (!confirm(`¿Eliminar «${a.nombre}»? También se quita su asistencia. Los pagos recibidos quedarán como saldo a favor.`)) return;
   await mutar(() => eliminarActividad(a), 'No se pudo eliminar.');
 }
 $('calForm').onsubmit = async e => {
@@ -161,7 +169,7 @@ $('calForm').onsubmit = async e => {
   try {
     await guardarActividad(actividad);
     if (actual !== revision) return; editor = null; $('calDialogo').close(); mes = fecha.slice(0, 7); dia = fecha; await cargar();
-  } catch (e) { if (actual === revision) $('calError').textContent = e.message || 'No se recibió confirmación. Reintenta; no se creará una actividad duplicada.'; }
+  } catch (e) { if (actual === revision) $('calError').textContent = mensajeError(e, 'No se pudo guardar. Inténtalo de nuevo.'); }
   finally { if (actual === revision) bloquear(false); }
 };
 function moverMes(delta) { if (ocupado) return; const base = fechaLocal(`${mes}-01`); base.setMonth(base.getMonth() + delta); mes = iso(base).slice(0, 7); dia = ''; void cargar(); }
@@ -171,4 +179,5 @@ $('calTodo').onclick = () => { dia = ''; pintar(); };
 $('calNueva').onclick = () => abrirEditor(); $('calDia').onchange = $('calTipo').onchange = () => { ajustarTipo(); void comprobarPeriodo(); }; $('calDestinoTipo').onchange = () => destinos();
 $('calCerrar').onclick = () => { editor = null; $('calDialogo').close(); };
 $('calDialogo').addEventListener('cancel', e => { if (ocupado) e.preventDefault(); else editor = null; });
+alVolver(() => { if (perfil && !vista.hidden && !ocupado && !editor && !hayDialogo()) return cargar(); });
 window.addEventListener('beforeunload', e => { if (editor || ocupado) { e.preventDefault(); e.returnValue = ''; } });
