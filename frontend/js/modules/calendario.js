@@ -1,5 +1,7 @@
 import { listarActividades, guardarActividad, cancelarActividad, eliminarActividad } from '../services/calendario.js';
 import { obtenerOpcionesIntegrante } from '../services/integrantes-admin.js';
+import { obtenerEstadoCiclo } from '../services/ciclo.js';
+import { periodoDe } from '../lib/ciclo.js';
 const $ = id => document.getElementById(id);
 const fechaHoy = () => {
   const partes = new Intl.DateTimeFormat('en', { timeZone: 'America/Mexico_City', year: 'numeric', month: '2-digit', day: '2-digit' }).formatToParts(new Date());
@@ -27,7 +29,7 @@ vista.innerHTML = `
  <div id="calDestinoCampos" class="cal-form-grid" hidden><label>Convocar por<select id="calDestinoTipo"><option value="unidad">Unidad</option><option value="clase">Clase</option></select></label><label>Destinatario<select id="calDestino"></select></label></div>
  <label id="calCobroCampo" class="cal-check"><input id="calCobro" type="checkbox"> Cobrar cuota de $10 por esta reunión</label>
 
- </fieldset><p id="calError" role="alert"></p><div class="acciones"><button id="calGuardar" class="boton-principal">Guardar actividad</button><button id="calCerrar" class="boton-volver" type="button">Volver sin guardar</button></div></form></dialog>`;
+ </fieldset><p id="calPeriodo" class="aviso" role="status" hidden></p><p id="calError" role="alert"></p><div class="acciones"><button id="calGuardar" class="boton-principal">Guardar actividad</button><button id="calCerrar" class="boton-volver" type="button">Volver sin guardar</button></div></form></dialog>`;
 $('aplicacion').append(vista);
 let perfil = null, mes = fechaHoy().slice(0, 7), dia = fechaHoy(), lista = [], revision = 0, ocupado = false, editor = null;
 let opciones = { unidades: [], clases: [] };
@@ -117,7 +119,19 @@ function abrirEditor(a = null) {
   $('calNombre').value = a?.nombre || ''; $('calDia').value = a?.fecha || dia || fechaHoy(); $('calHora').value = a?.hora || '09:00';
   $('calTipo').value = a?.tipo || 'regular'; $('calFin').value = a?.fecha_fin || $('calDia').value;
   $('calDestinoTipo').value = a?.destinatario_clase ? 'clase' : 'unidad'; destinos(a?.destinatario_unidad || a?.destinatario_clase);
-  $('calCobro').checked = a?.cobra_cuota || false; $('calError').textContent = ''; ajustarTipo(); $('calDialogo').showModal();
+  $('calCobro').checked = a?.cobra_cuota || false; $('calError').textContent = ''; ajustarTipo(); $('calDialogo').showModal(); void comprobarPeriodo();
+}
+// Solo avisa: la actividad puede programarse antes de crear su periodo.
+async function comprobarPeriodo() {
+  const fecha = $('calDia').value, regular = $('calTipo').value === 'regular'; $('calPeriodo').hidden = true;
+  if (!fecha || !regular) return;
+  const estado = await obtenerEstadoCiclo().catch(() => null);
+  if (!estado || !editor || fecha !== $('calDia').value || $('calTipo').value !== 'regular') return;
+  const periodo = periodoDe(estado.periodos, fecha);
+  const texto = Number(fecha.slice(0, 4)) !== estado.anio ? `La fecha no pertenece al ciclo ${estado.anio}.`
+    : !periodo ? 'Esta fecha no tiene un periodo. Créalo en Periodos y ciclos para poder registrar puntos en la reunión.'
+    : periodo.cerrado ? `El periodo «${periodo.nombre}» está cerrado. Habrá que reabrirlo para registrar puntos en la reunión.` : '';
+  $('calPeriodo').textContent = texto; $('calPeriodo').hidden = !texto;
 }
 async function mutar(operacion, error) {
   const actual = revision; bloquear(true);
@@ -154,7 +168,7 @@ function moverMes(delta) { if (ocupado) return; const base = fechaLocal(`${mes}-
 $('calAnterior').onclick = () => moverMes(-1); $('calSiguiente').onclick = () => moverMes(1);
 $('calHoy').onclick = () => { if (ocupado) return; mes = fechaHoy().slice(0, 7); dia = fechaHoy(); void cargar(); };
 $('calTodo').onclick = () => { dia = ''; pintar(); };
-$('calNueva').onclick = () => abrirEditor(); $('calDia').onchange = ajustarTipo; $('calTipo').onchange = ajustarTipo; $('calDestinoTipo').onchange = () => destinos();
+$('calNueva').onclick = () => abrirEditor(); $('calDia').onchange = $('calTipo').onchange = () => { ajustarTipo(); void comprobarPeriodo(); }; $('calDestinoTipo').onchange = () => destinos();
 $('calCerrar').onclick = () => { editor = null; $('calDialogo').close(); };
 $('calDialogo').addEventListener('cancel', e => { if (ocupado) e.preventDefault(); else editor = null; });
 window.addEventListener('beforeunload', e => { if (editor || ocupado) { e.preventDefault(); e.returnValue = ''; } });

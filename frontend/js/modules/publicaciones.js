@@ -13,7 +13,7 @@ avisos.querySelector('button').onclick=()=>avisos.close();anuncio.querySelector(
 let usuario=null,enInicio=false,datos=[],revision=0,timer=null,anuncioId=null,cargando=false;
 function reconocimientos(p){
  const grid=node('div');grid.className='re-reconocimientos';
- for(const [clave,titulo,insignia] of [['conquistadores','Conquistador del mes','★'],['consejeros','Consejero del mes','✦'],['unidades','Unidad del mes','♜']]){
+ for(const [clave,titulo,insignia] of [['unidades','Unidad del mes','♜'],['conquistadores','Conquistador del mes','★'],['consejeros','Consejero del mes','✦']]){
   const card=node('section');card.className='re-reconocimiento';const icon=node('span',insignia);icon.className='re-insignia';icon.setAttribute('aria-hidden','true');card.append(icon,node('h3',p.anual?titulo.replace('del mes','del año'):titulo));
   const ganadores=p.ganadores?.[clave]||[];
   for(const g of ganadores){const nombre=node('strong',g.nombre);card.append(nombre);}
@@ -35,7 +35,7 @@ export async function mostrarPublicaciones(destino,seleccion=null,alTerminar=()=
   const detalle=await obtenerResultadoPublicado(actual.id);if(!bloque.isConnected)return;
   const cabecera=node('header');cabecera.className='cp-clasificacion-cabecera';const titulo=node('div');titulo.append(node('span','RESULTADOS PUBLICADOS'),node('h2',detalle.nombre));cabecera.append(titulo);
   bloque.append(cabecera,reconocimientos(detalle));
-  for(const [clave,titulo] of [['individual','Conquistadores'],['consejeros','Consejeros'],['unidades','Unidades']]){
+  for(const [clave,titulo] of [['unidades','Unidades'],['individual','Conquistadores'],['consejeros','Consejeros']]){
    bloque.append(node('h3',titulo));const filas=detalle.resultados[clave]||[];if(!filas.length){bloque.append(node('p','Sin puntos registrados.'));continue;}
    const wrap=node('div');wrap.className='cp-scroll';const tabla=node('table');tabla.className='cp-tabla';const head=node('thead'),tr=node('tr');for(const texto of ['Lugar','Nombre','Puntos']){const th=node('th',texto);th.scope='col';tr.append(th);}head.append(tr);tabla.append(head);const body=node('tbody');let puntos=null,lugar=0;
    filas.forEach((f,i)=>{if(f.puntos!==puntos)lugar=i+1;puntos=f.puntos;const fila=node('tr');fila.append(node('td',lugar),node('td',f.nombre),node('td',f.puntos));body.append(fila);});tabla.append(body);wrap.append(tabla);bloque.append(wrap);
@@ -58,7 +58,7 @@ function pintar(){
  }
  const inicio=$('inicioPublicacion');inicio.replaceChildren();
  const actual=datos.find(vigente);
- const card=node('section');card.className='re-inicio re-acceso';const icon=node('span','♜');icon.className='re-insignia';icon.setAttribute('aria-hidden','true');const texto=node('div');texto.append(node('span',actual?'RESULTADOS PUBLICADOS':'COMPETENCIA'),node('h2',actual?actual.nombre:'Clasificación'),node('p',actual?'Conoce al conquistador, consejero y unidad del mes.':'Consulta los destacados del periodo y los resultados publicados.'));const enlace=node('a',actual?'Ver resultados →':'Ver clasificación →');enlace.href=actual?'#competencia/resultados/'+actual.id:'#competencia/resultados';card.append(icon,texto,enlace);inicio.append(card);
+ const card=node('section');card.className='re-inicio re-acceso';const icon=node('span','♜');icon.className='re-insignia';icon.setAttribute('aria-hidden','true');const texto=node('div');texto.append(node('span',actual?'RESULTADOS PUBLICADOS':'COMPETENCIA'),node('h2',actual?actual.nombre:'Clasificación'),node('p',actual?'Conoce a la unidad, al conquistador y al consejero del mes.':'Consulta las unidades en competencia y los resultados publicados.'));const enlace=node('a',actual?'Ver resultados →':'Ver clasificación →');enlace.href=actual?'#competencia/resultados/'+actual.id:'#competencia/resultados';card.append(icon,texto,enlace);inicio.append(card);
 
  if(anuncio.open&&!datos.some(p=>p.id===anuncioId&&vigente(p)))anuncio.close();
 }

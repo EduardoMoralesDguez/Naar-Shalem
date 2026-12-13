@@ -2,6 +2,8 @@ import {iniciarActualizaciones} from './modules/actualizacion.js';
 import {mostrarPersonales,limpiarPersonales} from './modules/personales.js';
 import {mostrarActivacion,esActivacion} from './modules/activar-cuenta.js';
 import {mostrarPortada} from './modules/portada.js';
+import {obtenerEstadoCiclo,invalidarCiclo} from './services/ciclo.js';
+import {desvioPorCiclo} from './lib/ciclo.js';
 import {actualizarResultados,limpiarResultados} from './modules/publicaciones.js';
 import { cargarInicio } from './modules/inicio.js';
 import * as modulos from './lib/carga-modulos.js';
@@ -117,6 +119,7 @@ function limpiar() {
   limpiarPersonales();
   limpiarResultados();
   invalidarCatalogo();
+  invalidarCiclo();
   authRevision += 1;
   vistaRevision += 1;
   perfil = null;
@@ -239,6 +242,17 @@ async function renderRuta(forzar = false) {
 
   actualizarResultados(perfil.id_usuario,ruta==='inicio');
   try {
+    if (navigator.onLine && /^(calendario|organizacion|competencia|administracion)/.test(ruta)) {
+      // Sin respuesta no se bloquea la navegación: el servidor valida cada operación.
+      const desvio = desvioPorCiclo(ruta, await obtenerEstadoCiclo().catch(() => null), admin());
+      if (actual !== vistaRevision || !perfil) return;
+      if (desvio) {
+        history.replaceState(null, '', `#${desvio.ruta}`);
+        await renderRuta(true);
+        if (rutaActual === desvio.ruta && perfil) aviso(desvio.texto);
+        return;
+      }
+    }
     if (ruta === 'inicio') {
 
       void cargarInicio(perfil, () => actual === vistaRevision && !!perfil);
@@ -607,6 +621,6 @@ window.addEventListener('online', async () => {
   await aplicarSesion(data.session, true);
 });
 
-window.addEventListener('ciclo-creado',async()=>{const rev=authRevision;try{const lista=await obtenerUsuarios(true);if(rev!==authRevision||!perfil)return;usuarios=lista;cuenta();}catch{/* El ciclo ya se creó; el directorio se puede actualizar al volver a entrar. */}});
+window.addEventListener('ciclo-creado',async()=>{invalidarCiclo();aviso('');const rev=authRevision;try{const lista=await obtenerUsuarios(true);if(rev!==authRevision||!perfil)return;usuarios=lista;cuenta();}catch{/* El ciclo ya se creó; el directorio se puede actualizar al volver a entrar. */}});
 
 window.addEventListener('solicitud-aceptada',()=>{invalidarCatalogo();const rev=authRevision;void obtenerUsuarios(true).then(lista=>{if(rev===authRevision&&perfil){usuarios=lista;cuenta();}}).catch(()=>{});});

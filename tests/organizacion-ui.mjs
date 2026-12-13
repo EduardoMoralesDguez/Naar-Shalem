@@ -65,7 +65,7 @@ export async function verificarAsistenciaCuenta(id){if(!navigator.onLine)throw n
 export async function obtenerBitacoraAsistencias(){return [];}
 export async function enviarAsistencia(o){if(!navigator.onLine)throw new Error('Offline');f.ops ||= [];if(f.ops.includes(o.id))return;await actuarReunion({id:o.reunion,version:o.version},o.accion,o.datos);f.ops.push(o.id);if(f.respuestaPerdida){f.respuestaPerdida=false;throw new Error('Respuesta perdida');}}
 `;
-const mocks={'/js/services/asistencias.js':attendance,'/js/lib/supabase.js':lib,'/js/services/auth.js':auth,'/js/services/catalogo.js':catalogo,'/js/services/integrantes-admin.js':admin};
+const mocks={'/js/services/ciclo.js':`export function invalidarCiclo(){}export async function obtenerEstadoCiclo(){return {situacion:'vigente',finalizado:true,anio:2026,anio_actual:2026,hoy:'2026-10-16',periodos:[]};}`,'/js/services/asistencias.js':attendance,'/js/lib/supabase.js':lib,'/js/services/auth.js':auth,'/js/services/catalogo.js':catalogo,'/js/services/integrantes-admin.js':admin};
 
 
 mocks['/js/services/organizacion.js']=`

@@ -21,3 +21,8 @@
 .cp-guardar.cp-guardado { background:#7679bd; box-shadow:none; }
 .cu-embebido > .sobre-titulo,.cu-embebido > h1,.cu-embebido > h2,.cu-embebido > nav,.cu-embebido > .cu-herramientas,.cu-embebido #cuPreparacion { display:none; }
 .cu-embebido > .cu-estado:has(#cuEstado:empty) { display:none; }
+
+/* Competencia por periodo: unidades primero y suma anual. */
+.cp-filtro-periodo{justify-content:flex-start;margin-bottom:1rem}.cp-filtro-periodo .cp-selector{display:grid;gap:.4rem;min-width:min(100%,280px)}
+.cp-unidades-periodo{margin-bottom:2rem}.cp-unidades-periodo ul{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:.7rem;padding:0;margin:1rem 0 0;list-style:none}.cp-unidades-periodo li{padding:1rem;border:1px solid var(--color-borde);background:#f8fafc;font-weight:650;overflow-wrap:anywhere}
+.pe-botones{display:flex;gap:10px;flex-wrap:wrap}.pe-meses{display:flex;gap:10px;align-items:flex-start;margin:18px 0;text-align:left}.pe-meses input{width:auto;margin-top:3px}.pe-meses small{display:block;margin-top:5px;line-height:1.5;color:var(--color-suave);font-weight:400}

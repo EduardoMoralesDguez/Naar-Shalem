@@ -33,6 +33,8 @@ export async function database() {
 export async function historical(hasta = Infinity) {
   const db = await database();
   await db.exec(sql('schema.sql'));
+  // El ciclo semilla es 2026; las pruebas necesitan el año vigente en cualquier fecha.
+  await db.exec("UPDATE ciclos SET anio=extract(year FROM now() AT TIME ZONE 'America/Mexico_City') WHERE es_activo");
   // 002 exige una directiva vinculada. Estos fixtures NO se exportan al maestro.
   await db.exec(`
     INSERT INTO usuarios(id_usuario,id_ciclo,nombres,apellido,rol)

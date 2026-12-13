@@ -73,3 +73,11 @@ body:has(#inicio:not([hidden])) .ruta { display:none; }
 @media(max-width:900px) { body:has(#aplicacion:not([hidden])) .portal-cabecera { margin-left:0; min-height:76px; padding:12px 16px; } .inicio-indicadores { grid-template-columns:repeat(2,minmax(0,1fr)); } .inicio-indicadores .inicio-estado { grid-column:1/-1; min-height:60px; } .inicio-indicadores > div { min-height:100px; border-bottom:1px solid var(--color-borde); } .inicio-columnas { grid-template-columns:1fr; } .inicio-secundario { grid-template-columns:1fr 1fr; align-items:start; } }
 @media(max-width:580px) { .inicio-bienvenida { align-items:flex-start; flex-direction:column; gap:20px; } .inicio-secundario { grid-template-columns:1fr; } .inicio-panel header { padding:24px 18px 18px; gap:10px; } .inicio-panel header a { font-size:11px; } .inicio-agenda { padding:0 18px; } .inicio-actividad { gap:12px; } .inicio-tipo { display:none; } .portal-cabecera .marca { display:none; } .cabecera-derecha { gap:10px; } .cuenta strong { max-width:150px; font-size:12px; } }
 .panel-lateral nav svg,.inicio-icono svg { width:23px; height:23px; flex-shrink:0; }
+
+/* Aviso prioritario: el ciclo anual debe abrirse para operar el club. */
+.inicio-ciclo { display:flex; align-items:center; justify-content:space-between; gap:24px; margin-bottom:24px; padding:24px; background:#fff7df; border:1px solid #efd28b; border-left:5px solid #e5ad16; }
+.inicio-ciclo[hidden] { display:none; }
+#inicio .inicio-ciclo h2 { margin:0; font-size:20px; }
+.inicio-ciclo p { margin:8px 0 0; font-size:14px; line-height:1.6; color:#5f6b80; }
+.inicio-estado[data-alerta=true] .inicio-punto { background:#c98a00; box-shadow:0 0 0 6px #fbeec8; }
+@media(max-width:580px) { .inicio-ciclo { align-items:stretch; flex-direction:column; gap:18px; } .inicio-ciclo .inicio-nueva { justify-content:center; } }

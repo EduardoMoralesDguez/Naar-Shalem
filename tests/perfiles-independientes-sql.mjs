@@ -24,14 +24,15 @@ try {
  await run("select admin_guardar_perfil($1,$2,'Nuevo nombre','Integrante','conquistador',null,null,null,null)",[id,u.version_perfil]);
  const guardar=(a,d)=>run('select organizacion_guardar($1,$2)',[a,JSON.stringify(d)]);
  await assert.rejects(guardar('inscribir',{id_ciclo:null,id,version:1}),/Crea primero un ciclo/);
- await guardar('ciclo',{id_ciclo:null,anio:2026,integrantes:[id]});
+ const {anio}=await one("select extract(year from now() at time zone 'America/Mexico_City')::int anio");
+ await guardar('ciclo',{id_ciclo:null,anio,integrantes:[id]});
  panel=(await one('select organizacion_panel() p')).p;const ciclo=panel.id_ciclo;
  assert.ok(ciclo);assert.equal(panel.integrantes.length,1);assert.equal(panel.integrantes[0].id_usuario,id);
  assert.equal((await one('select id_ciclo from usuarios where id_usuario=$1',[excluded])).id_ciclo,null,'No asigna el ciclo a los no seleccionados');
  assert.equal((await one('select id_ciclo from usuarios where id_usuario=$1',[id])).id_ciclo,ciclo);
  const fresh=crypto.randomUUID();await create(fresh);assert.equal((await one('select id_ciclo from usuarios where id_usuario=$1',[fresh])).id_ciclo,null,'Crear perfil con ciclo vigente tampoco inscribe');
  u=await one('select * from usuarios where id_usuario=$1',[excluded]);
- await guardar('inscribir',{id_ciclo:ciclo,id:excluded,version:u.version_perfil,fecha:'2026-11-15'});
+ await guardar('inscribir',{id_ciclo:ciclo,id:excluded,version:u.version_perfil,fecha:`${anio}-01-15`});
  assert.equal((await one('select id_ciclo from usuarios where id_usuario=$1',[excluded])).id_ciclo,ciclo);
  await db.exec('RESET ROLE');
  assert.equal((await one('select count(*)::int n from privado.inscripciones where id_usuario=$1',[fresh])).n,0);
@@ -39,6 +40,6 @@ try {
  await run("select set_config('request.jwt.claim.sub',$1,false)",[fresh]);await db.exec('SET ROLE authenticated');
  assert.equal((await one('select * from mi_perfil()')).id_usuario,fresh);
  await assert.rejects(create(crypto.randomUUID()),e=>e.code==='42501');
- await assert.rejects(guardar('ciclo',{id_ciclo:ciclo,anio:2027,integrantes:[]}),e=>e.code==='42501');
+ await assert.rejects(guardar('ciclo',{id_ciclo:ciclo,anio:anio+1,integrantes:[]}),e=>e.code==='42501');
  console.log('Perfiles independientes OK: sin ciclos, acceso, alta/edición, primer ciclo, selección, inscripción explícita y permisos.');
 } catch(e){console.error(e.message,e.where);process.exitCode=1;} finally {await db.close();}

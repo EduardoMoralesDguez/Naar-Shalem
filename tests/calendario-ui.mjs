@@ -74,6 +74,7 @@ export async function eliminarActividad(a){f.actividades.find(x=>x.id===a.id).el
 
 `;
 mocks['/js/services/calendario.js']=calendarMock;
+mocks['/js/services/ciclo.js']=`export function invalidarCiclo(){}export async function obtenerEstadoCiclo(){const hoy=new Intl.DateTimeFormat('en-CA',{timeZone:'America/Mexico_City'}).format(new Date()),anio=Number(hoy.slice(0,4));return {situacion:'vigente',finalizado:false,id_ciclo:'ciclo',anio,anio_actual:anio,hoy,periodos:window.fixture.periodos||[]};}`;
 
 const server=http.createServer((req,res)=>{
  let url=new URL(req.url,'http://localhost').pathname;
@@ -158,6 +159,10 @@ for(const tipo of ['practica','parcial','evento']) {
 await evaluate("document.getElementById('calSiguiente').click()");
 await waitFor("document.getElementById('calAgenda').textContent.includes('Aviso evento')&&!document.getElementById('calNueva').disabled");
 assert.ok(await evaluate("document.querySelector('#calDias button').textContent.includes('actividad')"));
+// Una reunión regular sin periodo se avisa, sin impedir programarla.
+await evaluate("document.getElementById('calNueva').click()");await waitFor("!document.getElementById('calPeriodo').hidden&&document.getElementById('calPeriodo').textContent.includes('no tiene un periodo')");await shot('calendario-sin-periodo');
+await evaluate("{const a=document.getElementById('calDia').value.slice(0,4);fixture.periodos=[{id:'p',nombre:'Año',desde:a+'-01-01',hasta:a+'-12-31',cerrado:false}];document.getElementById('calDia').dispatchEvent(new Event('change'));}");await waitFor("document.getElementById('calPeriodo').hidden");
+await evaluate("document.getElementById('calDialogo').close()");
 // Cobro habilitado en lunes (y no solo domingo).
 await evaluate("document.getElementById('calNueva').click();document.getElementById('calNombre').value='Reunión lunes';const lunesPrueba=new Date(document.getElementById('calDia').value+'T12:00:00');lunesPrueba.setDate(lunesPrueba.getDate()+(8-lunesPrueba.getDay())%7);document.getElementById('calDia').value=lunesPrueba.getFullYear()+'-'+String(lunesPrueba.getMonth()+1).padStart(2,'0')+'-'+String(lunesPrueba.getDate()).padStart(2,'0');document.getElementById('calDia').dispatchEvent(new Event('change'))");
 assert.equal(await evaluate("document.getElementById('calCobro').disabled"),false);

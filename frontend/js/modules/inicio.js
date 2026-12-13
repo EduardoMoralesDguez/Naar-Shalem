@@ -1,9 +1,20 @@
 import { listarActividades } from '../services/calendario.js';
 import { obtenerOrganizacion } from '../services/organizacion.js';
+import { obtenerEstadoCiclo } from '../services/ciclo.js';
+import { avisoCiclo } from '../lib/ciclo.js';
 const $ = id => document.getElementById(id);
 const fecha = valor => new Date(`${valor}T12:00:00`);
 const nodo = (tag, texto, clase) => { const el = document.createElement(tag); el.textContent = texto; if (clase) el.className = clase; return el; };
 const tipos = {regular:'Reunión', practica:'Práctica', parcial:'Reunión parcial', evento:'Evento'};
+function pintarCiclo(estado, admin) {
+  const aviso = avisoCiclo(estado, admin);
+  $('inicioCiclo').hidden = !aviso;
+  if (!aviso) return;
+  $('inicioCicloTitulo').textContent = aviso.titulo;
+  $('inicioCicloTexto').textContent = aviso.texto;
+  $('inicioCicloEnlace').textContent = aviso.enlace || '';
+  $('inicioCicloEnlace').hidden = !aviso.enlace;
+}
 export async function cargarInicio(perfil, vigente) {
   const partes = new Intl.DateTimeFormat('en', {timeZone:'America/Mexico_City',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(new Date());
   const hoy = ['year','month','day'].map(t => partes.find(p => p.type === t).value).join('-');
@@ -17,6 +28,8 @@ export async function cargarInicio(perfil, vigente) {
   $('inicioPuntos').hidden = !captura;
   for (const id of ['inicioIntegrantes','inicioAsistencia','inicioUnidades','inicioProxima']) $(id).textContent = '—';
   $('inicioEstado').textContent = navigator.onLine ? 'Portal del club' : 'Sin conexión';
+  $('inicioEstado').parentElement.dataset.alerta = 'false';
+  $('inicioCiclo').hidden = true;
   $('inicioDescripcion').textContent = 'Este es el estado general del club.';
   $('inicioAgenda').textContent = 'Cargando actividades…';
   $('inicioAvisoTitulo').textContent = 'Información del club';
@@ -25,8 +38,16 @@ export async function cargarInicio(perfil, vigente) {
   $('inicioAvisoEnlace').textContent = 'Ver calendario →';
   if (!navigator.onLine) { $('inicioAgenda').textContent = 'Conéctate para consultar las próximas actividades.'; return; }
   const hasta = `${Number(hoy.slice(0,4)) + 1}${hoy.slice(4)}`;
+  const consultaCiclo = obtenerEstadoCiclo().catch(() => null);
   await Promise.allSettled([
-    obtenerOrganizacion().then(panel => {
+    consultaCiclo.then(estado => {
+      if (!vigente() || !estado) return;
+      pintarCiclo(estado, admin);
+      if (estado.situacion === 'vigente') return;
+      $('inicioNueva').hidden = true;
+      if (estado.situacion === 'sin_ciclo') $('inicioPuntos').hidden = true;
+    }),
+    Promise.all([obtenerOrganizacion(), consultaCiclo]).then(([panel, estadoCiclo]) => {
       if (!vigente()) return;
       const activos = panel.integrantes.filter(u => u.activo);
       $('inicioIntegrantes').textContent = activos.length;
@@ -37,7 +58,10 @@ export async function cargarInicio(perfil, vigente) {
       $('inicioAsistencia').title = 'Asistencias y justificados de las unidades en reuniones cerradas del ciclo.';
       const ciclo = panel.ciclos.find(c => c.id_ciclo === panel.id_ciclo);
       if (ciclo) $('inicioDescripcion').textContent = `Este es el estado general del club para el ciclo ${ciclo.anio}.`;
-      $('inicioEstado').textContent = panel.vigente ? 'Club en actividad' : 'Ciclo finalizado';
+      const vencido = estadoCiclo?.situacion === 'vencido';
+      $('inicioEstado').textContent = !panel.id_ciclo ? 'Sin ciclo abierto' : vencido ? `Ciclo ${estadoCiclo.anio} terminado` : panel.vigente ? 'Club en actividad' : 'Ciclo finalizado';
+      $('inicioEstado').parentElement.dataset.alerta = String(!panel.id_ciclo || vencido);
+      if (!panel.id_ciclo) return;
       const pendientes = activos.filter(u => !u.id_unidad && u.rol !== 'directiva').length;
       if (admin && pendientes) {
         $('inicioAvisoTitulo').textContent = 'Asignación de unidades';
