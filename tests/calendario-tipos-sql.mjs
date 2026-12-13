@@ -1,3 +1,4 @@
+import './lib/reloj.mjs';
 import { PGlite } from '@electric-sql/pglite';
 import { readFileSync } from 'node:fs';
 import assert from 'node:assert/strict';

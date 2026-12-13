@@ -1,0 +1,96 @@
+# Naar-Shalem
+
+Portal y página pública del Club de Conquistadores Naar-Shalem. Maneja datos personales de menores: la privacidad y los permisos pesan más que la comodidad. Código, interfaz, SQL y documentos se escriben en español.
+
+## Arquitectura
+
+- **Frontend:** HTML, CSS y JavaScript (módulos ES) estáticos en `frontend/`. Sin framework, TypeScript ni bundler. El "build" solo genera el service worker.
+- **Backend:** Supabase (Auth, PostgreSQL con RLS, Storage). La lógica de negocio y los permisos viven en funciones SQL, llamadas por RPC.
+- **Edge Function:** `supabase/functions/invitar-integrante` envía invitaciones; es el único lugar que usa la clave `service_role`.
+- **Publicación:** Vercel sirve `frontend/` según `vercel.json`. Ni Git ni Vercel ejecutan SQL o despliegan la Edge Function.
+
+| Ruta | Contenido |
+| --- | --- |
+| `frontend/js/app.js` | Sesión, rutas hash (`#competencia/puntaje`…) y control de acceso a vistas |
+| `frontend/js/modules/` | Vistas; los módulos grandes se importan al abrirse (`lib/carga-modulos.js`) |
+| `frontend/js/services/` | RPC, consultas, fotos y colas offline |
+| `frontend/js/lib/` | Cliente Supabase único, `crearRpc`, DOM, IndexedDB (`cuotas-local.js`) |
+| `frontend/css/` | `base.css` (colores, botones, campos, tablas), `portal.css` (pantallas), `publica.css`, `actualizacion.css` |
+| `database/migrations/` | Migraciones 001–037, la fuente de verdad del SQL |
+| `supabase/schema.sql` | Instalador **generado** para bases nuevas |
+| `database/admin/`, `database/maintenance/` | Scripts manuales; varios borran datos |
+
+## Comandos
+
+```bash
+npm ci
+npm run build          # regenera frontend/sw.js; ejecutar tras cambiar el frontend
+npm run check          # sintaxis, imports y assets
+npm test               # SQL en PGlite, RPC y Edge Function simulada; se detiene en la primera falla
+npm run test:ui        # Chrome/Edge/Chromium por CDP; CHROMIUM_PATH para elegir ejecutable
+npm run test:schema    # equivalencia entre schema.sql y las migraciones
+npm run db:consolidar  # regenera supabase/schema.sql
+python -m http.server 8080 --directory frontend
+```
+
+Una sola suite: `node tests/<nombre>.mjs`. Las pruebas usan bases efímeras y servicios simulados; nunca tocan el Supabase real, así que tampoco certifican correo, Storage, Vercel ni teléfonos.
+
+`scripts/lib/database.mjs` ajusta el ciclo de prueba al año vigente. Las pruebas que necesitan semanas pasadas y futuras del mismo año importan `tests/lib/reloj.mjs`, que fija la fecha.
+
+## Reglas al cambiar código
+
+- **SQL:** crear una migración nueva numerada; no editar las ya aplicadas. Después: `db:consolidar`, `test:schema` y agregar la suite a `npm test`.
+- **No editar a mano** `supabase/schema.sql` ni `frontend/sw.js`.
+- **No ejecutar** `supabase/schema.sql` sobre una base existente, ni los scripts de limpieza o reinicio sin petición expresa y respaldo.
+- Orden de publicación: primero la migración en Supabase, después el frontend. Comprobar con `SELECT version FROM privado.migraciones ORDER BY version;`.
+- Las RPC validan sesión, rol, unidad y versión en el servidor. Ocultar un botón no es un permiso. Seguir el patrón `SECURITY DEFINER SET search_path=''`, con `REVOKE` y `GRANT` explícitos.
+- Supabase rechaza `UPDATE` sin `WHERE` (motivo de la migración 036).
+- Las escrituras offline usan UUID estable, versión y época. Conservarlos: evitan duplicar cobros.
+- Pintar datos de usuarios con `textContent` / `crearNodo`, no con `innerHTML`.
+- Los módulos exponen `reiniciar…` y `puedeSalir…`; registrar ambos en `carga-modulos.js` y `app.js`. Una vista nueva también requiere su ruta en la expresión regular de `renderRuta`.
+- Pantallas sin datos: `vacio()` de `lib/vacio.js`, con la acción que lo resuelve. Errores: `mensajeError()` de `lib/errores.js`; nunca mostrar `error.message` directo.
+- No hay botones «Actualizar»: `alVolver()` de `lib/recarga.js` recarga al recuperar la conexión o regresar a la app, sin interrumpir capturas ni diálogos. Cuotas y Competencia reintentan lo pendiente cada 30 s.
+- Los avisos enlazan a donde se resuelven: `#periodos/ciclo`, `#periodos/AAAA-MM-DD`, `#calendario/AAAA-MM-DD`, `#administracion/asignaciones/(sin-unidad|sin-inscripcion|<id>)`.
+- `frontend/js/config.js` solo contiene valores públicos. Vercel no inyecta variables ahí.
+- `frontend/novedades.json` tiene el texto del aviso de actualización (1–4 frases breves).
+- Al cambiar el aviso de privacidad, actualizar a la vez `PRIVACIDAD_VERSION` en `portada.js` y la política de inserción SQL; si difieren, se rechazan las solicitudes.
+- Conservar identidad: azul `#292C98`, oro `#FFCA00`, rojo `#FF1A10`, blanco, "Siervo de Dios".
+
+## Reglas de negocio esenciales
+
+- Roles: `directiva`, `consejero`, `capitan`, `conquistador`. `subcapitan` es legado (024). Máximo dos capitanes activos por unidad.
+- Perfil, cuenta Auth e inscripción al ciclo son tres cosas independientes.
+- Clase y unidad son asignaciones independientes. Un año equivale a un ciclo; los periodos no se superponen y toda captura necesita un periodo abierto.
+- Solo Directiva captura asistencia, criterios y extras. El capitán cobra y justifica a su unidad, el mismo día y con conexión.
+- Cuota de $10 por actividad con cobro, guardada en centavos. Ingreso y aplicación a un cargo son registros distintos.
+- Orden anual: abrir ciclo → crear periodos → competir → cerrar el año (037). Sin ciclo, `lib/ciclo.js` desvía la navegación; un ciclo nuevo solo puede ser del año actual o el siguiente.
+- La competencia es entre unidades y por periodo; el año es la suma. Con el periodo abierto, solo Directiva ve puntos y lugares.
+- Semana domingo–sábado; fechas en `America/Mexico_City`.
+- Datos personales y de salud: Directiva edita todo; el capitán consulta los de su unidad. Consejeros y el propio titular no tienen acceso (035).
+- Los resultados de periodo se publican 72 horas; el anual permanece mientras el ciclo no se reabra.
+
+## Estado (12 de diciembre de 2026)
+
+**Funciona en pruebas locales:** portada y solicitudes de ingreso, directorio de Directiva, integrantes, invitaciones de cuenta, unidades, clases, ciclo anual obligatorio y periodos, calendario, asistencia, cuotas y abonos, competencia por periodo, publicaciones con campana, captura offline de Directiva y aviso de nueva versión.
+
+**Parcial:**
+- Especialidades: se ven las insignias, pero no hay forma de otorgarlas.
+- Archivo histórico: hay periodos e inscripciones por año; faltan asistencia y cuotas de años anteriores.
+- Expediente: `alergias` y `contacto_emergencia` existen en la base sin pantalla ni RPC; falta historial de clases.
+- Cuentas: el reenvío de la invitación desaparece cuando la cuenta queda vinculada; desde ahí se usa «Olvidé mi contraseña» (`#recuperar`), que depende del SMTP de Supabase.
+- Offline: sin envío con la aplicación cerrada.
+
+**Sin implementar:** cuadernillos, tareas y consejero de clase; otorgamiento de especialidades, en curso e impartidas; biblioteca; retos; turnos de programa, su recorrido y recordatorios; notificaciones push; mapa de domicilios.
+
+**Sin verificar:** migraciones aplicadas en el Supabase real, Edge Function y SMTP, RLS alojado, velocidad en 3G/4G, instalación en iOS/Android.
+
+## Documentos
+
+- `docs/AUDITORIA.md`: matriz de requisitos (RF/RNF/CU/LEV). Es del 3–5 de noviembre; no refleja 025–037.
+- `docs/OPERACION.md`: reglas de negocio detalladas (escrito para 001–024).
+- `docs/PERIODOS_E_INSCRIPCIONES.md` (026–030 y 037), `docs/PORTADA_PUBLICA.md` (031–032), `docs/DATOS_Y_CUENTAS.md` (033–035): prevalecen sobre los anteriores en sus temas.
+- `docs/ACTUALIZAR_Y_PUBLICAR.md`: publicación; lo vigente está arriba y lo histórico abajo.
+- `docs/PRUEBAS_MANUALES.md`: casos por rol, escritos para 024.
+- `README.md`: instalación. Sus menciones a "025" y a la preinscripción pendiente están desactualizadas.
+
+Los documentos se contradicen en algunos números de migración. Ante la duda, mandan las migraciones y el código.

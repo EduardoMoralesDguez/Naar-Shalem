@@ -1,3 +1,4 @@
+import './lib/reloj.mjs';
 import assert from 'node:assert/strict';
 import {historical,sql} from '../scripts/lib/database.mjs';
 const db=await historical(25);

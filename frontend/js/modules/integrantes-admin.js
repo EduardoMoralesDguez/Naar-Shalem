@@ -13,6 +13,7 @@ import {
 } from '../services/fotos.js';
 
 import { mostrarFoto } from './usuarios.js';
+import { mensajeError } from '../lib/errores.js';
 
 const $ = id => document.getElementById(id);
 const form = $('adminFormulario');
@@ -25,16 +26,14 @@ let guardando = false;
 let alGuardar = null;
 
 function mostrarError(error) {
-  console.error(error);
-  $('adminError').textContent =
-    error.message || 'No se pudo completar la operación.';
+  $('adminError').textContent = mensajeError(error);
   $('adminError').hidden = false;
 }
 
 export function puedeSalir() {
   return !guardando && (
     !sucio ||
-    confirm('Tienes cambios sin guardar. ¿Quieres descartarlos?')
+    confirm('¿Salir sin guardar los cambios?')
   );
 }
 
@@ -61,10 +60,10 @@ export async function abrirEditor(id, callback) {
     ? 'Editar integrante'
     : 'Registrar integrante';
 
-  $('adminEstado').textContent = 'Cargando formulario…';
+  $('adminEstado').textContent = 'Cargando…';
   $('adminCampos').disabled = true;
   $('adminGuardar').disabled = true;
-  $('cancelarEdicion').href = id ? `#perfil/${id}` : '#integrantes';
+  $('cancelarEdicion').href = id ? `#perfil/${id}` : '#consultar';
 
   try {
     const [opciones, usuario] = await Promise.all([
@@ -76,7 +75,7 @@ export async function abrirEditor(id, callback) {
 
     if (usuario && !usuario.es_activo) {
       throw new Error(
-        'Reactiva al integrante antes de editar su perfil.'
+        'Reactiva al integrante para editar su perfil.'
       );
     }
 
@@ -202,13 +201,13 @@ form.addEventListener('submit', async evento => {
     guardando = false;
     registro = null;
 
-    $('adminEstado').textContent = 'Perfil guardado. La inscripción al ciclo se administra en Administración → Asignaciones.';
+    $('adminEstado').textContent = 'Guardado.';
 
     try {
       await alGuardar(id);
     } catch {
       mostrarError(new Error(
-        'El perfil se guardó. Recarga la página para actualizar el directorio.'
+        'El integrante se guardó, pero no se pudo abrir su perfil.'
       ));
     }
   } catch (error) {
@@ -218,7 +217,7 @@ form.addEventListener('submit', async evento => {
       guardando = false;
       $('adminCampos').disabled = !registro;
       $('adminGuardar').disabled = !registro;
-      $('adminGuardar').textContent = 'Guardar integrante';
+      $('adminGuardar').textContent = 'Guardar';
     }
   }
 });

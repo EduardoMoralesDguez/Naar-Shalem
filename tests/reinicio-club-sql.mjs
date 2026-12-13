@@ -19,16 +19,17 @@ try{
  }
  await db.exec('set role authenticated');
  const id='d0000000-0000-4000-8000-000000000004';
- await db.query("select organizacion_guardar('ciclo',$1)",[{id_ciclo:null,anio:2025,integrantes:[id]}]);
+ const anio=(await db.query("select extract(year from now() at time zone 'America/Mexico_City')::int anio")).rows[0].anio;
+ await db.query("select organizacion_guardar('ciclo',$1)",[{id_ciclo:null,anio,integrantes:[id]}]);
  await db.exec('reset role');
  const ciclo=(await db.query('select id_ciclo from ciclos where es_activo')).rows[0].id_ciclo;
  assert.equal((await db.query('select count(*)::int n from privado.inscripciones where id_ciclo=$1',[ciclo])).rows[0].n,1);
  const anterior=(await db.query('select * from privado.inscripciones where id_ciclo=$1',[ciclo])).rows;
- await db.query("insert into privado.competencia_finales(id_ciclo,desde,hasta,detalle) values($1,'2025-01-01','2025-12-31','[]')",[ciclo]);
+ await db.query("insert into privado.competencia_finales(id_ciclo,desde,hasta,detalle) values($1,make_date($2,1,1),make_date($2,12,31),'[]')",[ciclo,anio]);
  await db.exec('set role authenticated');
- await db.query("select organizacion_guardar('ciclo',$1)",[{id_ciclo:ciclo,anio:2026,integrantes:[]}]);
+ await db.query("select organizacion_guardar('ciclo',$1)",[{id_ciclo:ciclo,anio:anio+1,integrantes:[]}]);
  await db.exec('reset role');
- assert.equal((await db.query('select anio from ciclos where es_activo')).rows[0].anio,2026);
+ assert.equal((await db.query('select anio from ciclos where es_activo')).rows[0].anio,anio+1);
  assert.equal((await db.query('select id_ciclo from usuarios where id_usuario=$1',[id])).rows[0].id_ciclo,null);
  assert.deepEqual((await db.query('select * from privado.inscripciones where id_ciclo=$1',[ciclo])).rows,anterior);
  console.log('Reinicio OK: no elimina tablas ni Auth; conserva Ezequiel Directiva sin ciclo.');

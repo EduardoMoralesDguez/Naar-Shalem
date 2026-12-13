@@ -72,11 +72,11 @@ export async function obtenerCompetencia(reunion=null,desde=null,hasta=null,secc
 if(!p.admin){p.criterios=[];p.resultados.individual=[];p.anual=null;if(p.captura){p.captura.cerrada=true;p.captura.solo_lectura=true;p.captura.integrantes=p.captura.integrantes.filter(u=>u.id_unidad===f.users[f.actor].unidad);}}
 p.destacados_anual={destacados:p.resultados.destacados};p.destacados_periodo={destacados:p.resultados.destacados};p.periodo_actual=f.sinPeriodoActual?null:{nombre:'Octubre',desde:'2026-10-01',hasta:'2026-10-31',cerrado:!!f.periodoActualCerrado};if(f.sinPeriodo)p.periodo_captura=null;
 p.publicacion=f.cp.cortes.length||p.ciclo_finalizado?{nombre:p.ciclo_finalizado?'Ciclo 2026':'Octubre',desde:p.desde,hasta:p.hasta,anual:!!p.ciclo_finalizado,publicado_hasta:f.publicacionHasta||new Date(Date.now()+86400000).toISOString()}:null;
-if(p.publicacion)p.publicados={unidades:p.resultados.unidades,top_ordenado:[{id_usuario:f.users[1].id_usuario,nombre:'Ana Pérez',puntos:20}],consejeros:[{id_usuario:f.users[3].id_usuario,nombre:'Laura Mendoza',puntos:15}]};return p;}
+if(p.publicacion)p.publicados={unidades:p.resultados.unidades,top_ordenado:[{id_usuario:f.users[1].id_usuario,nombre:'Ana Pérez',puntos:20}],consejeros:[{id_usuario:f.users[3].id_usuario,nombre:'Laura Mendoza',puntos:15}]};if(f.porPeriodo){p.periodos_ciclo=[{id:'sep',nombre:'Septiembre',desde:'2026-09-01',hasta:'2026-09-30',cerrado:true},{id:'oct',nombre:'Octubre',desde:'2026-10-01',hasta:'2026-10-31',cerrado:false},{id:'nov',nombre:'Noviembre',desde:'2026-11-01',hasta:'2026-11-30',cerrado:false}];p.unidades_compiten=['Diamante','Zafiro'];p.ciclo_finalizado=false;if(p.admin)p.resumen_anual=[{id:'z',nombre:'Zafiro',total:230,periodos:{sep:100,oct:130}},{id:'u',nombre:'Diamante',total:210,periodos:{sep:120,oct:90}}];}return p;}
 export async function guardarCompetencia(id,accion,datos){f.intentos ||= [];f.intentos.push({id,accion,datos});if(f.fallar){f.fallar=false;throw new Error('Sin confirmación');}if(f.actor!==0)throw new Error('Solo directiva');f.ultimaOperacion={id,accion,datos};if(['captura','unidad_integrada'].includes(accion)&&datos.version_reunion!==f.meeting.version)throw {code:'40001',message:'Cambió el pase'};if(['captura','unidad_integrada'].includes(accion)){f.captura.version++;for(const u of f.captura.integrantes)u.cumplidos=datos.integrantes.find(i=>i.id_usuario===u.id_usuario)?.cumplidos||u.cumplidos;f.captura.extras=datos.extras;f.cp.reuniones[0].guardada=true;if(accion==='unidad_integrada'){f.captura.unidades_guardadas=[...new Set([...(f.captura.unidades_guardadas||[]),datos.unidad])];for(const a of datos.asistencias)f.captura.integrantes.find(u=>u.id_usuario===a.id_usuario).asistencia=a.estado;f.meeting.version++;for(const pago of datos.pagos){f.cp.finanzas.ingresos.push(pago);f.cp.finanzas.integrantes.find(u=>u.id_usuario===pago.id_usuario).version++;f.cp.finanzas.cargos.find(u=>u.id_usuario===pago.id_usuario).pagado+=pago.importe;}}}if(accion==='cerrar_integrada'||accion==='cerrar_puntajes'||accion==='reabrir_puntajes'){f.captura.puntaje_cerrado=accion!=='reabrir_puntajes';f.captura.version++;f.cp.reuniones[0].puntaje_cerrado=f.captura.puntaje_cerrado;}if(accion==='criterios'){for(const k of datos.criterios){let v=f.cp.criterios.find(c=>c.id===k.id);if(v)Object.assign(v,k);else f.cp.criterios.push({...k,id:'nuevo',fuente:'manual'});}f.cp.version_config++;}if(accion==='finalizar_ciclo'){f.cp.ciclo_finalizado=true;f.captura.cerrada=true;}if(accion==='reabrir_ciclo'){f.cp.ciclo_finalizado=false;f.captura.cerrada=false;f.cp.cortes=[];}if(accion==='reabrir_corte'){f.cp.cortes=[];f.cp.periodos[0].corte=null;f.captura.cerrada=false;}if(accion==='periodo')f.cp.periodos.push({...datos,id:'periodo',corte:null});if(accion==='finalizar'){f.cp.periodos[0].corte='corte';f.cp.cortes.push({...f.cp.periodos[0],id:'corte'});f.captura.cerrada=true;}}
 `;
 const periodosMock=`const f=window.fixture;
-export async function obtenerPeriodosCiclo(id){const p=structuredClone(f.cp);p.vigente=id!=='anterior';p.id_ciclo=id||'ciclo';p.anio=p.vigente?2026:2025;p.ciclos=[{id_ciclo:'ciclo',anio:2026,es_activo:true},{id_ciclo:'anterior',anio:2025,es_activo:false}];p.integrantes=(p.vigente?f.users.slice(0,2):f.users.slice(2,3)).map(u=>({id_usuario:u.id_usuario,nombre:u.nombres+' '+u.apellido,rol:u.rol,activo:true,inscrito:true,fecha_incorporacion:p.anio+'-01-01',unidad:p.vigente?'Diamante':'Unidad histórica',clase:'Amigo'}));p.catalogo_integrantes=f.users.map(u=>({id_usuario:u.id_usuario,nombre:u.nombres+' '+u.apellido,activo_club:true}));if(!p.vigente)p.periodos=[];return p;}
+export async function obtenerPeriodosCiclo(id){const p=structuredClone(f.cp);p.vigente=id!=='anterior';p.id_ciclo=id||'ciclo';p.anio=p.vigente?2026:2025;p.ciclos=[{id_ciclo:'ciclo',anio:2026,es_activo:true},{id_ciclo:'anterior',anio:2025,es_activo:false}];p.integrantes=(p.vigente?f.users.slice(0,2):f.users.slice(2,3)).map(u=>({id_usuario:u.id_usuario,nombre:u.nombres+' '+u.apellido,rol:u.rol,activo:true,inscrito:true,fecha_incorporacion:p.anio+'-01-01',unidad:p.vigente?'Diamante':'Unidad histórica',clase:'Amigo'}));p.catalogo_integrantes=f.users.map(u=>({id_usuario:u.id_usuario,nombre:u.nombres+' '+u.apellido,activo_club:true}));if(!p.vigente)p.periodos=[];if(f.sinCiclo){p.id_ciclo=null;p.vigente=false;p.ciclos=[];p.periodos=[];p.ciclo_finalizado=false;}return p;}
 export async function consultarPeriodoArchivado(id){return previsualizarPeriodo(id);}
 
 export async function previsualizarPeriodo(id){const p=f.cp.periodos.find(p=>p.id===id);return {periodo:id,id_ciclo:'ciclo',nombre:p?.nombre||'Ciclo 2026',desde:p?.desde||'2026-01-01',hasta:p?.hasta||'2026-12-31',hasta_prevista:p?.hasta,anual:!id,anticipado:false,resultados:{...f.cp.resultados,consejeros:[]},ganadores:{},pendientes:[],puede_cerrar:!(!id&&f.cp.periodos.some(p=>!p.corte)),bloqueo:!id&&f.cp.periodos.some(p=>!p.corte)?'Cierra todos los periodos':null,revision:'preview'};}
@@ -84,7 +84,7 @@ export async function obtenerNotificacionesResultados(){return structuredClone((
 export async function obtenerResultadoPublicado(id){return {...(f.notis?.find(p=>p.id===id)||{nombre:'Ciclo 2026',anual:true}),resultados:{individual:[{nombre:'Ana Pérez',puntos:20},{nombre:'Daniel Torres',puntos:20}],consejeros:[],unidades:[]}};}
 export async function marcarResultado(id,tipo){const key=f.actor+':'+id;const mapa=tipo==='aviso'?(f.vistos||={}):(f.leidos||={});if(tipo==='aviso'&&mapa[key])return false;mapa[key]=true;return true;}
 `;
-const mocks={'/js/services/organizacion.js':`export async function guardarOrganizacion(accion,datos){window.fixture.cicloCreado={accion,datos};}export async function obtenerOrganizacion(){return {};}`, '/js/services/periodos.js':periodosMock,'/js/services/cuotas.js':`export async function verificarCuenta(id){if(id!=='auth-'+window.fixture.actor)throw new Error('Cuenta incorrecta');}export async function enviarCuota(o){window.fixture.ultimoAbono=o;}export async function obtenerCuotas(){return {epoca:'epoca',id_ciclo:'ciclo',periodos:[],cargos:[],integrantes:[{id_usuario:'d0000000-0000-4000-8000-000000000003',nombre:'Ana Pérez',unidad:'Diamante',id_unidad:'u',version:1,saldo:0}],ingresos:[],aplicaciones:[],bitacora:[]};}`, '/js/services/competencia.js':competencia+`export async function obtenerPublicacion(){return window.fixture.cp?.cortes.length?{nombre:'Octubre',publicado_hasta:new Date(Date.now()+86400000).toISOString()}:null;}export async function obtenerPuntajeUnidad(){return null;}export async function obtenerPuntajePerfil(){return {nombre:'Octubre',desde:'2026-10-01',hasta:'2026-10-16',puntos:20};}`,'/js/services/asistencias.js':attendance,'/js/lib/supabase.js':lib,'/js/services/auth.js':auth,'/js/services/catalogo.js':catalogo,'/js/services/integrantes-admin.js':admin};
+const mocks={'/js/services/ciclo.js':`export function invalidarCiclo(){}export async function obtenerEstadoCiclo(){if(window.fixture.ciclo==='error')throw new Error('Sin respuesta');return window.fixture.ciclo||{situacion:'vigente',finalizado:false,id_ciclo:'ciclo',anio:2026,anio_actual:2026,hoy:'2026-10-16',periodos:[{id:'oct',nombre:'Octubre',desde:'2026-10-01',hasta:'2026-10-31',cerrado:false}]};}`,'/js/services/organizacion.js':`export async function guardarOrganizacion(accion,datos){window.fixture.cicloCreado={accion,datos};}export async function obtenerOrganizacion(){return {};}`, '/js/services/periodos.js':periodosMock,'/js/services/cuotas.js':`export async function verificarCuenta(id){if(id!=='auth-'+window.fixture.actor)throw new Error('Cuenta incorrecta');}export async function enviarCuota(o){window.fixture.ultimoAbono=o;}export async function obtenerCuotas(){return {epoca:'epoca',id_ciclo:'ciclo',periodos:[],cargos:[],integrantes:[{id_usuario:'d0000000-0000-4000-8000-000000000003',nombre:'Ana Pérez',unidad:'Diamante',id_unidad:'u',version:1,saldo:0}],ingresos:[],aplicaciones:[],bitacora:[]};}`, '/js/services/competencia.js':competencia+`export async function obtenerPublicacion(){return window.fixture.cp?.cortes.length?{nombre:'Octubre',publicado_hasta:new Date(Date.now()+86400000).toISOString()}:null;}export async function obtenerPuntajeUnidad(){return null;}export async function obtenerPuntajePerfil(){return {nombre:'Octubre',desde:'2026-10-01',hasta:'2026-10-16',puntos:20};}`,'/js/services/asistencias.js':attendance,'/js/lib/supabase.js':lib,'/js/services/auth.js':auth,'/js/services/catalogo.js':catalogo,'/js/services/integrantes-admin.js':admin};
 const server=http.createServer((req,res)=>{
  let url=new URL(req.url,'http://localhost').pathname;
  if(url==='/sw.js'){res.statusCode=404;return res.end();}
@@ -114,29 +114,33 @@ assert.equal(await evaluate("document.getElementById('inicioPuntos').getAttribut
 assert.equal(await evaluate("document.getElementById('inicioPuntosTexto').textContent"),'Asignar puntos');
 await evaluate("location.hash='competencia/puntaje'");await waitFor("document.getElementById('cpGuardar')&&!document.getElementById('cpCampos').disabled");
 assert.equal(await evaluate("document.querySelectorAll('#vistaCompetencia > .cp-menu .cp-tarjeta').length===2"),true);
-await evaluate("fixture.sinPeriodo=true;document.getElementById('cpActualizar').click()");await waitFor("document.getElementById('cpFaltaPeriodo')&&!document.getElementById('cpCampos').disabled");
+await evaluate("fixture.sinPeriodo=true;window.dispatchEvent(new Event('online'))");await waitFor("document.getElementById('cpFaltaPeriodo')&&!document.getElementById('cpCampos').disabled");
 assert.equal(await evaluate("document.getElementById('cpGuardar')"),null);
-assert.equal(await evaluate("document.querySelector('#cpFaltaPeriodo a').getAttribute('href')"),'#periodos');
+assert.equal(await evaluate("document.querySelector('#cpFaltaPeriodo a').getAttribute('href')"),'#periodos/'+await evaluate('fixture.captura.fecha'));
 await shot('periodo-obligatorio');
-await evaluate("fixture.sinPeriodo=false;document.getElementById('cpActualizar').click()");await waitFor("document.getElementById('cpGuardar')&&!document.getElementById('cpCampos').disabled");
+// «Crear periodo» abre el formulario con las fechas que faltan.
+await evaluate("fixture.fechaLibre='2026-12-12';location.hash='periodos/'+fixture.fechaLibre");await waitFor("location.hash==='#periodos'&&document.getElementById('peCrear').open");
+assert.deepEqual(await evaluate("['cpCorteNombre','cpCorteDesde','cpCorteHasta'].map(id=>document.getElementById(id).value)"),['Diciembre','2026-12-01','2026-12-31']);
+await evaluate("document.querySelector('#peCrear [data-pe-cerrar]').click();location.hash='competencia/puntaje'");await waitFor("!document.getElementById('cpPuntaje').hidden&&document.getElementById('cpFaltaPeriodo')&&!document.getElementById('cpCampos').disabled");
+await evaluate("fixture.sinPeriodo=false;window.dispatchEvent(new Event('online'))");await waitFor("document.getElementById('cpGuardar')&&!document.getElementById('cpCampos').disabled");
 
 assert.equal(await evaluate("document.querySelectorAll('[data-cp-sub]').length"),0);assert.equal(await evaluate("document.getElementById('cpPorCriterio').getAttribute('aria-pressed')"),'true');assert.equal(await evaluate("document.getElementById('cpPorReunion').getAttribute('aria-pressed')"),'false');
 assert.equal(await evaluate("document.getElementById('cpExtraForm').hidden"),false);
-await evaluate("document.getElementById('cpActualizar').click()");await waitFor("!document.getElementById('cpCampos').disabled&&document.getElementById('cpConexion').textContent.includes('Actualizado')");
+await evaluate("window.dispatchEvent(new Event('online'))");await waitFor("!document.getElementById('cpCampos').disabled&&document.getElementById('cpConexion').dataset.pendientes==='0'");
 assert.equal(await evaluate("[...document.querySelectorAll('#cpMatriz tbody tr')].filter(r=>r.querySelector('select').value==='falta').every(r=>[...r.querySelectorAll('input')].every(i=>i.disabled))"),true);
 await evaluate("const a=document.querySelector('#cpMatriz select');a.value='asistencia';a.dispatchEvent(new Event('change'))");
-await evaluate("Object.defineProperty(navigator,'onLine',{configurable:true,get:()=>false});document.querySelector('.cp-matriz input').click();document.querySelector('.cp-matriz input[aria-label^=\"Dinero recibido\"]').click();document.getElementById('cpGuardar').click()");await waitFor("document.getElementById('cpConexion').textContent.includes('1 pendientes')&&!document.getElementById('cpCampos').disabled");
+await evaluate("Object.defineProperty(navigator,'onLine',{configurable:true,get:()=>false});document.querySelector('.cp-matriz input').click();document.querySelector('.cp-matriz input[aria-label^=\"Dinero recibido\"]').click();document.getElementById('cpGuardar').click()");await waitFor("document.getElementById('cpConexion').textContent.includes('1 registro')&&!document.getElementById('cpCampos').disabled");
 assert.equal(await evaluate("fixture.captura.version"),0);
-await evaluate("Object.defineProperty(navigator,'onLine',{configurable:true,get:()=>true});document.getElementById('cpActualizar').click()");await waitFor("fixture.captura.version===1&&!document.getElementById('cpCampos').disabled");assert.equal(await evaluate('fixture.cp.finanzas.ingresos.length'),1);assert.equal(await evaluate("document.getElementById('cpGuardar').classList.contains('cp-guardado')"),true);
+await evaluate("Object.defineProperty(navigator,'onLine',{configurable:true,get:()=>true});window.dispatchEvent(new Event('online'))");await waitFor("fixture.captura.version===1&&!document.getElementById('cpCampos').disabled");assert.equal(await evaluate('fixture.cp.finanzas.ingresos.length'),1);assert.equal(await evaluate("document.getElementById('cpGuardar').classList.contains('cp-guardado')"),true);
 assert.ok(await evaluate("document.querySelector('#cpMatriz tfoot').textContent.includes('5')"));
 // Un fallo de conexión conserva el mismo UUID y una sola captura pendiente.
-await evaluate("fixture.fallar=true;document.querySelector('.cp-matriz input').click()");assert.equal(await evaluate("document.getElementById('cpGuardar').classList.contains('cp-guardado')"),false);await evaluate("document.getElementById('cpGuardar').click()");await waitFor("document.getElementById('cpConexion').textContent.includes('1 pendientes')&&!document.getElementById('cpCampos').disabled");
+await evaluate("fixture.fallar=true;document.querySelector('.cp-matriz input').click()");assert.equal(await evaluate("document.getElementById('cpGuardar').classList.contains('cp-guardado')"),false);await evaluate("document.getElementById('cpGuardar').click()");await waitFor("document.getElementById('cpConexion').textContent.includes('1 registro')&&!document.getElementById('cpCampos').disabled");
 assert.equal(await evaluate("fixture.captura.version"),1);
-await evaluate("document.getElementById('cpActualizar').click()");await waitFor("fixture.captura.version===2&&!document.getElementById('cpCampos').disabled");
+await evaluate("window.dispatchEvent(new Event('online'))");await waitFor("fixture.captura.version===2&&!document.getElementById('cpCampos').disabled");
 assert.equal(await evaluate("fixture.intentos.at(-1).id===fixture.intentos.at(-2).id"),true);
 // Un pase modificado por otra persona exige revisar, sin perder el intento local.
-await evaluate("Object.defineProperty(navigator,'onLine',{configurable:true,get:()=>false});document.querySelector('.cp-matriz input').click();document.getElementById('cpGuardar').click()");await waitFor("document.getElementById('cpConexion').textContent.includes('1 pendientes')&&!document.getElementById('cpCampos').disabled");
-await evaluate("fixture.meeting.version++;Object.defineProperty(navigator,'onLine',{configurable:true,get:()=>true});document.getElementById('cpActualizar').click()");await waitFor("document.getElementById('cpPendientes').textContent.includes('Cambió el pase')&&!document.getElementById('cpCampos').disabled");
+await evaluate("Object.defineProperty(navigator,'onLine',{configurable:true,get:()=>false});document.querySelector('.cp-matriz input').click();document.getElementById('cpGuardar').click()");await waitFor("document.getElementById('cpConexion').textContent.includes('1 registro')&&!document.getElementById('cpCampos').disabled");
+await evaluate("fixture.meeting.version++;Object.defineProperty(navigator,'onLine',{configurable:true,get:()=>true});window.dispatchEvent(new Event('online'))");await waitFor("document.getElementById('cpPendientes').textContent.includes('Cambió el pase')&&!document.getElementById('cpCampos').disabled");
 assert.equal(await evaluate("fixture.captura.version"),2);
 await evaluate("document.querySelector('#cpPendientes button').click()");await waitFor("document.getElementById('cpPendientes').hidden&&!document.getElementById('cpCampos').disabled");
 await evaluate("document.getElementById('cpPorReunion').click()");await waitFor("!document.getElementById('cpCampos').disabled && !!document.querySelector('#cpHistorialPuntos tfoot')");assert.equal(await evaluate("document.getElementById('cpHistorialPuntos').hidden"),false);assert.ok(await evaluate("document.querySelector('#cpHistorialPuntos tfoot')!==null"));await shot('puntos-por-reunion');
@@ -150,14 +154,13 @@ await shot('puntaje-cerrado');
 await evaluate("document.getElementById('cpReabrir').click()");await waitFor("document.getElementById('cpGuardar')&&!document.getElementById('cpCampos').disabled");
 await evaluate("location.hash='asistencias'");await waitFor("location.hash==='#competencia/puntaje'&&!document.getElementById('vistaCompetencia').hidden&&!document.getElementById('cpCampos').disabled");assert.equal(await evaluate("document.getElementById('vistaAsistencias')"),null);
 await evaluate("location.hash='cuotas'");await waitFor("!document.getElementById('cpFinanzas').hidden&&!document.getElementById('cuVistaHistorial').hidden");assert.equal(await evaluate("document.getElementById('cpAdminNav').hidden"),false);assert.equal(await evaluate("document.querySelector('[data-cp-tab=finanzas]').getAttribute('aria-pressed')"),'true');
-assert.deepEqual(await evaluate("['cuPorUnidad','cuPorIntegrante'].map(id=>{const s=getComputedStyle(document.getElementById(id));return [s.color,s.backgroundColor]})"),[['rgb(255, 255, 255)','rgb(23, 59, 112)'],['rgb(83, 106, 136)','rgba(0, 0, 0, 0)']]);
-assert.equal(await evaluate("getComputedStyle(document.querySelector('#vistaCuotas > .sobre-titulo')).display"),'none');
+assert.deepEqual(await evaluate("['cuPorUnidad','cuPorIntegrante'].map(id=>{const s=getComputedStyle(document.getElementById(id));return [s.color,s.backgroundColor]})"),[['rgb(255, 255, 255)','rgb(41, 44, 152)'],['rgb(41, 44, 152)','rgba(0, 0, 0, 0)']]);
 await evaluate("document.getElementById('cuPorIntegrante').click()");
-await waitFor("getComputedStyle(document.getElementById('cuPorIntegrante')).backgroundColor==='rgb(23, 59, 112)'");
-assert.equal(await evaluate("getComputedStyle(document.getElementById('cuPorIntegrante')).backgroundColor"),'rgb(23, 59, 112)');
-assert.equal(await evaluate("getComputedStyle(document.getElementById('cuPorUnidad')).color"),'rgb(83, 106, 136)');
+await waitFor("getComputedStyle(document.getElementById('cuPorIntegrante')).backgroundColor==='rgb(41, 44, 152)'");
+assert.equal(await evaluate("getComputedStyle(document.getElementById('cuPorIntegrante')).backgroundColor"),'rgb(41, 44, 152)');
+assert.equal(await evaluate("getComputedStyle(document.getElementById('cuPorUnidad')).color"),'rgb(41, 44, 152)');
 assert.equal(await evaluate("location.hash"),'#administracion/finanzas');
-assert.equal(await evaluate("document.querySelector('#vistaCompetencia > h1').textContent"),'Administración');
+assert.equal(await evaluate("document.querySelector('#vistaCompetencia h1').textContent"),'Administración');
 assert.equal(await evaluate("document.querySelector('#vistaCompetencia > .cp-menu').hidden"),true);
 assert.equal(await evaluate("document.getElementById('panelAdministracion').getAttribute('aria-current')"),'page');
 await shot('historial-financiero-integrado');
@@ -173,7 +176,7 @@ assert.equal(await evaluate("getComputedStyle(document.querySelector('a[href=\"#
 assert.equal(await evaluate("document.getElementById('panelPeriodos').hidden"),false);
 await evaluate("location.hash='competencia/cortes'");await waitFor("!document.getElementById('cpCortes').hidden&&!document.getElementById('cpCampos').disabled");
 assert.equal(await evaluate("document.getElementById('panelPeriodos').getAttribute('aria-current')"),'page');
-assert.equal(await evaluate("document.querySelector('#vistaCompetencia > h1').textContent"),'Periodos y ciclos');
+assert.equal(await evaluate("document.querySelector('#vistaCompetencia h1').textContent"),'Periodos');
 assert.equal(await evaluate("document.getElementById('cpAdminNav').hidden"),true);
 await shot('periodos-modulo');
 await evaluate("document.getElementById('peTabIntegrantes').click()");assert.equal(await evaluate("document.querySelectorAll('#peMiembrosTabla tbody tr').length"),2);await shot('ciclo-integrantes');
@@ -241,16 +244,16 @@ await evaluate("fixture.sinPeriodoActual=false;fixture.notis=[]");
 
 await evaluate("location.hash='periodos'");await waitFor("!document.getElementById('cpCampos').disabled&&document.getElementById('cpCortes').hidden");
 assert.equal(await evaluate("document.getElementById('panelPeriodos').hidden"),true);
-assert.notEqual(await evaluate("document.querySelector('#vistaCompetencia > h1').textContent"),'Periodos y ciclos');
+assert.notEqual(await evaluate("document.querySelector('#vistaCompetencia h1').textContent"),'Periodos');
 await evaluate("location.hash='inicio'");await waitFor("!document.getElementById('inicio').hidden");
 assert.equal(await evaluate("document.getElementById('inicioPuntosTexto').textContent"),'Consultar puntos');
 // Dos unidades se guardan sin red y se sincronizan en orden al volver.
 await evaluate("fixture.emit(0);location.hash='competencia/puntaje'");await waitFor("document.getElementById('cpGuardar')&&!document.getElementById('cpCampos').disabled");
-await evaluate("document.getElementById('cpActualizar').click()");await waitFor("!document.getElementById('cpCampos').disabled");
+await evaluate("window.dispatchEvent(new Event('online'))");await waitFor("!document.getElementById('cpCampos').disabled");
 const versionInicial=await evaluate('fixture.captura.version');
-await evaluate("Object.defineProperty(navigator,'onLine',{configurable:true,get:()=>false});document.getElementById('cpGuardar').click()");await waitFor("document.getElementById('cpConexion').textContent.includes('1 pendientes')&&!document.getElementById('cpCampos').disabled");
-await evaluate("[...document.querySelectorAll('[data-cp-unidad]')].find(b=>b.getAttribute('aria-pressed')==='false').click();document.getElementById('cpGuardar').click()");await waitFor("document.getElementById('cpConexion').textContent.includes('2 pendientes')&&!document.getElementById('cpCampos').disabled");
-await evaluate("Object.defineProperty(navigator,'onLine',{configurable:true,get:()=>true});document.getElementById('cpActualizar').click()");await waitFor("document.getElementById('cpConexion').textContent.includes('Sin pendientes')&&!document.getElementById('cpCampos').disabled");
+await evaluate("Object.defineProperty(navigator,'onLine',{configurable:true,get:()=>false});document.getElementById('cpGuardar').click()");await waitFor("document.getElementById('cpConexion').textContent.includes('1 registro')&&!document.getElementById('cpCampos').disabled");
+await evaluate("[...document.querySelectorAll('[data-cp-unidad]')].find(b=>b.getAttribute('aria-pressed')==='false').click();document.getElementById('cpGuardar').click()");await waitFor("document.getElementById('cpConexion').textContent.includes('2 registro')&&!document.getElementById('cpCampos').disabled");
+await evaluate("Object.defineProperty(navigator,'onLine',{configurable:true,get:()=>true});window.dispatchEvent(new Event('online'))");await waitFor("document.getElementById('cpConexion').dataset.pendientes==='0'&&!document.getElementById('cpCampos').disabled");
 assert.equal(await evaluate('fixture.captura.version'),versionInicial+2);
 // Un año con muchas reuniones sigue necesitando solamente listado + detalle seleccionado.
 await evaluate("location.hash='inicio'");await waitFor("!document.getElementById('inicio').hidden");
@@ -262,7 +265,8 @@ assert.equal(await evaluate("import('/js/services/competencia-local.js').then(m=
 // Publicación en Inicio, empate, campana y aviso una sola vez por usuario.
 await evaluate("fixture.notis=[{id:'22222222-2222-4222-8222-222222222222',nombre:'Servicio y amistad',creado_en:new Date().toISOString(),publicado_hasta:new Date(Date.now()+259200000).toISOString(),vigente:true,anual:false,ganadores:{conquistadores:[{nombre:'Ana Pérez'},{nombre:'Daniel Torres'}],consejeros:[{nombre:'Laura Mendoza'}],unidades:[{nombre:'Diamante'}]}}];location.hash='inicio'");
 await waitFor("document.getElementById('reAnuncio').open");
-assert.equal(await evaluate("document.querySelectorAll('#reAnuncio .re-reconocimiento:first-child strong').length"),2);
+assert.equal(await evaluate("document.querySelectorAll('#reAnuncio .re-reconocimiento:first-child strong').length"),1,'La unidad va primero');
+assert.equal(await evaluate("document.querySelectorAll('#reAnuncio .re-reconocimiento:nth-child(2) strong').length"),2);
 await shot('publicacion-reconocimientos');
 assert.equal(await evaluate("!!document.querySelector('.inicio-aviso #inicioPublicacion')"),false);
 assert.equal(await evaluate("!!document.querySelector('.inicio-principal #inicioPublicacion a[href^=\"#competencia/resultados/\"]')"),true);
@@ -276,7 +280,43 @@ await evaluate("document.getElementById('resultadosCampana').click()");await wai
 await evaluate("document.getElementById('reNotificaciones').close();fixture.notis[0].vigente=false;fixture.notis[0].ganadores=null;window.dispatchEvent(new Event('resultados-publicados'))");await waitFor("document.querySelector('#inicioPublicacion .re-acceso h2').textContent==='Clasificación'");
 assert.equal(await evaluate("document.getElementById('reLista').textContent.includes('terminó')"),true);
 await evaluate("location.hash='administracion/ciclos'");await waitFor("!document.getElementById('cpCortes').hidden&&!document.getElementById('cpCampos').disabled");
-assert.equal(await evaluate("document.querySelector('#vistaCompetencia > h1').textContent"),'Periodos y ciclos');
+assert.equal(await evaluate("document.querySelector('#vistaCompetencia h1').textContent"),'Periodos');
 await evaluate("document.getElementById('peNuevoCiclo').click();document.getElementById('peCopiar').click();document.getElementById('peCicloForm').requestSubmit()");await waitFor("!!fixture.cicloCreado&&!document.getElementById('peCicloDialogo').open");assert.equal(await evaluate("fixture.cicloCreado.datos.integrantes.length"),2);assert.equal(await evaluate("fixture.cicloCreado.datos.anio"),2027);
-console.log('Competencia UI OK: navegación uniforme, carga acotada con 81 reuniones, captura offline, sincronización, lectura por unidad, totales, reaperturas y Top permanente. Capturas: '+output);
+// Competencia por periodo: selector, suma anual y vista sin puntos para integrantes.
+await evaluate("fixture.porPeriodo=true;fixture.cp.ciclo_finalizado=false;location.hash='competencia/puntaje'");await waitFor("!document.getElementById('cpCampos').disabled&&!document.getElementById('cpPuntaje').hidden&&document.getElementById('cpPeriodoPuntaje').value==='oct'");
+assert.deepEqual(await evaluate("[...document.getElementById('cpPeriodoPuntaje').options].map(o=>o.textContent)"),['Septiembre (cerrado)','Octubre (actual)','Noviembre','Sin periodo','Todo el año']);
+await evaluate("{const s=document.getElementById('cpPeriodoPuntaje');s.value='nov';s.dispatchEvent(new Event('change'));}");await waitFor("document.getElementById('cpPuntaje').textContent.includes('Aún no hay reuniones en este periodo')");
+await evaluate("{const s=document.getElementById('cpPeriodoPuntaje');s.value='oct';s.dispatchEvent(new Event('change'));}");await waitFor("!document.getElementById('cpCampos').disabled&&!!document.querySelector('.cp-matriz')");await shot('puntaje-por-periodo');
+await evaluate("location.hash='competencia/resultados'");await waitFor("!document.getElementById('cpCampos').disabled&&!document.getElementById('cpResultados').hidden");
+await evaluate("{const s=document.getElementById('cpPeriodo');s.value='anual';s.dispatchEvent(new Event('change'));}");await waitFor("!!document.getElementById('cpAnual')");
+assert.deepEqual(await evaluate("[...document.querySelectorAll('#cpAnual tr')].map(r=>[...r.children].map(c=>c.textContent))"),[['Lugar','Unidad','Septiembre','Octubre (abierto)','Año'],['1','Zafiro','100','130','230'],['2','Diamante','120','90','210']]);await shot('resumen-anual');
+await evaluate("fixture.emit(1)");await waitFor("location.hash&&document.querySelector('#saludoNombre')");await evaluate("location.hash='competencia/resultados'");await waitFor("!!document.querySelector('.cp-unidades-periodo li')&&!document.getElementById('cpCampos').disabled");
+assert.deepEqual(await evaluate("[...document.querySelectorAll('.cp-unidades-periodo li')].map(e=>e.textContent)"),['Diamante','Zafiro']);assert.equal(await evaluate("!!document.getElementById('cpAnual')"),false);await shot('unidades-en-competencia');
+
+// Sin ciclo: el integrante recibe el aviso y conserva Inicio.
+await evaluate("fixture.ciclo={situacion:'sin_ciclo',finalizado:false,id_ciclo:null,anio:null,anio_actual:2026,hoy:'2026-10-16',periodos:[]};fixture.sinCiclo=true;location.hash='calendario'");await waitFor("location.hash==='#inicio'&&!document.getElementById('inicioCiclo').hidden");
+assert.equal(await evaluate("document.getElementById('inicioCicloTitulo').textContent"),'La Directiva aún no ha abierto el ciclo 2026');assert.equal(await evaluate("document.getElementById('inicioCicloEnlace').hidden"),true);
+// La Directiva debe crearlo antes de abrir las secciones que dependen del ciclo.
+await evaluate("fixture.emit(0)");await evaluate("location.hash='inicio'");await waitFor("document.getElementById('inicioCicloTitulo').textContent==='No se ha abierto el ciclo 2026'&&!document.getElementById('inicioCicloEnlace').hidden");
+assert.equal(await evaluate("document.getElementById('inicioNueva').hidden"),true);await shot('inicio-sin-ciclo');
+await send('Emulation.setDeviceMetricsOverride',{width:390,height:844,deviceScaleFactor:1,mobile:true});await shot('inicio-sin-ciclo-mobile');assert.equal(await evaluate('document.documentElement.scrollWidth<=innerWidth'),true);await send('Emulation.setDeviceMetricsOverride',{width:1440,height:1000,deviceScaleFactor:1,mobile:false});
+for(const ruta of ['calendario','competencia','organizacion']){
+ await evaluate(`location.hash='inicio'`);await waitFor("!document.getElementById('inicio').hidden");
+ await evaluate(`location.hash='${ruta}'`);await waitFor("location.hash==='#periodos'&&!document.getElementById('cpCampos').disabled&&!document.getElementById('cpCortes').hidden");
+ // El formulario se ofrece en cada visita hasta que exista el ciclo.
+ assert.equal(await evaluate("document.getElementById('peCicloDialogo').open"),true);
+ if(ruta==='calendario')await shot('crear-ciclo-obligatorio');
+ await evaluate("document.querySelector('#peCicloDialogo [data-pe-cerrar]').click()");
+}
+assert.equal(await evaluate("document.body.textContent.includes('Primero crea el ciclo 2026.')"),true);
+await evaluate("document.getElementById('peNuevoCiclo').click()");
+await evaluate("fixture.cicloCreado=null;document.getElementById('peCicloForm').requestSubmit()");await waitFor("!!fixture.cicloCreado");
+assert.equal(await evaluate("fixture.cicloCreado.datos.meses"),true);assert.equal(await evaluate("fixture.cicloCreado.datos.anio>=2026"),true);
+// Ciclo vencido: Calendario espera, Competencia permite terminar las capturas.
+await evaluate("fixture.sinCiclo=false;fixture.ciclo={situacion:'vencido',finalizado:false,id_ciclo:'ciclo',anio:2026,anio_actual:2027,hoy:'2027-01-02',periodos:[]};location.hash='inicio'");await waitFor("document.getElementById('inicioCicloTitulo').textContent==='Falta abrir el ciclo 2027'");
+await evaluate("location.hash='calendario'");await waitFor("location.hash==='#periodos'");
+await evaluate("location.hash='competencia/puntaje'");await waitFor("!document.getElementById('cpPuntaje').hidden&&!document.getElementById('cpCampos').disabled");assert.equal(await evaluate("location.hash"),'#competencia/puntaje');
+// Si el servidor no responde (por ejemplo, migración pendiente), la navegación continúa.
+await evaluate("fixture.ciclo='error';location.hash='inicio'");await waitFor("!document.getElementById('inicio').hidden");await evaluate("location.hash='calendario'");await waitFor("!!document.getElementById('vistaCalendario')&&!document.getElementById('vistaCalendario').hidden");
+console.log('Competencia UI OK: ciclo obligatorio, periodos, suma anual, navegación uniforme, carga acotada con 81 reuniones, captura offline, sincronización, lectura por unidad, totales, reaperturas y Top permanente. Capturas: '+output);
 }catch(e){console.error(await evaluate('document.body.innerText'));await shot('error');console.error(output);throw e;}finally{ws.close();chrome.kill();server.close();}

@@ -14,6 +14,8 @@ Prueba real de actualización entre versiones: `node tests/actualizacion-ui.mjs`
 
 ---
 
+> **Actualización 037:** ejecuta `database/migrations/037_ciclo_y_competencia_por_periodo.sql` después de 036 y **antes** de publicar el frontend. Agrega el aviso de ciclo, los periodos mensuales y la competencia por periodo. No modifica puntajes ni periodos existentes.
+
 > **Corrección 036:** si crear un ciclo muestra `UPDATE requires a WHERE clause`, ejecuta `database/migrations/036_ciclos_actualizaciones_acotadas.sql` después de 035 y vuelve a intentar. No repitas el reinicio ni desactives protecciones.
 
 > Actualización vigente: **035 — datos personales y cuentas**. Sigue [DATOS_Y_CUENTAS.md](DATOS_Y_CUENTAS.md). El reinicio es opcional y separado. Las instrucciones anteriores se conservan abajo como referencia.

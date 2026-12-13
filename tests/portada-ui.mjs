@@ -15,7 +15,7 @@ window.fixture={actor:null,listener:null,progress:[],saves:0,
 window.fixture.emit=function(n){this.actor=n;this.listener('SIGNED_IN',{access_token:'token-'+n,user:{id:'auth-'+n}})};
 window.fixture.storage=new Map();
 `;
-const lib=`export function obtenerSupabase(){return {rpc:async n=>{sessionStorage.setItem('rpcActivacion',n);return {};},auth:{async updateUser(d){sessionStorage.setItem('claveActualizada',String(d.password.length));return {};},onAuthStateChange(cb){window.fixture.listener=cb;cb('INITIAL_SESSION',null)},async getSession(){return {data:{session:{access_token:'token-'+window.fixture.actor,user:{id:'auth-'+window.fixture.actor}}}}}},storage:{from(){return {
+const lib=`export function obtenerSupabase(){return {rpc:async n=>{if(window.fixture.fallaActivacion){window.fixture.fallaActivacion=false;return {error:{message:'Failed to fetch'}};}sessionStorage.setItem('rpcActivacion',n);return {};},auth:{async resetPasswordForEmail(correo,opciones){window.fixture.recuperacion={correo,...opciones};return {error:window.fixture.errorRecuperacion||null};},async updateUser(d){sessionStorage.setItem('claveActualizada',String(d.password.length));sessionStorage.setItem('cambiosClave',String(Number(sessionStorage.getItem('cambiosClave')||0)+1));return {};},onAuthStateChange(cb){window.fixture.listener=cb;cb('INITIAL_SESSION',null)},async getSession(){return {data:{session:{access_token:'token-'+window.fixture.actor,user:{id:'auth-'+window.fixture.actor}}}}}},storage:{from(){return {
 async upload(path,blob){window.fixture.storage.set(path,URL.createObjectURL(blob));return {error:null}},
 async createSignedUrls(paths){return {data:paths.map(path=>({path,signedUrl:window.fixture.storage.get(path)}))}},
 async remove(paths){for(const p of paths)if(!window.fixture.users.some(u=>u.foto_path===p))window.fixture.storage.delete(p);return {error:null}}
@@ -101,7 +101,7 @@ export async function guardarPersonales(id,d){f.personales={...f.personales,...d
 export async function decidirCuenta(id,aprobar){f.personales.cuenta_estado=aprobar?'Aprobada':'Rechazada'}
 export async function invitarCuenta(){f.personales.cuenta_estado='Invitación enviada'}
 `;
-const mocks={'/js/services/personales.js':personalesMock,'/js/services/publica.js':publicaMock,'/js/services/organizacion.js':`export async function guardarOrganizacion(accion,datos){window.fixture.cicloCreado={accion,datos};}export async function obtenerOrganizacion(){return {};}`, '/js/services/periodos.js':periodosMock,'/js/services/cuotas.js':`export async function verificarCuenta(id){if(id!=='auth-'+window.fixture.actor)throw new Error('Cuenta incorrecta');}export async function enviarCuota(o){window.fixture.ultimoAbono=o;}export async function obtenerCuotas(){return {epoca:'epoca',id_ciclo:'ciclo',periodos:[],cargos:[],integrantes:[{id_usuario:'d0000000-0000-4000-8000-000000000003',nombre:'Ana Pérez',unidad:'Diamante',id_unidad:'u',version:1,saldo:0}],ingresos:[],aplicaciones:[],bitacora:[]};}`, '/js/services/competencia.js':competencia+`export async function obtenerPublicacion(){return window.fixture.cp?.cortes.length?{nombre:'Octubre',publicado_hasta:new Date(Date.now()+86400000).toISOString()}:null;}export async function obtenerPuntajeUnidad(){return null;}export async function obtenerPuntajePerfil(){return {nombre:'Octubre',desde:'2026-10-01',hasta:'2026-10-16',puntos:20};}`,'/js/services/asistencias.js':attendance,'/js/lib/supabase.js':lib,'/js/services/auth.js':auth,'/js/services/catalogo.js':catalogo,'/js/services/integrantes-admin.js':admin};
+const mocks={'/js/services/ciclo.js':`export function invalidarCiclo(){}export async function obtenerEstadoCiclo(){return {situacion:'vigente',finalizado:true,anio:2026,anio_actual:2026,hoy:'2026-10-16',periodos:[]};}`,'/js/services/personales.js':personalesMock,'/js/services/publica.js':publicaMock,'/js/services/organizacion.js':`export async function guardarOrganizacion(accion,datos){window.fixture.cicloCreado={accion,datos};}export async function obtenerOrganizacion(){return {};}`, '/js/services/periodos.js':periodosMock,'/js/services/cuotas.js':`export async function verificarCuenta(id){if(id!=='auth-'+window.fixture.actor)throw new Error('Cuenta incorrecta');}export async function enviarCuota(o){window.fixture.ultimoAbono=o;}export async function obtenerCuotas(){return {epoca:'epoca',id_ciclo:'ciclo',periodos:[],cargos:[],integrantes:[{id_usuario:'d0000000-0000-4000-8000-000000000003',nombre:'Ana Pérez',unidad:'Diamante',id_unidad:'u',version:1,saldo:0}],ingresos:[],aplicaciones:[],bitacora:[]};}`, '/js/services/competencia.js':competencia+`export async function obtenerPublicacion(){return window.fixture.cp?.cortes.length?{nombre:'Octubre',publicado_hasta:new Date(Date.now()+86400000).toISOString()}:null;}export async function obtenerPuntajeUnidad(){return null;}export async function obtenerPuntajePerfil(){return {nombre:'Octubre',desde:'2026-10-01',hasta:'2026-10-16',puntos:20};}`,'/js/services/asistencias.js':attendance,'/js/lib/supabase.js':lib,'/js/services/auth.js':auth,'/js/services/catalogo.js':catalogo,'/js/services/integrantes-admin.js':admin};
 const server=http.createServer((req,res)=>{
  let url=new URL(req.url,'http://localhost').pathname;
  if(url==='/sw.js'){res.statusCode=404;return res.end();}
@@ -186,13 +186,37 @@ await evaluate("document.getElementById('lpMenu').click()");
 assert.equal(await evaluate("document.getElementById('lpMenu').getAttribute('aria-expanded')"),'true');
 await evaluate("document.querySelector('.lp-header-acciones a[href=\"#publica-contacto\"]').click()");await shot('contacto-mobile');
 assert.equal(await evaluate("document.documentElement.scrollWidth<=innerWidth"),true);
+// Olvidé mi contraseña: conserva el correo escrito, no revela si existe y admite reintentar.
+await evaluate("location.hash='login'");await waitFor("!document.getElementById('formLogin').hidden&&!document.getElementById('panelLogin').hidden");
+await shot('login-mobile');
+await evaluate("document.getElementById('loginCorreo').value='ana@example.com';document.querySelector('.login-olvido').click()");await waitFor("!document.getElementById('formRecuperar').hidden");
+assert.equal(await evaluate("document.getElementById('formLogin').hidden"),true);
+assert.equal(await evaluate("document.getElementById('recuperarCorreo').value"),'ana@example.com');await shot('recuperar-mobile');
+await evaluate("fixture.errorRecuperacion={status:429,message:'email rate limit exceeded'};document.getElementById('formRecuperar').requestSubmit()");
+await waitFor("document.getElementById('recuperarEstado').textContent.startsWith('Espera')&&!document.getElementById('botonRecuperar').disabled");
+await evaluate("fixture.errorRecuperacion=null;document.getElementById('formRecuperar').requestSubmit()");
+await waitFor("document.getElementById('recuperarEstado').textContent.startsWith('Revisa tu correo. Si tiene una cuenta')&&document.getElementById('recuperarCampos').hidden");
+assert.deepEqual(await evaluate("fixture.recuperacion"),{correo:'ana@example.com',redirectTo:'http://127.0.0.1:8100/?activar=1'});await shot('recuperar-enviado-mobile');
+await evaluate("document.getElementById('recuperarVolver').click()");await waitFor("!document.getElementById('formLogin').hidden&&document.getElementById('formRecuperar').hidden");
+// Enlace que Supabase devuelve a la página principal, con la sesión ya aplicada.
+await evaluate("fixture.emit(1)");await waitFor("!document.getElementById('inicio').hidden");
+await evaluate("fixture.listener('PASSWORD_RECOVERY',{access_token:'token-1',user:{id:'auth-1'}})");await waitFor("document.querySelector('#activarCuenta form')&&location.search==='?activar=1'");
+assert.equal(await evaluate("document.getElementById('aplicacion').hidden"),true);
+// Un enlace vencido nunca cambia la contraseña de la sesión abierta en el dispositivo.
+await send('Page.navigate',{url:'about:blank'});await waitFor("location.href==='about:blank'");await send('Page.navigate',{url:'http://127.0.0.1:8100/?activar=1#error=access_denied&error_code=otp_expired'});
+await waitFor("document.querySelector('#activarCuenta h1')?.textContent==='Este enlace ya no sirve'");
+await evaluate("fixture.emit(1)");await new Promise(r=>setTimeout(r,200));assert.equal(await evaluate("document.querySelector('#activarCuenta form')"),null);await shot('enlace-vencido-mobile');
+await evaluate("document.querySelector('#activarCuenta .boton-principal').click()");await waitFor("!location.search&&document.getElementById('formRecuperar')&&!document.getElementById('formRecuperar').hidden&&!document.getElementById('panelLogin').hidden");
 await evaluate("history.replaceState(null,'','/?activar=1');fixture.emit(1)");
 await waitFor("document.querySelector('#activarCuenta form')");
 await evaluate("var f=document.querySelector('#activarCuenta form');f.clave.value='Prueba12345';f.confirmacion.value='Otra123456';f.requestSubmit()");
 assert.equal(await evaluate("document.querySelector('#activarCuenta [role=status]').textContent"),'Las contraseñas no coinciden.');
 await shot('activar-cuenta-mobile');
-await evaluate("var f=document.querySelector('#activarCuenta form');f.confirmacion.value='Prueba12345';f.requestSubmit()");
+await evaluate("fixture.fallaActivacion=true;var f=document.querySelector('#activarCuenta form');f.confirmacion.value='Prueba12345';f.requestSubmit()");
+await waitFor("document.querySelector('#activarCuenta [role=status]').textContent.startsWith('No hay conexión')&&!document.querySelector('#activarCuenta button').disabled");
+await evaluate("document.querySelector('#activarCuenta form').requestSubmit()");
 await waitFor("!location.search&&sessionStorage.getItem('rpcActivacion')==='cuenta_activada'");
 assert.equal(await evaluate("sessionStorage.getItem('claveActualizada')"),'11');
+assert.equal(await evaluate("sessionStorage.getItem('cambiosClave')"),'1');
 console.log('Portada UI OK: entrada pública, login, móvil, formulario, gestión exclusiva Directiva, aceptación y publicación de contactos. Capturas: '+output);
 }catch(e){console.error(await evaluate('document.body.innerText'));await shot('error');throw e;}finally{ws.close();chrome.kill();server.close();}

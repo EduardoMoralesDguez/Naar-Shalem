@@ -36,6 +36,21 @@ Las pruebas nuevas cubren inscripción explícita, fechas, ausencia de cargos an
 
 Corrección 027: después de 026, ejecuta `database/migrations/027_resultado_anual_al_cierre.sql` antes de publicar el frontend. Retira los destacados anuales de la respuesta; conserva la publicación anual al finalizar el ciclo.
 
+## Ciclo obligatorio y competencia por periodo (037)
+
+Cada año sigue el mismo orden: **abrir ciclo → crear sus periodos → competir → cerrar el año**.
+
+- **Sin ciclo:** Inicio avisa que no se ha abierto. La Directiva es enviada a crearlo al entrar a Calendario, Competencia, Organización o Administración; las solicitudes, Integrantes y los perfiles siguen disponibles. Los demás roles ven que la Directiva aún no lo abre.
+- **Ciclo vencido:** al cambiar el año, la Directiva debe cerrar los periodos, finalizar el ciclo anterior y crear el nuevo antes de usar Calendario y Organización. Competencia continúa disponible para terminar capturas.
+- **Año del ciclo:** solo se acepta el actual o el siguiente.
+- **Meses:** al crear el ciclo se pueden crear sus periodos mensuales. Se omiten los meses terminados y los que chocan con otro periodo. «Crear meses» agrega los que falten.
+- **Cambiar periodos:** los abiertos permiten editar nombre y fechas, sin dejar fuera puntajes guardados. Solo se eliminan si no tienen puntajes. Para unir dos meses, elimina uno y amplía el otro.
+- **Reuniones:** Competencia abre en el periodo actual y permite elegir otro o todo el año.
+- **Clasificación:** las unidades van primero. Con el periodo abierto, los integrantes ven solo sus nombres en orden alfabético; lugares y puntos aparecen al cerrarlo. La Directiva consulta en «Anual» los puntos de cada unidad por periodo y su suma.
+- **Calendario:** avisa si una reunión regular cae en una fecha sin periodo o con el periodo cerrado; no impide programarla.
+
+El bloqueo por ciclo es una guía de navegación; el servidor valida cada operación. Si no se puede consultar el estado del ciclo, la navegación no se bloquea.
+
 ## Perfiles independientes (028)
 
 Después de 027, aplica `database/migrations/028_perfiles_independientes.sql` y publica el frontend actualizado. No borra perfiles, accesos, inscripciones ni actividad histórica.
