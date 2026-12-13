@@ -1,6 +1,7 @@
 import {iniciarActualizaciones} from './modules/actualizacion.js';
 import {mostrarPersonales,limpiarPersonales} from './modules/personales.js';
-import {mostrarActivacion,esActivacion} from './modules/activar-cuenta.js';
+import {mostrarActivacion,esActivacion,abrirActivacion} from './modules/activar-cuenta.js';
+import {mostrarAcceso} from './modules/recuperar.js';
 import {mostrarPortada} from './modules/portada.js';
 import {obtenerEstadoCiclo,invalidarCiclo} from './services/ciclo.js';
 import {desvioPorCiclo} from './lib/ciclo.js';
@@ -567,7 +568,7 @@ $('estadoPerfil').addEventListener('click', async () => {
   }
 });
 
-function mostrarAccesoPublico(){const login=location.hash==='#login';$('panelLogin').hidden=!login;mostrarPortada(!login);}
+function mostrarAccesoPublico(){const recuperar=location.hash==='#recuperar',login=recuperar||location.hash==='#login';mostrarAcceso(recuperar);$('panelLogin').hidden=!login;mostrarPortada(!login);}
 window.addEventListener('hashchange', () => {
   if(esActivacion())return;
   if(!sesion){mostrarAccesoPublico();return;}
@@ -577,6 +578,12 @@ window.addEventListener('hashchange', () => {
 try {
   obtenerSupabase().auth.onAuthStateChange((evento, nueva) => {
     clearTimeout(temporizador);
+
+    // Si Supabase devuelve el enlace a la página principal, también se pide la contraseña nueva.
+    if (evento === 'PASSWORD_RECOVERY' && !esActivacion()) {
+      abrirActivacion();
+      token = undefined;
+    }
 
     temporizador = setTimeout(() => {
       // Renovar el token no borra un formulario en edición.

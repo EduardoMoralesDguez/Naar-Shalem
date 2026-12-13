@@ -77,7 +77,7 @@ Una sola suite: `node tests/<nombre>.mjs`. Las pruebas usan bases efímeras y se
 - Especialidades: se ven las insignias, pero no hay forma de otorgarlas.
 - Archivo histórico: hay periodos e inscripciones por año; faltan asistencia y cuotas de años anteriores.
 - Expediente: `alergias` y `contacto_emergencia` existen en la base sin pantalla ni RPC; falta historial de clases.
-- Cuentas: no hay "olvidé mi contraseña", y el reenvío desaparece cuando la cuenta queda vinculada.
+- Cuentas: el reenvío de la invitación desaparece cuando la cuenta queda vinculada; desde ahí se usa «Olvidé mi contraseña» (`#recuperar`), que depende del SMTP de Supabase.
 - Offline: sin envío con la aplicación cerrada.
 
 **Sin implementar:** cuadernillos, tareas y consejero de clase; otorgamiento de especialidades, en curso e impartidas; biblioteca; retos; turnos de programa, su recorrido y recordatorios; notificaciones push; mapa de domicilios.

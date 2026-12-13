@@ -18,7 +18,7 @@
   <section id="panelLogin" class="login" aria-labelledby="tituloLogin" hidden>
     <div class="login-imagen">
       <div class="login-lema">
-        <h2>Siervo de<br>Dios</h2>
+        <h2>Siervo de <br>Dios</h2>
         <p>Un sentimiento que se lleva en el corazón.</p>
       </div>
     </div>
@@ -52,9 +52,21 @@
           Iniciar sesión
         </button>
         <p id="errorLogin" class="mensaje" role="alert" hidden></p>
+        <a href="#recuperar" class="enlace login-olvido">Olvidé mi contraseña</a>
       </form>
 
-      <p class="login-ayuda">¿Aún no tienes cuenta? Pídela a la Directiva.</p>
+      <form id="formRecuperar" hidden>
+        <div id="recuperarCampos">
+          <p>Escribe tu correo y te enviaremos un enlace para crear otra.</p>
+          <label for="recuperarCorreo">Correo electrónico</label>
+          <input id="recuperarCorreo" type="email" autocomplete="username" required>
+          <button id="botonRecuperar" class="boton-principal" type="submit">Enviar enlace</button>
+        </div>
+        <p id="recuperarEstado" role="status"></p>
+      </form>
+
+      <a id="recuperarVolver" href="#login" class="enlace" hidden>Volver a iniciar sesión</a>
+      <p id="loginAyuda" class="login-ayuda">¿Aún no tienes cuenta? Pídela a la Directiva.</p>
       <a href="#publica-inicio" class="enlace">Volver al sitio del club</a>
     </div>
   </section>

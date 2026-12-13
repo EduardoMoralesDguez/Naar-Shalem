@@ -14,6 +14,9 @@
 .password-campo { position:relative; }
 .password-campo input { padding-right:96px; }
 .password-campo button { position:absolute; inset:3px 3px 3px auto; padding:0 12px; border:0; border-radius:8px; background:#fff; color:var(--azul); font-weight:600; font-size:.9rem; }
+.login-olvido { justify-self:center; margin-top:6px; }
+#recuperarCampos { display:grid; gap:8px; }
+#formRecuperar p { text-align:center; }
 .login-ayuda { margin-top:14px; color:var(--suave); font-size:.95rem; text-align:center; }
 
 /* Estructura: menú azul, cabecera blanca y contenido */
@@ -375,7 +378,7 @@ body:has(#aplicacion:not([hidden])) .portal-contenido { margin-left:var(--menu);
 }
 @media(max-width:860px) {
   :root { --cabecera:60px; }
-  .login { grid-template-columns:1fr; }
+  .login { grid-template-columns:1fr; grid-template-rows:auto 1fr; }
   .login-imagen { min-height:190px; padding:24px; }
   .login-lema h2 { font-size:2rem; }
   .login-lema h2 br,.login-lema p { display:none; }

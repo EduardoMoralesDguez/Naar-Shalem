@@ -26,6 +26,17 @@ La invitación inicial usa `inviteUserByEmail`. El reenvío para la cuenta ya vi
 
 Referencias: [invitaciones de Supabase](https://supabase.com/docs/guides/auth/users), [redirecciones](https://supabase.com/docs/guides/auth/redirect-urls), [recuperación de contraseña](https://supabase.com/docs/reference/javascript/auth-resetpasswordforemail).
 
+## Recuperar la contraseña
+
+«Olvidé mi contraseña» (`#recuperar`) pide el correo a Supabase Auth y el enlace abre `?activar=1`, la misma pantalla de las invitaciones. No requiere migración ni Edge Function.
+
+- Necesita la URL permitida `https://naar-shalem.vercel.app/?activar=1` y el SMTP configurado. El correo incluido en Supabase es solo para pruebas y limita mucho los envíos.
+- La respuesta es la misma exista o no la cuenta, para no revelar quién está registrado.
+- Un enlace vencido o usado ofrece pedir otro y nunca cambia la contraseña de una sesión ya abierta en el dispositivo.
+- Si el menor usa el correo de su tutor, el enlace llega al tutor.
+
+Prueba real pendiente: pedir el enlace con una cuenta propia, abrirlo en el teléfono, guardar la contraseña y volver a entrar.
+
 ## Flujo y permisos
 
 - Solicitud pública: fecha de nacimiento, correo personal y tutor/contacto obligatorios; teléfono personal opcional.
