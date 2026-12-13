@@ -242,6 +242,10 @@ body:has(#aplicacion:not([hidden])) .portal-contenido { margin-left:var(--menu);
 .cp-matriz td select { width:auto; min-width:76px; }
 .cp-matriz td > div > label { display:inline-flex; align-items:center; gap:8px; white-space:nowrap; font-weight:500; }
 .cp-matriz td > div small { display:block; color:var(--suave); font-size:.82rem; }
+.cu-revision { display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:10px 20px; padding:14px 0; border-top:1px solid var(--linea); }
+.cu-revision:first-child { border-top:0; padding-top:4px; }
+.cu-revision > div:first-child { display:grid; gap:2px; min-width:0; flex:1 1 240px; }
+.cu-revision small { color:var(--suave); }
 .cp-auto { display:inline-grid; place-items:center; min-width:28px; height:28px; color:var(--suave); }
 .cp-auto[data-cumple=true] { border-radius:50%; background:var(--verde-suave); color:var(--verde-texto); font-weight:700; }
 /* El guion sobra junto a la casilla de la cuota. */

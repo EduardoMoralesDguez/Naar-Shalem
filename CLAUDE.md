@@ -16,7 +16,7 @@ Portal y página pública del Club de Conquistadores Naar-Shalem. Maneja datos p
 | `frontend/js/services/` | RPC, consultas, fotos y colas offline |
 | `frontend/js/lib/` | Cliente Supabase único, `crearRpc`, DOM, IndexedDB (`cuotas-local.js`) |
 | `frontend/css/` | `base.css` (colores, botones, campos, tablas), `portal.css` (pantallas), `publica.css`, `actualizacion.css` |
-| `database/migrations/` | Migraciones 001–037, la fuente de verdad del SQL |
+| `database/migrations/` | Migraciones 001–038, la fuente de verdad del SQL |
 | `supabase/schema.sql` | Instalador **generado** para bases nuevas |
 | `database/admin/`, `database/maintenance/` | Scripts manuales; varios borran datos |
 
@@ -61,7 +61,8 @@ Una sola suite: `node tests/<nombre>.mjs`. Las pruebas usan bases efímeras y se
 - Roles: `directiva`, `consejero`, `capitan`, `conquistador`. `subcapitan` es legado (024). Máximo dos capitanes activos por unidad.
 - Perfil, cuenta Auth e inscripción al ciclo son tres cosas independientes.
 - Clase y unidad son asignaciones independientes. Un año equivale a un ciclo; los periodos no se superponen y toda captura necesita un periodo abierto.
-- Solo Directiva captura asistencia, criterios y extras. El capitán cobra y justifica a su unidad, el mismo día y con conexión.
+- Solo Directiva captura asistencia, criterios y extras. El capitán justifica a su unidad el mismo día y con conexión.
+- El capitán cobra a su unidad aunque no haya lista y sin señal, hasta 3 días después de la reunión (038). El ingreso lleva la fecha de la reunión; `creado_en` es el envío. Cobrar no marca asistencia y pagar sin asistir conserva el pago. Lo que llega tarde o choca con un cierre queda en `privado.cobros_revision` y Directiva lo resuelve en Administración → Cuotas.
 - Cuota de $10 por actividad con cobro, guardada en centavos. Ingreso y aplicación a un cargo son registros distintos.
 - Orden anual: abrir ciclo → crear periodos → competir → cerrar el año (037). Sin ciclo, `lib/ciclo.js` desvía la navegación; un ciclo nuevo solo puede ser del año actual o el siguiente.
 - La competencia es entre unidades y por periodo; el año es la suma. Con el periodo abierto, solo Directiva ve puntos y lugares.
@@ -71,7 +72,7 @@ Una sola suite: `node tests/<nombre>.mjs`. Las pruebas usan bases efímeras y se
 
 ## Estado (12 de diciembre de 2026)
 
-**Funciona en pruebas locales:** portada y solicitudes de ingreso, directorio de Directiva, integrantes, invitaciones de cuenta, unidades, clases, ciclo anual obligatorio y periodos, calendario, asistencia, cuotas y abonos, competencia por periodo, publicaciones con campana, captura offline de Directiva y aviso de nueva versión.
+**Funciona en pruebas locales:** portada y solicitudes de ingreso, directorio de Directiva, integrantes, invitaciones de cuenta, unidades, clases, ciclo anual obligatorio y periodos, calendario, asistencia, cuotas y abonos, competencia por periodo, publicaciones con campana, captura offline de Directiva, cobros offline del capitán y aviso de nueva versión.
 
 **Parcial:**
 - Especialidades: se ven las insignias, pero no hay forma de otorgarlas.
@@ -86,7 +87,7 @@ Una sola suite: `node tests/<nombre>.mjs`. Las pruebas usan bases efímeras y se
 
 ## Documentos
 
-- `docs/AUDITORIA.md`: matriz de requisitos (RF/RNF/CU/LEV). Es del 3–5 de noviembre; no refleja 025–037.
+- `docs/AUDITORIA.md`: matriz de requisitos (RF/RNF/CU/LEV). Es del 3–5 de noviembre; no refleja 025–038.
 - `docs/OPERACION.md`: reglas de negocio detalladas (escrito para 001–024).
 - `docs/PERIODOS_E_INSCRIPCIONES.md` (026–030 y 037), `docs/PORTADA_PUBLICA.md` (031–032), `docs/DATOS_Y_CUENTAS.md` (033–035): prevalecen sobre los anteriores en sus temas.
 - `docs/ACTUALIZAR_Y_PUBLICAR.md`: publicación; lo vigente está arriba y lo histórico abajo.

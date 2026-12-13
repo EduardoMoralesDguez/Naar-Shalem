@@ -14,6 +14,8 @@ Prueba real de actualización entre versiones: `node tests/actualizacion-ui.mjs`
 
 ---
 
+> **Actualización 038:** ejecuta `database/migrations/038_cobros_capitan_sin_conexion.sql` después de 037 y **antes** de publicar el frontend. Permite al capitán cobrar sin lista de asistencia y sin señal, hasta tres días después de la reunión, y agrega la revisión de cobros en Administración → Cuotas. No modifica pagos existentes.
+
 > **Actualización 037:** ejecuta `database/migrations/037_ciclo_y_competencia_por_periodo.sql` después de 036 y **antes** de publicar el frontend. Agrega el aviso de ciclo, los periodos mensuales y la competencia por periodo. No modifica puntajes ni periodos existentes.
 
 > **Corrección 036:** si crear un ciclo muestra `UPDATE requires a WHERE clause`, ejecuta `database/migrations/036_ciclos_actualizaciones_acotadas.sql` después de 035 y vuelve a intentar. No repitas el reinicio ni desactives protecciones.

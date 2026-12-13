@@ -15,6 +15,7 @@ DELETE FROM privado.cuota_aplicaciones;
 DELETE FROM privado.cuota_operaciones;
 DO $$ BEGIN
  IF to_regclass('privado.asistencia_operaciones') IS NOT NULL THEN DELETE FROM privado.asistencia_operaciones; END IF;
+ IF to_regclass('privado.cobros_revision') IS NOT NULL THEN DELETE FROM privado.cobros_revision; END IF;
 END $$;
 DELETE FROM privado.cuota_ingresos;
 DELETE FROM public.cuotas;

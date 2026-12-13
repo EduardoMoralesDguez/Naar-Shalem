@@ -9,7 +9,7 @@ import {actualizarResultados,limpiarResultados} from './modules/publicaciones.js
 import { cargarInicio, mostrarPendientes } from './modules/inicio.js';
 import * as modulos from './lib/carga-modulos.js';
 import {actualizarPanel} from './lib/panel.js';
-import {pendientesPuntajes} from './services/competencia-local.js';
+import {pendientesPuntajes,iniciarCompetenciaLocal,actualizarCompetenciaCompleta} from './services/competencia-local.js';
 import {obtenerPuntajePerfil} from './services/competencia.js';
 import {pendientesAsistencias} from './services/asistencias-offline.js';
 import {configurarColores} from './lib/colores.js';
@@ -188,6 +188,20 @@ function cuenta() {
 const fechaCorta = valor => new Date(`${valor}T12:00:00`).toLocaleDateString('es-MX', { day: 'numeric', month: 'short' });
 const contarPendientes = async (id = sesion?.user.id) => (await pendientesCuotas(id)) + (await pendientesAsistencias(id)) + (await pendientesPuntajes(id));
 
+// Desde Inicio también se envía lo guardado en el teléfono; cada captura conserva su identificador y no se duplica.
+async function enviarDesdeInicio() {
+  const id = sesion?.user.id, actual = vistaRevision;
+  if (!perfil || !id || rutaActual !== 'inicio') return;
+  let total = await contarPendientes(id);
+  if (total && navigator.onLine && actual === vistaRevision) {
+    iniciarCompetenciaLocal(id);
+    try { await actualizarCompetenciaCompleta(); } catch { /* Se reintenta mientras la aplicación esté abierta. */ }
+    total = await contarPendientes(id);
+  }
+  if (actual === vistaRevision && perfil) mostrarPendientes(total);
+}
+setInterval(() => { if (navigator.onLine && !hayDialogo()) void enviarDesdeInicio().catch(() => {}); }, 30000);
+
 async function renderRuta(forzar = false) {
   if (!perfil || cerrando) return;
 
@@ -258,7 +272,7 @@ async function renderRuta(forzar = false) {
 
       const vigente = () => actual === vistaRevision && !!perfil;
       void cargarInicio(perfil, vigente);
-      void contarPendientes().then(n => { if (vigente()) mostrarPendientes(n); }).catch(() => {});
+      void enviarDesdeInicio().catch(() => {});
       $('inicio').hidden = false;
     } else if(ruta==='administracion/solicitudes'){
       await abrirModulo('solicitudes','abrirSolicitudes','vistaSolicitudes',[perfil]);
@@ -627,6 +641,7 @@ alVolver(() => {
   const actual = vistaRevision, vigente = () => actual === vistaRevision && !!perfil;
   invalidarCiclo();
   void cargarInicio(perfil, vigente, true);
+  void enviarDesdeInicio().catch(() => {});
 });
 
 window.addEventListener('ciclo-creado',async()=>{invalidarCiclo();aviso('');const rev=authRevision;try{const lista=await obtenerUsuarios(true);if(rev!==authRevision||!perfil)return;usuarios=lista;cuenta();}catch{/* El ciclo ya se creó; el directorio se puede actualizar al volver a entrar. */}});

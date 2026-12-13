@@ -39,7 +39,7 @@ Sincronizar capturas pendientes antes de actualizar; cerrar sesión y volver a e
 | Fotos anteriores | Editar un nombre sin tocar su foto antigua de Storage. | La foto permanece. «Quitar foto» la desvincula sin borrar el archivo. |
 | Foto de unidad | Publicar `frontend/img/unidades/jaspe.webp` y vincularla en Editar unidad. | Aparece en la unidad; otra unidad no puede editarla. Una ruta `../foto.webp` es rechazada. |
 | Navegación | Recorrer Inicio, Integrantes, Organización, Calendario y Competencia en computadora y teléfono. | Se marca la sección activa, sin desbordamiento de página; las tablas anchas desplazan dentro de su contenedor. Buscar filtra el menú. Menú móvil abre/cierra y Escape funciona. |
-| Offline | Preparar datos con conexión, desconectar, capturar como directiva, recargar y reconectar. | Se conservan los pendientes de esa cuenta; sincronizar una vez sin duplicar. Capitanes siguen requiriendo conexión para cobrar/justificar. |
+| Offline | Preparar datos con conexión, desconectar, capturar como directiva, recargar y reconectar. | Se conservan los pendientes de esa cuenta; sincronizar una vez sin duplicar. Los capitanes también cobran sin conexión desde 038; para justificar la necesitan. |
 | Conflicto | Dos sesiones de directiva editan el mismo registro desde una versión anterior. | Se informa el conflicto; no se sobrescribe silenciosamente el último cambio. |
 | Sesión y privacidad | Cerrar sesión, entrar como otra persona y abrir una ruta administrativa. | No se muestran datos privados ni pendientes ajenos. Verificar también llamadas RPC con sesión de otro rol, no solo botones. |
 

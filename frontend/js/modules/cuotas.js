@@ -1,6 +1,6 @@
 import {crearNodo as nodo} from '../lib/dom.js';
 import {colorearNombre,colorearAvatar,ordenarIntegrantes} from '../lib/colores.js';
-import { obtenerCuotas, enviarCuota, verificarCuenta } from '../services/cuotas.js';
+import { obtenerCuotas, enviarCuota, verificarCuenta, obtenerCobrosPorRevisar, resolverCobro } from '../services/cuotas.js';
 import { localCuotas, guardarOperacion, recordarCuenta } from '../lib/cuotas-local.js';
 import { vacio } from '../lib/vacio.js';
 import { mensajeError } from '../lib/errores.js';
@@ -14,6 +14,7 @@ vista.innerHTML = `
  <p id="cuCumplimiento" hidden></p><p id="cuEstado" class="aviso" role="status"></p>
  <nav class="cu-secciones" aria-label="Secciones de cuotas"><button id="cuTabCobro" class="boton-volver" aria-pressed="true">Cobro</button><button id="cuTabHistorial" class="boton-volver" aria-pressed="false">Historial</button><button id="cuTabBitacora" class="boton-volver" aria-pressed="false" hidden>Bitácora</button></nav>
  <section id="cuPendientes" class="tarjeta-panel cu-panel" hidden><h2>Por enviar</h2><div id="cuCola"></div></section>
+ <section id="cuRevision" class="tarjeta-panel cu-panel" hidden><h2>Cobros por revisar</h2><div id="cuRevisionLista"></div></section>
  <div id="cuVistaCobro"><section id="cuCalendario" class="tarjeta-panel cu-panel" hidden><h2>Actividades</h2><a href="#calendario" class="boton-volver">Abrir calendario</a></section>
  <section class="tarjeta-panel cu-panel"><div class="cu-form"><label>Actividad<select id="cuPeriodo"></select></label><label id="cuUnidadCampo">Unidad<select id="cuUnidad"></select></label></div>
  <div class="tabla-caja cu-scroll"><table class="cu-tabla"><caption>Registro de cuotas</caption><thead><tr><th>Integrante</th><th>Aplicado</th><th id="cuSaldoCabecera">Saldo a favor</th><th>Registro</th></tr></thead><tbody id="cuLista"></tbody><tfoot id="cuTotales"></tfoot></table></div>
@@ -58,7 +59,7 @@ export function reiniciarCuotas() {
   pestaña = 'cobro'; historialVista = 'unidad'; historialUsuario = null;
   $('cuBuscar').value = ''; $('cuDialogo').close(); $('cuFormulario').reset();
   for (const id of ['cuLista', 'cuHistorial', 'cuCola', 'cuBitacora', 'cuPeriodo', 'cuUnidad', 'cuHistUnidad', 'cuMatriz', 'cuIntegrantes', 'cuHistNombre', 'cuMiUnidad', 'cuEstado', 'cuOpciones', 'cuTitulo', 'cuAyuda', 'cuError', 'cuVacio']) $(id).replaceChildren();
-  for (const id of ['cuCalendario', 'cuGuardar', 'cuAuditoria', 'cuPendientes']) $(id).hidden = true;
+  for (const id of ['cuCalendario', 'cuGuardar', 'cuAuditoria', 'cuPendientes', 'cuRevision']) $(id).hidden = true;
 }
 export async function pendientesCuotas(id) { return id ? (await localCuotas(id)).cola.length : 0; }
 function pintar() {
@@ -225,10 +226,36 @@ function abrir(accion, u, ingreso) {
   }
   $('cuDialogo').showModal();
 }
+const motivos = { fuera_plazo: 'Se envió fuera del plazo de tres días.', reunion_cancelada: 'La reunión se canceló.', reunion_cerrada: 'La reunión ya estaba cerrada.', periodo_cerrado: 'El periodo ya estaba cerrado.', abono_previo: 'Ya había abonado una parte.', integrante: 'Ya no tenía esta cuota en esa unidad.' };
+function pintarRevision(cobros) {
+  $('cuRevision').hidden = !cobros.length;
+  $('cuRevisionLista').replaceChildren(...cobros.map(c => {
+    const fila = nodo('div', ''), datos = nodo('div', ''), acciones = nodo('div', ''); fila.className = 'cu-revision'; acciones.className = 'acciones'; fila.dataset.cobro = c.id;
+    const fecha = new Date(`${c.fecha}T12:00:00Z`).toLocaleDateString('es-MX', { day: 'numeric', month: 'short', timeZone: 'UTC' });
+    datos.append(colorearNombre(nodo('strong', c.nombre), c.id_usuario), nodo('span', `${dinero(c.importe)} · ${c.reunion}, ${fecha}`),
+      nodo('small', `Cobró ${c.cobro}. ${motivos[c.motivo] || ''}${c.ya_pagada ? ' Esa cuota ya aparece pagada.' : ''}`));
+    const registrar = boton(c.ya_pagada ? 'Dejar a favor' : 'Registrar pago', () => resolver(c, 'aplicar')); registrar.className = 'boton-principal';
+    acciones.append(registrar, boton('Descartar', () => resolver(c, 'descartar'))); fila.append(datos, acciones); return fila;
+  }));
+}
+async function resolver(cobro, accion) {
+  if (ocupado) return;
+  if (!navigator.onLine) return mensaje('Necesitas conexión para revisar este cobro.');
+  if (accion === 'descartar' && !confirm(`¿Descartar el cobro de ${cobro.nombre}? No se registrará el dinero.`)) return;
+  const rev = revision; ocupado = true; $('cuRevisionLista').querySelectorAll('button').forEach(b => { b.disabled = true; });
+  let texto = accion === 'aplicar' ? 'Pago registrado.' : 'Cobro descartado.';
+  try { await resolverCobro(cobro.id, accion); }
+  catch (error) { texto = mensajeError(error, 'No se pudo resolver el cobro.'); }
+  finally { if (rev === revision) ocupado = false; }
+  if (rev !== revision) return;
+  try { await cargar(); } catch { $('cuRevisionLista').querySelectorAll('button').forEach(b => { b.disabled = false; }); }
+  if (rev === revision) mensaje(texto);
+}
 async function cargar() {
   const rev = revision, id = cuenta, propietario = perfil;
-  const panel = await obtenerCuotas();
+  const [panel, cobros] = await Promise.all([obtenerCuotas(), admin() ? obtenerCobrosPorRevisar().catch(error => { console.error(error); return []; }) : []]);
   if (rev !== revision) return;
+  pintarRevision(cobros);
   const actual = await localCuotas(id, d => { d.panel = panel; d.perfil = propietario; d.actualizado = Date.now(); });
   if (rev !== revision) return;
   local = actual;

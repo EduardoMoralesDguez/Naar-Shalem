@@ -8,6 +8,11 @@ export const pendientesPuntajes=async id=>id?((await localCuotas(id)).competenci
 export async function estadoCompetenciaLocal(){if(!cuenta)return null;return localCuotas(cuenta);}
 function vacio(){return {cola:[],panel:null,capturas:{},actualizado:null};}
 function aplicarAsistencia(p,d){if(!p?.captura||p.captura.cerrada)return p;const a=d.asistencias?.paneles[p.captura.id];if(!a)return p;p.captura.version_reunion=a.version;for(const u of p.captura.integrantes){const fila=a.integrantes.find(x=>x.id_usuario===u.id_usuario);const g=a.grupos.find(g=>g.clave===(u.id_unidad||'sin-unidad'));if(fila&&(a.estado==='cerrada'||g?.revisada)){u.asistencia=fila.estado;u.cumplidos=u.asistencia==='asistencia'?u.cumplidos:[];for(const k of p.captura.criterios.filter(k=>k.fuente==='asistencia')){u.automaticos=u.automaticos.filter(id=>id!==k.id);if(u.asistencia==='asistencia'||u.asistencia==='justificado'&&p.captura.justificados)u.automaticos.push(k.id);}}}return p;}
+// Los cobros del capitán guardados en el teléfono se muestran marcados mientras se envían.
+const cobrosDe=(cola,reunion)=>new Set((cola||[]).filter(o=>o.accion==='capitan_cobrar'&&o.datos.reunion===reunion).flatMap(o=>o.datos.pagos.map(p=>p.id_usuario)));
+function marcarCobros(p,cola){const ids=cobrosDe(cola,p.captura?.id);for(const c of p.finanzas?.cargos||[])c.por_enviar=ids.has(c.id_usuario);}
+// Deja listas las reuniones cercanas para cobrar sin internet aunque no se hayan abierto.
+export async function prepararReuniones(ids){for(const id of ids)try{if(cuenta&&navigator.onLine)await obtenerCompetenciaLocal(id,null,null,'puntaje');}catch{/* Se prepararán al abrirlas. */}}
 export async function obtenerCompetenciaLocal(reunion=null,desde=null,hasta=null,seccion='todo'){
  if(!cuenta)return remoto.obtenerCompetencia(reunion,desde,hasta,seccion);
  const id=cuenta,d=await localCuotas(id);
@@ -33,9 +38,21 @@ export async function obtenerCompetenciaLocal(reunion=null,desde=null,hasta=null
  }
  const p=structuredClone(reunion?d.competencia?.capturas[reunion]:(d.competencia?.vistas?.[clave]||(seccion==='todo'||seccion==='puntaje'?d.competencia?.panel:null)));
  if(!p)throw new Error(navigator.onLine?'Esta sección se abrirá cuando terminen de enviarse los registros guardados.':'Esta sección no está guardada en el dispositivo. Ábrela cuando tengas conexión.');
- if(p.api_version!==22||p.periodos_version!==26)throw new Error('Abre Competencia con conexión para renovar los datos.');return d.competencia?.cola.some(o=>o.accion==='unidad_integrada'&&o.datos.reunion===reunion)?p:d.asistencias?.cola.some(o=>o.reunion===reunion)?aplicarAsistencia(p,d):p;
+ if(p.api_version!==22||p.periodos_version!==26)throw new Error('Abre Competencia con conexión para renovar los datos.');
+ if(reunion)marcarCobros(p,d.competencia?.cola);
+ return d.competencia?.cola.some(o=>o.accion==='unidad_integrada'&&o.datos.reunion===reunion)?p:d.asistencias?.cola.some(o=>o.reunion===reunion)?aplicarAsistencia(p,d):p;
+}
+// El cobro siempre pasa por la cola: con señal sale enseguida y sin ella espera.
+async function guardarCobro(id,datos){
+ const duenio=cuenta;
+ await localCuotas(duenio,d=>{d.competencia ||= vacio();const c=d.competencia;if(c.cola.some(o=>o.id===id))return;
+  if(!c.capturas[datos.reunion])throw new Error('Abre esta reunión con conexión al menos una vez antes de cobrar.');
+  const ya=cobrosDe(c.cola,datos.reunion);if(datos.pagos.some(p=>ya.has(p.id_usuario)))throw new Error('Uno de estos cobros ya está guardado en el teléfono.');
+  c.cola.push({id,accion:'capitan_cobrar',datos,guardado:Date.now()});});
+ if(navigator.onLine)try{await actualizarCompetenciaCompleta();}catch{/* El cobro ya está en el teléfono. */}
 }
 export async function guardarCompetenciaLocal(id,accion,datos){
+ if(accion==='capitan_cobrar'&&cuenta)return guardarCobro(id,datos);
  if(!['captura','unidad_integrada'].includes(accion)){if(!navigator.onLine)throw new Error('Necesitas conexión para hacer este cambio.');const d=cuenta?await localCuotas(cuenta):null;if((d?.competencia?.cola.length||0)+(d?.cola.length||0)+(d?.asistencias?.cola.length||0))throw new Error('Aún hay registros por enviar en este dispositivo. Espera a que terminen.');return remoto.guardarCompetencia(id,accion,datos);}
  if(!cuenta)return remoto.guardarCompetencia(id,accion,datos);
  const cuentaGuardado=cuenta;
