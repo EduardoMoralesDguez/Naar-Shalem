@@ -26,6 +26,8 @@ import {
   obtenerMiPerfil,
 } from './services/auth.js';
 
+import { ponerOjito } from './lib/ojito.js';
+import { segundosDeEspera, registrarFallo, registrarBloqueo, olvidarIntentos } from './lib/intentos.js';
 import { obtenerUsuarios, invalidarCatalogo } from './services/catalogo.js';
 
 import {
@@ -453,8 +455,19 @@ async function aplicarSesion(nueva, forzar = false) {
   }
 }
 
+// La cuenta regresiva va en el botón; el aviso queda fijo para no repetirse en lectores de pantalla.
+let relojEspera;
+function pintarEspera() {
+  clearTimeout(relojEspera);
+  const segundos = segundosDeEspera();
+  $('botonLogin').disabled = segundos > 0;
+  $('botonLogin').textContent = segundos ? `Espera ${Math.floor(segundos / 60)}:${String(segundos % 60).padStart(2, '0')}` : 'Iniciar sesión';
+  if (segundos) relojEspera = setTimeout(pintarEspera, 1000);
+}
+
 $('formLogin').addEventListener('submit', async evento => {
   evento.preventDefault();
+  if ($('botonLogin').disabled || segundosDeEspera()) return;
   $('botonLogin').disabled = true;
   $('errorLogin').hidden = true;
 
@@ -463,26 +476,26 @@ $('formLogin').addEventListener('submit', async evento => {
       $('loginCorreo').value.trim(),
       $('loginPassword').value
     );
+    olvidarIntentos();
   } catch (error) {
-    $('errorLogin').textContent =
-      error.code === 'invalid_credentials'
-        ? 'Correo o contraseña incorrectos.'
+    const incorrecta = error.code === 'invalid_credentials', bloqueada = error.status === 429;
+    if (incorrecta) registrarFallo();
+    if (bloqueada) registrarBloqueo();
+    $('errorLogin').textContent = bloqueada
+      ? 'Demasiados intentos. Espera unos minutos.'
+      : incorrecta
+        ? segundosDeEspera() ? 'Correo o contraseña incorrectos. Si no la recuerdas, usa «Olvidé mi contraseña».' : 'Correo o contraseña incorrectos.'
         : 'No se pudo iniciar sesión. Revisa tu conexión.';
 
     $('errorLogin').hidden = false;
   } finally {
     $('loginPassword').value = '';
-    $('botonLogin').disabled = false;
+    pintarEspera();
   }
 });
 
-$('verPassword').addEventListener('click', () => {
-  const visible = $('loginPassword').type === 'password';
-
-  $('loginPassword').type = visible ? 'text' : 'password';
-  $('verPassword').textContent = visible ? 'Ocultar' : 'Mostrar';
-  $('verPassword').setAttribute('aria-pressed', String(visible));
-});
+ponerOjito($('loginPassword'));
+pintarEspera();
 
 $('botonSalir').addEventListener('click', async () => {
   if (

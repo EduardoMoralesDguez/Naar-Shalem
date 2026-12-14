@@ -50,7 +50,7 @@ export function mostrarPortada(ver){const entrando=portada.hidden;portada.hidden
 $('lpSolicitud').onsubmit=async e=>{e.preventDefault();const form=e.target,status=$('lpRespuesta'),datos=Object.fromEntries(new FormData(form));if(datos.sitio_web)return;
  for(const k of Object.keys(datos))datos[k]=datos[k].trim();if([datos.telefono,datos.telefono_personal].filter(Boolean).some(t=>!/^\+?[0-9 ()-]{7,20}$/.test(t)||t.replace(/[^0-9]/g,'').length<7||t.replace(/[^0-9]/g,'').length>15)){status.textContent='Revisa el número de teléfono.';return;}if(!form.elements.privacidad_aceptada.checked){status.textContent='Acepta el aviso de privacidad para enviar tu solicitud.';return;}datos.privacidad_aceptada=true;datos.privacidad_version=PRIVACIDAD_VERSION;
  const boton=form.querySelector('button[type=submit]');boton.disabled=true;status.textContent='Enviando…';
- try{await enviarSolicitud(datos);form.reset();status.textContent='¡Gracias! Pronto nos pondremos en contacto contigo.';}catch{status.textContent='No se pudo enviar. Revisa tu conexión e inténtalo de nuevo.';}finally{boton.disabled=false;}};
+ try{await enviarSolicitud(datos);form.reset();status.textContent='¡Gracias! Pronto nos pondremos en contacto contigo.';}catch(error){status.textContent=error?.code==='PT429'?'Ya recibimos varias solicitudes. Inténtalo más tarde o llama a la Directiva.':'No se pudo enviar. Revisa tu conexión e inténtalo de nuevo.';}finally{boton.disabled=false;}};
 
 portada.addEventListener('keydown',e=>{if(e.key==='Escape'&&$('lpMenu').getAttribute('aria-expanded')==='true'){$('lpMenu').click();$('lpMenu').focus();}});
 

@@ -79,3 +79,17 @@ Prueba manual: abrir raíz en incógnito, navegar con teclado y en móvil, envia
 
 ## Pendientes de contenido
 Cargar las fotos de perfil que falten y completar los cargos y teléfonos de contacto. Voto, Ley, Blanco, Lema y Legión de Honor ya contienen los textos entregados por el usuario. No se han creado cuentas ni enviado mensajes externos.
+
+## Protección contra envíos masivos (040)
+
+- Por conexión: 3 solicitudes por hora y 10 al día. En total: 30 por hora. Se aplica en la base, también a quien no use la página.
+- Repetir una solicitud idéntica que sigue pendiente no crea otra. Si cambia un dato, sí llega.
+- No se guarda la dirección IP, sino una clave derivada con una sal que cambia cada día. Se borra con la primera solicitud del día siguiente.
+- Las personas que comparten internet, por ejemplo en una jornada de inscripción, comparten también el límite. Para cambiarlo hace falta una migración que actualice `privado.limitar_solicitudes`.
+- Las altas manuales desde el SQL Editor no se limitan.
+
+## Inicio de sesión
+
+- Tras 5 contraseñas incorrectas el dispositivo espera 30 segundos, y el doble en cada fallo siguiente, hasta 5 minutos. Se olvida al entrar o tras 15 minutos.
+- Esa pausa no sustituye los límites de Supabase → Authentication → Rate Limits, que son los que frenan un ataque directo.
+- En Authentication conviene apagar «Allow new users to sign up» (las cuentas se crean por invitación) y pedir un mínimo de 8 caracteres.

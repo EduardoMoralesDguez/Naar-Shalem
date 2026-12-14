@@ -109,7 +109,8 @@
 
 .activacion-cuenta { display:grid; justify-items:center; gap:16px; width:min(440px,calc(100vw - 32px)); margin:10vh auto 40px; padding:32px 28px; border:1px solid var(--linea); border-radius:18px; background:#fff; }
 .activacion-cuenta form { display:grid; gap:16px; width:100%; }
-.activacion-cuenta label { display:grid; gap:6px; }
+.activacion-cuenta form > div { display:grid; gap:6px; }
+.activacion-cuenta small { color:var(--suave); }
 .activacion-cuenta [role=status] { color:var(--rojo-texto); }
 .activacion-cuenta [role=status]:empty { display:none; }
 

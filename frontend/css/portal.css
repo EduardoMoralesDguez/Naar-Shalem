@@ -12,8 +12,10 @@
 .login-formulario form label:not(:first-child) { margin-top:10px; }
 .login-formulario .boton-principal { margin-top:18px; min-height:50px; font-size:1rem; }
 .password-campo { position:relative; }
-.password-campo input { padding-right:96px; }
-.password-campo button { position:absolute; inset:3px 3px 3px auto; padding:0 12px; border:0; border-radius:8px; background:#fff; color:var(--azul); font-weight:600; font-size:.9rem; }
+.password-campo input { padding-right:52px; }
+.password-campo input::-ms-reveal { display:none; }
+.password-campo button { position:absolute; inset:3px 3px 3px auto; display:grid; place-items:center; width:44px; padding:0; border:0; border-radius:8px; background:#fff; color:var(--azul); }
+.password-campo .icono svg { display:block; width:22px; height:22px; }
 .login-olvido { justify-self:center; margin-top:6px; }
 #recuperarCampos { display:grid; gap:8px; }
 #formRecuperar p { text-align:center; }

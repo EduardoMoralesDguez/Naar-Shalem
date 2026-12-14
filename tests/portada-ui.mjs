@@ -20,7 +20,7 @@ async upload(path,blob){window.fixture.storage.set(path,URL.createObjectURL(blob
 async createSignedUrls(paths){return {data:paths.map(path=>({path,signedUrl:window.fixture.storage.get(path)}))}},
 async remove(paths){for(const p of paths)if(!window.fixture.users.some(u=>u.foto_path===p))window.fixture.storage.delete(p);return {error:null}}
 }}}}}`;
-const auth=`export async function iniciarSesion(){window.fixture.emit(0)}
+const auth=`export async function iniciarSesion(){const e=window.fixture.errorLogin;if(e){window.fixture.errorLogin=null;throw e;}window.fixture.emit(0)}
 export async function cerrarSesion(){window.fixture.actor=null;window.fixture.listener('SIGNED_OUT',null)}
 export async function obtenerMiPerfil(){return {...window.fixture.users[window.fixture.actor]}}`;
 const catalogo=`export function invalidarCatalogo(){}
@@ -90,7 +90,7 @@ export async function perfilesSolicitud(d){f.buscado=d;const ana={id_usuario:f.u
 export async function ligarSolicitud(d){if(f.fallaLigar){const e=f.fallaLigar;f.fallaLigar=null;throw e;}f.ligada=d;const s=f.solicitudes.find(s=>s.id===d.p_solicitud);s.estado='Aceptada';s.id_usuario=d.p_usuario;f.personales={...d.p_datos,tipo_sangre:null,cuenta_estado:'Sin cuenta'};return d.p_usuario;}
 export async function directivaPublicada(){return f.users.filter(u=>u.rol==='directiva').map(u=>({id_usuario:u.id_usuario,nombre:u.nombres+' '+u.apellido,cargo:f.publicos[0]?.cargo||'Directiva',telefono:f.publicos[0]?.telefono||'',url_foto:null}))}
 export function fotoPublica(){return null}
-export async function enviarSolicitud(d){f.solicitudes.push({...d,id:'solicitud',estado:'Pendiente',creado_en:new Date().toISOString()})}
+export async function enviarSolicitud(d){if(f.limiteSolicitud){f.limiteSolicitud=false;throw {code:'PT429',message:'Demasiadas solicitudes.'};}f.solicitudes.push({...d,id:'solicitud',estado:'Pendiente',creado_en:new Date().toISOString()})}
 export async function listarSolicitudes(e){return f.solicitudes.filter(s=>!e||s.estado===e)}
 export async function resolverSolicitud(d){const s=f.solicitudes.find(s=>s.id===d.p_solicitud);s.estado=d.p_accion==='Aceptar'?'Aceptada':'Rechazada';s.id_usuario=d.p_accion==='Aceptar'?'d0000000-0000-4000-8000-000000000099':null;return s.id_usuario}
 export async function directivaEditable(){return [{id_usuario:f.users[0].id_usuario,nombre:'Ezequiel Morales',cargo:'Director',telefono:'',visible:false}]}
@@ -145,7 +145,7 @@ await evaluate("var f=document.getElementById('lpSolicitud');Object.entries({nom
 assert.equal(await evaluate("fixture.solicitudes.length"),0);
 await evaluate("document.querySelector('[data-privacidad]').click()");
 assert.equal(await evaluate("document.getElementById('lpPrivacidad').open"),true);
-await evaluate("document.getElementById('lpCerrarPrivacidad').click();document.getElementById('lpSolicitud').elements.privacidad_aceptada.checked=true;document.getElementById('lpSolicitud').requestSubmit()");
+await evaluate("fixture.limiteSolicitud=true;document.getElementById('lpCerrarPrivacidad').click();document.getElementById('lpSolicitud').elements.privacidad_aceptada.checked=true;document.getElementById('lpSolicitud').requestSubmit()");await waitFor("document.getElementById('lpRespuesta').textContent.startsWith('Ya recibimos varias')");assert.equal(await evaluate("fixture.solicitudes.length===0&&document.getElementById('lpSolicitud').elements.nombre_menor.value==='Ana Pérez'"),true);await evaluate("document.getElementById('lpSolicitud').requestSubmit()");
 await waitFor("document.getElementById('lpRespuesta').textContent.includes('¡Gracias!')");
 assert.equal(await evaluate("fixture.solicitudes[0].privacidad_aceptada"),true);
 assert.equal(await evaluate("fixture.solicitudes[0].privacidad_version"),'2026-11-18');
@@ -220,6 +220,18 @@ assert.equal(await evaluate("document.documentElement.scrollWidth<=innerWidth"),
 // Olvidé mi contraseña: conserva el correo escrito, no revela si existe y admite reintentar.
 await evaluate("location.hash='login'");await waitFor("!document.getElementById('formLogin').hidden&&!document.getElementById('panelLogin').hidden");
 await shot('login-mobile');
+// Ojito: muestra la contraseña sin borrarla y se oculta al enviar.
+await evaluate("document.getElementById('loginCorreo').value='ana@example.com';document.getElementById('loginPassword').value='Prueba12345';document.querySelector('#formLogin .ojito').click()");
+assert.deepEqual(await evaluate("[document.getElementById('loginPassword').type,document.getElementById('loginPassword').value,document.querySelector('#formLogin .ojito').getAttribute('aria-label')]"),['text','Prueba12345','Ocultar contraseña']);await shot('login-ojito-mobile');
+// Cuatro fallos no detienen; el quinto pausa, y la pausa sobrevive a una recarga del estado.
+for(let i=1;i<=5;i++){await evaluate("fixture.errorLogin={code:'invalid_credentials',status:400};document.getElementById('loginPassword').value='mala';document.getElementById('formLogin').requestSubmit()");await waitFor("fixture.errorLogin===null&&!document.getElementById('errorLogin').hidden&&document.getElementById('loginPassword').value===''");
+ assert.equal(await evaluate("document.getElementById('botonLogin').disabled"),i===5);}
+assert.equal(await evaluate("document.getElementById('loginPassword').type"),'password');
+assert.match(await evaluate("document.getElementById('botonLogin').textContent"),/^Espera 0:(30|29)$/);await shot('login-espera-mobile');
+await evaluate("fixture.errorLogin={code:'no-debe-usarse'};document.getElementById('loginPassword').value='x';document.getElementById('formLogin').requestSubmit()");assert.equal(await evaluate("fixture.errorLogin.code"),'no-debe-usarse');
+await evaluate("(d=>{d.hasta=Date.now()+900;localStorage.setItem('naar-intentos',JSON.stringify(d));})(JSON.parse(localStorage.getItem('naar-intentos')))");await waitFor("!document.getElementById('botonLogin').disabled&&document.getElementById('botonLogin').textContent==='Iniciar sesión'");
+await evaluate("fixture.errorLogin={code:'over_request_rate_limit',status:429};document.getElementById('formLogin').requestSubmit()");await waitFor("document.getElementById('errorLogin').textContent==='Demasiados intentos. Espera unos minutos.'&&document.getElementById('botonLogin').disabled");
+await evaluate("localStorage.removeItem('naar-intentos')");await waitFor("!document.getElementById('botonLogin').disabled");
 await evaluate("document.getElementById('loginCorreo').value='ana@example.com';document.querySelector('.login-olvido').click()");await waitFor("!document.getElementById('formRecuperar').hidden");
 assert.equal(await evaluate("document.getElementById('formLogin').hidden"),true);
 assert.equal(await evaluate("document.getElementById('recuperarCorreo').value"),'ana@example.com');await shot('recuperar-mobile');
@@ -242,9 +254,9 @@ await evaluate("history.replaceState(null,'','/?activar=1');fixture.emit(1)");
 await waitFor("document.querySelector('#activarCuenta form')");
 await evaluate("var f=document.querySelector('#activarCuenta form');f.clave.value='Prueba12345';f.confirmacion.value='Otra123456';f.requestSubmit()");
 assert.equal(await evaluate("document.querySelector('#activarCuenta [role=status]').textContent"),'Las contraseñas no coinciden.');
-await shot('activar-cuenta-mobile');
+await evaluate("document.querySelector('#activarCuenta .ojito').click()");assert.deepEqual(await evaluate("['activarClave','activarConfirmacion'].map(id=>document.getElementById(id).type)"),['text','password']);await shot('activar-cuenta-mobile');
 await evaluate("fixture.fallaActivacion=true;var f=document.querySelector('#activarCuenta form');f.confirmacion.value='Prueba12345';f.requestSubmit()");
-await waitFor("document.querySelector('#activarCuenta [role=status]').textContent.startsWith('No hay conexión')&&!document.querySelector('#activarCuenta button').disabled");
+await waitFor("document.querySelector('#activarCuenta [role=status]').textContent.startsWith('No hay conexión')&&!document.querySelector('#activarCuenta .boton-principal').disabled");
 await evaluate("document.querySelector('#activarCuenta form').requestSubmit()");
 await waitFor("!location.search&&sessionStorage.getItem('rpcActivacion')==='cuenta_activada'");
 assert.equal(await evaluate("sessionStorage.getItem('claveActualizada')"),'11');
