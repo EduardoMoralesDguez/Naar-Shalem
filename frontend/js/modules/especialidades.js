@@ -1,7 +1,9 @@
 // frontend/js/modules/especialidades.js
 
 import { obtenerEspecialidades } from '../services/catalogo.js';
+import { obtenerEnCurso } from '../services/especialidades.js';
 import { vacio } from '../lib/vacio.js';
+import { crearInsignia, fechaInsignia } from '../lib/insignia.js';
 
 const seccion = document.getElementById('especialidades');
 const estado = document.getElementById('especialidadesEstado');
@@ -14,60 +16,23 @@ export function reiniciarEspecialidades() {
   seccion.hidden = true;
 }
 
-function resolverImagen(ruta) {
-  if (typeof ruta !== 'string' || !ruta.trim()) return null;
-
-  try {
-    // La ruta continúa siendo relativa a index.html,
-    // aunque este archivo esté dentro de js/modules/.
-    const url = new URL(ruta, document.baseURI);
-
-    if (!['http:', 'https:', 'file:'].includes(url.protocol)) {
-      return null;
-    }
-
-    return url.href;
-  } catch {
-    return null;
-  }
-}
-
-function crearInsignia(especialidad) {
+function crearItem(especialidad) {
   const item = document.createElement('li');
   item.className = 'banda-item';
+  if (especialidad.enCurso) item.dataset.enCurso = 'true';
 
-  const nombre = document.createElement('span');
+  const nombre = document.createElement('a');
   nombre.className = 'banda-nombre';
+  nombre.href = `#especialidades/${especialidad.id_especialidad}`;
   nombre.textContent = especialidad.nombre;
+  item.append(crearInsignia(especialidad.url_imagen), nombre);
 
-  const fallback = document.createElement('span');
-  fallback.className = 'banda-fallback';
-  fallback.textContent = 'Sin imagen';
-  fallback.hidden = true;
-
-  const ruta = resolverImagen(especialidad.url_imagen);
-
-  if (ruta) {
-    const imagen = document.createElement('img');
-    imagen.className = 'banda-insignia';
-    imagen.alt = `Insignia de ${especialidad.nombre}`;
-    imagen.width = 80;
-    imagen.height = 80;
-    imagen.decoding = 'async';
-    imagen.loading = 'lazy';
-
-    imagen.addEventListener('error', () => {
-      imagen.hidden = true;
-      fallback.hidden = false;
-    }, { once: true });
-
-    imagen.src = ruta;
-    item.appendChild(imagen);
-  } else {
-    fallback.hidden = false;
+  if (especialidad.fecha || especialidad.enCurso) {
+    const fecha = document.createElement('small');
+    fecha.textContent = especialidad.enCurso ? 'En curso' : fechaInsignia(especialidad.fecha);
+    item.append(fecha);
   }
 
-  item.append(fallback, nombre);
   return item;
 }
 
@@ -75,7 +40,7 @@ function pintarEspecialidades(especialidades) {
   const fragmento = document.createDocumentFragment();
 
   especialidades.forEach((especialidad) => {
-    fragmento.appendChild(crearInsignia(especialidad));
+    fragmento.appendChild(crearItem(especialidad));
   });
 
   lista.replaceChildren(fragmento);
@@ -87,7 +52,9 @@ export async function cargarEspecialidades(idUsuario, sigueVigente) {
   estado.hidden = false;
 
   try {
-    const especialidades = await obtenerEspecialidades(idUsuario);
+    // Si no se puede saber qué lleva en curso, al menos se muestran las ganadas.
+    const [ganadas, enCurso] = await Promise.all([obtenerEspecialidades(idUsuario), obtenerEnCurso(idUsuario).catch(() => [])]);
+    const especialidades = [...ganadas, ...enCurso.map(e => ({ ...e, enCurso: true }))];
 
     if (!sigueVigente()) return;
 

@@ -95,6 +95,7 @@ const vistas = [
   'vistaOrganizacion',
   'vistaCompetencia',
   'vistaSolicitudes',
+  'vistaEspecialidades',
 ];
 
 let perfil = null;
@@ -146,6 +147,7 @@ function limpiar() {
   reiniciarOrganizacion();
   reiniciarCompetencia();
   modulos.solicitudes.reiniciar();
+  modulos.especialidades.reiniciar();
   reiniciarEditor();
   limpiarUsuarios();
   ocultarVistas();
@@ -217,7 +219,7 @@ async function renderRuta(forzar = false) {
       cambiandoEstado ||
       !puedeSalir() ||
 
-      !puedeSalirCuotas() || !puedeSalirCalendario() || !puedeSalirOrganizacion() || !puedeSalirCompetencia() || !modulos.solicitudes.puedeSalir()
+      !puedeSalirCuotas() || !puedeSalirCalendario() || !puedeSalirOrganizacion() || !puedeSalirCompetencia() || !modulos.solicitudes.puedeSalir() || !modulos.especialidades.puedeSalir()
     )
   ) {
     history.replaceState(null, '', `#${rutaActual || 'inicio'}`);
@@ -230,7 +232,7 @@ async function renderRuta(forzar = false) {
   if (!admin() && /^(registrar$|editar\/)/.test(ruta)) ruta = 'consultar';
 
   if (
-    !/^(inicio|periodos(?:\/(?:ciclo|\d{4}-\d{2}-\d{2}))?|competencia(?:\/(?:puntaje(?:\/[0-9a-f-]{36})?|resultados(?:\/[0-9a-f-]{36})?|admin|criterios|cortes|bitacora|finanzas))?|administracion(?:\/(?:criterios|cortes|bitacora|finanzas|asignaciones(?:\/(?:sin-unidad|sin-inscripcion|[0-9a-f-]{36}))?|ciclos|solicitudes))?|organizacion|calendario(?:\/(?:nueva|\d{4}-\d{2}-\d{2}))?|cuotas|asistencias(?:\/[0-9a-f-]{36})?|consultar(?:\/sin-ficha)?|registrar|perfil\/[0-9a-f-]{36}|editar\/[0-9a-f-]{36})$/.test(ruta)
+    !/^(inicio|periodos(?:\/(?:ciclo|\d{4}-\d{2}-\d{2}))?|competencia(?:\/(?:puntaje(?:\/[0-9a-f-]{36})?|resultados(?:\/[0-9a-f-]{36})?|admin|criterios|cortes|bitacora|finanzas))?|administracion(?:\/(?:criterios|cortes|bitacora|finanzas|asignaciones(?:\/(?:sin-unidad|sin-inscripcion|[0-9a-f-]{36}))?|ciclos|solicitudes))?|organizacion|especialidades(?:\/(?:cursos|biblioteca|[0-9a-f-]{36}))?|calendario(?:\/(?:nueva|\d{4}-\d{2}-\d{2}))?|cuotas|asistencias(?:\/[0-9a-f-]{36})?|consultar(?:\/sin-ficha)?|registrar|perfil\/[0-9a-f-]{36}|editar\/[0-9a-f-]{36})$/.test(ruta)
   ) {
     ruta = 'inicio';
   }
@@ -260,6 +262,7 @@ async function renderRuta(forzar = false) {
   reiniciarOrganizacion();
   reiniciarCompetencia();
   modulos.solicitudes.reiniciar();
+  modulos.especialidades.reiniciar();
   reiniciarEditor();
   ocultarVistas();
   aviso(motivo);
@@ -286,6 +289,8 @@ async function renderRuta(forzar = false) {
       $('inicio').hidden = false;
     } else if(ruta==='administracion/solicitudes'){
       await abrirModulo('solicitudes','abrirSolicitudes','vistaSolicitudes',[perfil]);
+    } else if (ruta.startsWith('especialidades')) {
+      await abrirModulo('especialidades','abrirEspecialidades','vistaEspecialidades',[perfil,ruta.split('/')[1]||null]);
     } else if (ruta.startsWith('periodos')) {
       await abrirCompetencia(perfil,'cortes',sesion.user.id,ruta.split('/')[1]||null);
       // El formulario ya se abrió: volver a esta pantalla no debe ofrecerlo otra vez.
@@ -352,7 +357,7 @@ async function renderRuta(forzar = false) {
         $('vistaPerfil').hidden = false;
 
         // Vuelve a la sección de la que se abrió el perfil.
-        $('volverPerfil').href = /^(organizacion|administracion|competencia)/.test(rutaPrevia) ? `#${rutaPrevia}` : '#consultar';
+        $('volverPerfil').href = /^(organizacion|administracion|competencia|especialidades)/.test(rutaPrevia) ? `#${rutaPrevia}` : '#consultar';
         $('asignarCicloPerfil').hidden = !admin() || !usuario.es_activo;
         $('asignarCicloPerfil').href = `#administracion/asignaciones/${id}`;
         $('editarPerfil').hidden = !admin() || !usuario.es_activo;
@@ -510,7 +515,7 @@ $('botonSalir').addEventListener('click', async () => {
     cambiandoEstado ||
     !puedeSalir() ||
 
-    !puedeSalirCuotas() || !puedeSalirCalendario() || !puedeSalirOrganizacion() || !puedeSalirCompetencia() || !modulos.solicitudes.puedeSalir()
+    !puedeSalirCuotas() || !puedeSalirCalendario() || !puedeSalirOrganizacion() || !puedeSalirCompetencia() || !modulos.solicitudes.puedeSalir() || !modulos.especialidades.puedeSalir()
   ) {
     return;
   }
@@ -651,7 +656,7 @@ if (!navigator.onLine && cuentaRecordada()) {
   const id = cuentaRecordada();
   void aplicarSesion({ user: { id }, access_token: 'offline-' + id });
 }
-iniciarActualizaciones(()=>!cerrando&&!cambiandoEstado&&puedeSalir()&&puedeSalirCuotas()&&puedeSalirCalendario()&&puedeSalirOrganizacion()&&puedeSalirCompetencia()&&modulos.solicitudes.puedeSalir());
+iniciarActualizaciones(()=>!cerrando&&!cambiandoEstado&&puedeSalir()&&puedeSalirCuotas()&&puedeSalirCalendario()&&puedeSalirOrganizacion()&&puedeSalirCompetencia()&&modulos.solicitudes.puedeSalir()&&modulos.especialidades.puedeSalir());
 window.addEventListener('online', async () => {
   if (!sesion?.access_token?.startsWith('offline-')) return;
   const { data } = await obtenerSupabase().auth.getSession();

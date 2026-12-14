@@ -14,6 +14,8 @@ Prueba real de actualización entre versiones: `node tests/actualizacion-ui.mjs`
 
 ---
 
+> **Actualización 042–045:** ejecuta, en orden y **antes** de publicar el frontend, `042_especialidades.sql`, `043_cursos_especialidades.sql`, `044_biblioteca.sql` y `045_biblioteca_enlaces.sql`. Ver [ESPECIALIDADES.md](ESPECIALIDADES.md).
+
 > **Actualización 041:** ejecuta `database/migrations/041_ficha_salud.sql` después de 040 y **antes** de publicar el frontend. Agrega la ficha de salud, el acceso de consejeros y la versión 2026-12-14 del aviso de privacidad. Si se publica antes, se rechazan las solicitudes de ingreso. Ver [DATOS_Y_CUENTAS.md](DATOS_Y_CUENTAS.md).
 
 > **Actualización 040:** ejecuta `database/migrations/040_limite_solicitudes.sql` después de 039. Limita los envíos del formulario público. Es compatible con la página anterior y no modifica solicitudes existentes. Ver [PORTADA_PUBLICA.md](PORTADA_PUBLICA.md).

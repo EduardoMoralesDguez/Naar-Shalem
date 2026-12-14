@@ -16,7 +16,7 @@ Portal y página pública del Club de Conquistadores Naar-Shalem. Maneja datos p
 | `frontend/js/services/` | RPC, consultas, fotos y colas offline |
 | `frontend/js/lib/` | Cliente Supabase único, `crearRpc`, DOM, IndexedDB (`cuotas-local.js`) |
 | `frontend/css/` | `base.css` (colores, botones, campos, tablas), `portal.css` (pantallas), `publica.css`, `actualizacion.css` |
-| `database/migrations/` | Migraciones 001–041, la fuente de verdad del SQL |
+| `database/migrations/` | Migraciones 001–045, la fuente de verdad del SQL |
 | `supabase/schema.sql` | Instalador **generado** para bases nuevas |
 | `database/admin/`, `database/maintenance/` | Scripts manuales; varios borran datos |
 
@@ -47,11 +47,12 @@ Una sola suite: `node tests/<nombre>.mjs`. Las pruebas usan bases efímeras y se
 - Supabase rechaza `UPDATE` sin `WHERE` (motivo de la migración 036).
 - Las escrituras offline usan UUID estable, versión y época. Conservarlos: evitan duplicar cobros.
 - Pintar datos de usuarios con `textContent` / `crearNodo`, no con `innerHTML`.
+- Formularios en ventana: `crearVentana()` de `lib/ventana.js`; para marcar varios integrantes, `lib/elegir-integrantes.js`.
 - Los módulos exponen `reiniciar…` y `puedeSalir…`; registrar ambos en `carga-modulos.js` y `app.js`. Una vista nueva también requiere su ruta en la expresión regular de `renderRuta`.
 - La pausa del login (`lib/intentos.js`) es solo una ayuda en el dispositivo; el límite real lo aplica Supabase Auth. Las contraseñas usan `ponerOjito()` de `lib/ojito.js`.
 - Pantallas sin datos: `vacio()` de `lib/vacio.js`, con la acción que lo resuelve. Errores: `mensajeError()` de `lib/errores.js`; nunca mostrar `error.message` directo.
 - No hay botones «Actualizar»: `alVolver()` de `lib/recarga.js` recarga al recuperar la conexión o regresar a la app, sin interrumpir capturas ni diálogos. Cuotas y Competencia reintentan lo pendiente cada 30 s.
-- Los avisos enlazan a donde se resuelven: `#periodos/ciclo`, `#periodos/AAAA-MM-DD`, `#calendario/AAAA-MM-DD`, `#consultar/sin-ficha`, `#administracion/asignaciones/(sin-unidad|sin-inscripcion|<id>)`.
+- Los avisos enlazan a donde se resuelven: `#periodos/ciclo`, `#periodos/AAAA-MM-DD`, `#calendario/AAAA-MM-DD`, `#consultar/sin-ficha`, `#especialidades/cursos`, `#administracion/asignaciones/(sin-unidad|sin-inscripcion|<id>)`.
 - `frontend/js/config.js` solo contiene valores públicos. Vercel no inyecta variables ahí.
 - `frontend/novedades.json` tiene el texto del aviso de actualización (1–4 frases breves).
 - Al cambiar el aviso de privacidad, actualizar a la vez `PRIVACIDAD_VERSION` en `portada.js` y la política de inserción SQL; si difieren, se rechazan las solicitudes.
@@ -72,20 +73,21 @@ Una sola suite: `node tests/<nombre>.mjs`. Las pruebas usan bases efímeras y se
 - El formulario público admite 3 solicitudes por hora y 10 al día por conexión, 30 por hora en total (040). No guardar direcciones IP.
 - Datos personales y ficha de salud (041): Directiva edita todo. El consejero consulta los de su unidad y los de su clase; el capitán solo los de su unidad y sin padecimientos ni medicamentos. El propio titular no tiene acceso. El permiso se decide en `privado.acceso_expediente`.
 - En alergias, padecimientos y medicamentos, `NULL` es «sin registrar» y `''` es «no hay». No confundirlos.
+- Solo Directiva entrega insignias, directo o al confirmar un curso; el instructor propone. No dan puntos (042–043).
+- Biblioteca (044–045): solo enlaces; no subir archivos a Supabase, por espacio. El permiso se decide en `privado.ve_material`.
 - Los resultados de periodo se publican 72 horas; el anual permanece mientras el ciclo no se reabra.
 
 ## Estado (14 de diciembre de 2026)
 
-**Funciona en pruebas locales:** portada y solicitudes de ingreso (perfil nuevo o ya existente), directorio de Directiva, integrantes, ficha de salud, invitaciones de cuenta, unidades, clases, ciclo anual obligatorio y periodos, calendario, asistencia, cuotas y abonos, competencia por periodo, publicaciones con campana, captura offline de Directiva, cobros offline del capitán y aviso de nueva versión.
+**Funciona en pruebas locales:** portada y solicitudes de ingreso (perfil nuevo o ya existente), directorio de Directiva, integrantes, ficha de salud, invitaciones de cuenta, unidades, clases, ciclo anual obligatorio y periodos, calendario, asistencia, cuotas y abonos, competencia por periodo, publicaciones con campana, especialidades con cursos y biblioteca, captura offline de Directiva, cobros offline del capitán y aviso de nueva versión.
 
 **Parcial:**
-- Especialidades: se ven las insignias, pero no hay forma de otorgarlas.
 - Archivo histórico: hay periodos e inscripciones por año; faltan asistencia y cuotas de años anteriores.
 - Expediente: falta el historial de clases y una lista imprimible de salud para campamentos.
 - Cuentas: el reenvío de la invitación desaparece cuando la cuenta queda vinculada; desde ahí se usa «Olvidé mi contraseña» (`#recuperar`), que depende del SMTP de Supabase.
 - Offline: sin envío con la aplicación cerrada.
 
-**Sin implementar:** cuadernillos, tareas y consejero de clase; otorgamiento de especialidades, en curso e impartidas; biblioteca; retos; turnos de programa, su recorrido y recordatorios; notificaciones push; mapa de domicilios.
+**Sin implementar:** cuadernillos, tareas y consejero de clase; retos; turnos de programa, su recorrido y recordatorios; notificaciones push; mapa de domicilios.
 
 **Pendiente de configurar:** SMTP y plantillas de `supabase/plantillas-correo/`; Turnstile en login, recuperación y solicitudes.
 
@@ -93,11 +95,13 @@ Una sola suite: `node tests/<nombre>.mjs`. Las pruebas usan bases efímeras y se
 
 ## Documentos
 
-- `docs/AUDITORIA.md`: matriz de requisitos (RF/RNF/CU/LEV). Es del 3–5 de noviembre; no refleja 025–041.
+- `docs/AUDITORIA.md`: matriz de requisitos (RF/RNF/CU/LEV). Es del 3–5 de noviembre; no refleja 025–045.
 - `docs/OPERACION.md`: reglas de negocio detalladas (escrito para 001–024).
 - `docs/PERIODOS_E_INSCRIPCIONES.md` (026–030 y 037), `docs/PORTADA_PUBLICA.md` (031–032 y 040), `docs/DATOS_Y_CUENTAS.md` (033–035, 039 y 041): prevalecen sobre los anteriores en sus temas.
+- `docs/ESPECIALIDADES.md` (042–045): catálogo, insignias, cursos y biblioteca.
 - `docs/ACTUALIZAR_Y_PUBLICAR.md`: publicación; lo vigente está arriba y lo histórico abajo.
-- `docs/PRUEBAS_MANUALES.md`: casos por rol, escritos para 024.
+- `docs/FLUJOS_POR_PROBAR.md`: lista vigente de pruebas en la página real y detalles por corregir.
+- `docs/PRUEBAS_MANUALES.md`: casos por rol, escritos para 024. Los reemplaza la lista anterior.
 - `README.md`: instalación. Sus menciones a "025" y a la preinscripción pendiente están desactualizadas.
 
 Los documentos se contradicen en algunos números de migración. Ante la duda, mandan las migraciones y el código.

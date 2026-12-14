@@ -1,0 +1,124 @@
+# Flujos por probar
+
+Lista para probar la página real, en orden. Marca `[x]` si salió bien o anota qué pasó en «Detalles por corregir».
+
+## Antes de empezar
+
+- [ ] Migraciones 040 a 045 ejecutadas en Supabase y, después, la página publicada.
+- [ ] Cuatro cuentas de prueba: Directiva, consejero, capitán y conquistador. Cada una con correo distinto.
+- [ ] El capitán y el conquistador en la **misma unidad**, y un integrante más en **otra unidad**.
+- [ ] Datos inventados, sobre todo en salud. No usar los de un menor real.
+- [ ] Para usar dos cuentas a la vez: una en la ventana normal y otra en incógnito.
+
+## 1. Entrar
+
+- [ ] **1.1** Entrar con cada cuenta. Arriba aparece su nombre y su cargo.
+- [ ] **1.2** El ojito muestra y oculta la contraseña.
+- [ ] **1.3** Fallar la contraseña 5 veces: el formulario se pausa y dice cuánto esperar.
+- [ ] **1.4** Con la cuenta de conquistador no aparecen Periodos ni Administración.
+- [ ] **1.5** Cerrar sesión y entrar con otra cuenta: no queda nada de la anterior.
+
+## 2. Abrir el año
+
+Con Directiva.
+
+- [ ] **2.1** Sin ciclo abierto, Inicio avisa y Calendario lleva a crearlo.
+- [ ] **2.2** Crear el ciclo, elegir participantes y crear los meses.
+- [ ] **2.3** Crear un periodo que se encime con otro: lo rechaza.
+- [ ] **2.4** En Administración → Asignaciones, poner unidad, clase y cargo a cada cuenta de prueba.
+- [ ] **2.5** Nombrar un tercer capitán en una unidad que ya tiene dos: lo rechaza.
+
+## 3. Solicitud de ingreso
+
+- [ ] **3.1** Enviar una solicitud desde la página pública, sin sesión.
+- [ ] **3.2** Directiva la ve en Administración → Solicitudes.
+- [ ] **3.3** «Crear perfil nuevo» con una persona que no está en el club: se abre su perfil con los datos.
+- [ ] **3.4** Enviar otra con el nombre de alguien que ya tiene perfil. Debe salir como parecido; usar «Es esta persona».
+- [ ] **3.5** Al ligarla no se duplica la persona y los datos que difieren los eliges tú.
+- [ ] **3.6** Rechazar una solicitud.
+
+## 4. Ficha de salud
+
+- [ ] **4.1** Directiva: Inicio avisa cuántas fichas faltan y el enlace abre esa lista.
+- [ ] **4.2** Llenar una ficha con una alergia, padecimientos en «No hay» y un contacto de emergencia.
+- [ ] **4.3** La alergia sale en rojo y, en el teléfono, el botón «Llamar» marca el número.
+- [ ] **4.4** Consejero: ve la ficha completa de su unidad y de su clase, sin poder editar.
+- [ ] **4.5** Consejero: abre el perfil de alguien de otra unidad y otra clase. No hay ficha ni datos personales.
+- [ ] **4.6** Capitán: ve alergias, sangre y contacto. **No** ve padecimientos ni medicamentos.
+- [ ] **4.7** Conquistador: no ve la ficha de nadie, ni la suya.
+
+## 5. Reunión y puntos
+
+Con Directiva, en una reunión de hoy con cobro.
+
+- [ ] **5.1** Crear la actividad en Calendario. Los demás la ven.
+- [ ] **5.2** En Competencia, pasar asistencia, marcar criterios y guardar la unidad.
+- [ ] **5.3** Agregar un punto extra.
+- [ ] **5.4** El capitán justifica una falta de su unidad el mismo día.
+- [ ] **5.5** Cerrar la reunión, reabrirla y comprobar que los datos siguen ahí.
+- [ ] **5.6** El conquistador ve destacados, pero no puntos ni lugares, mientras el periodo siga abierto.
+
+## 6. Cuotas
+
+- [ ] **6.1** El capitán cobra $10 a alguien de su unidad, aunque todavía no haya lista.
+- [ ] **6.2** Recargar la página: el cobro aparece una sola vez.
+- [ ] **6.3** El capitán no puede cobrar a otra unidad.
+- [ ] **6.4** Directiva registra un abono de $50 y lo aplica a dos cuotas: quedan $30 de saldo.
+- [ ] **6.5** Anular un cobro de prueba con su motivo.
+
+## 7. Sin internet
+
+En el teléfono. Abrir primero la página con conexión y después poner modo avión.
+
+- [ ] **7.1** El capitán cobra sin señal, cierra la página y la vuelve a abrir: el cobro sigue pendiente.
+- [ ] **7.2** Al volver la señal se envía solo, una vez.
+- [ ] **7.3** Directiva captura una unidad sin señal y se envía al reconectar.
+- [ ] **7.4** Un cobro que llegó con la reunión ya cerrada aparece en Administración → Cuotas para resolverlo.
+
+## 8. Cerrar periodo
+
+Cerrar antes de tiempo recorta la fecha final a hoy. Se hace con un periodo de prueba.
+
+- [ ] **8.1** Cerrar el periodo: primero sale la vista previa con lugares y puntos.
+- [ ] **8.2** El conquistador recibe el aviso en la campana y ya ve los resultados.
+- [ ] **8.3** Reabrir el periodo, corregir un punto y volver a cerrarlo.
+
+## 9. Teléfono
+
+- [ ] **9.1** Instalar la aplicación en Android y en iPhone.
+- [ ] **9.2** Recorrer todo el menú: nada se sale de la pantalla.
+- [ ] **9.3** Después de publicar una versión aparece el aviso y «Actualizar ahora» funciona.
+
+## 10. En espera del correo del club
+
+- [ ] **10.1** Invitar a alguien: llega el correo y puede crear su contraseña.
+- [ ] **10.2** «Olvidé mi contraseña»: llega el correo y la nueva contraseña funciona.
+
+## 11. Especialidades
+
+- [ ] **11.1** Directiva agrega una especialidad, con y sin imagen.
+- [ ] **11.2** Otorgarla a varios filtrando por unidad. Quien ya la tiene sale bloqueado.
+- [ ] **11.3** La insignia aparece en el perfil con su fecha.
+- [ ] **11.4** Quitar una insignia con motivo y verlo en «Historial de cambios».
+- [ ] **11.5** Conquistador: ve el catálogo, sin botones para editar u otorgar.
+
+## 12. Cursos
+
+- [ ] **12.1** Directiva abre un curso con la cuenta de consejero como instructor y el conquistador como alumno.
+- [ ] **12.2** Conquistador: ve su curso, y su perfil muestra la insignia en gris.
+- [ ] **12.3** Consejero: marca avance y lo envía. Todavía no hay insignia.
+- [ ] **12.4** Directiva: Inicio avisa, lo devuelve con una nota y el consejero la lee.
+- [ ] **12.5** El consejero lo envía otra vez y Directiva confirma: ahora sí aparece la insignia.
+
+## 13. Biblioteca
+
+- [ ] **13.1** Directiva agrega el enlace de un PDF de Drive para alumnos. Abre en el teléfono y la computadora, sin pedir permiso.
+- [ ] **13.2** Agregar un enlace para todo el club.
+- [ ] **13.3** El conquistador que no lleva la especialidad ve el del club, pero no el de alumnos.
+- [ ] **13.4** Quitar un material: desaparece de la página y sigue en Drive.
+
+## Detalles por corregir
+
+| Flujo | Cuenta y aparato | Qué pasó | Qué esperabas | Estado |
+| --- | --- | --- | --- | --- |
+| | | | | |

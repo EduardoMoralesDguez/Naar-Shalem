@@ -1,4 +1,4 @@
--- Naar-Shalem: instalación NUEVA, estado final de 001–041.
+-- Naar-Shalem: instalación NUEVA, estado final de 001–045.
 -- Generado desde catálogos PostgreSQL por scripts/consolidar-schema.mjs.
 -- No ejecutar sobre una instalación existente. No incluye personas ni movimientos de prueba.
 -- Supabase proporciona auth.uid(), auth.users, roles anon/authenticated y Storage.
@@ -235,6 +235,46 @@ CREATE TABLE "privado"."directiva_publica" (
   "visible" boolean NOT NULL
 );
 
+CREATE TABLE "privado"."especialidad_alumnos" (
+  "id_curso" uuid NOT NULL,
+  "id_usuario" uuid NOT NULL,
+  "completo" boolean NOT NULL
+);
+
+CREATE TABLE "privado"."especialidad_cursos" (
+  "id" uuid NOT NULL,
+  "id_especialidad" uuid NOT NULL,
+  "id_ciclo" uuid NOT NULL,
+  "id_instructor" uuid NOT NULL,
+  "inicio" date NOT NULL,
+  "estado" text NOT NULL,
+  "nota" text,
+  "version" bigint NOT NULL,
+  "creado_en" timestamp with time zone NOT NULL,
+  "resuelto_en" timestamp with time zone,
+  "resuelto_por" uuid
+);
+
+CREATE TABLE "privado"."especialidad_materiales" (
+  "id" uuid NOT NULL,
+  "id_especialidad" uuid NOT NULL,
+  "titulo" character varying(120) NOT NULL,
+  "audiencia" text NOT NULL,
+  "enlace" character varying(500) NOT NULL,
+  "creado_en" timestamp with time zone NOT NULL,
+  "creado_por" uuid
+);
+
+CREATE TABLE "privado"."especialidades_historial" (
+  "id" uuid NOT NULL,
+  "fecha" timestamp with time zone NOT NULL,
+  "autor" uuid,
+  "accion" text NOT NULL,
+  "id_especialidad" uuid NOT NULL,
+  "id_usuario" uuid,
+  "datos" jsonb NOT NULL
+);
+
 CREATE TABLE "privado"."historial_asistencias" (
   "id_evento" uuid NOT NULL,
   "id_asistencia" uuid NOT NULL,
@@ -419,7 +459,10 @@ CREATE TABLE "public"."clases" (
 CREATE TABLE "public"."conquistador_especialidades" (
   "id_usuario" uuid NOT NULL,
   "id_especialidad" uuid NOT NULL,
-  "fecha_obtencion" date NOT NULL
+  "fecha_obtencion" date NOT NULL,
+  "instructor" character varying(150),
+  "otorgada_por" uuid,
+  "otorgada_en" timestamp with time zone
 );
 
 CREATE TABLE "public"."cuotas" (
@@ -433,7 +476,10 @@ CREATE TABLE "public"."cuotas" (
 CREATE TABLE "public"."especialidades" (
   "id_especialidad" uuid NOT NULL,
   "nombre" character varying(100) NOT NULL,
-  "url_imagen" character varying(500) NOT NULL
+  "url_imagen" character varying(500),
+  "categoria" character varying(60),
+  "es_activa" boolean NOT NULL,
+  "version" bigint NOT NULL
 );
 
 CREATE TABLE "public"."solicitudes_ingreso" (
@@ -1578,6 +1624,16 @@ BEGIN
 END;
 $function$;
 
+CREATE OR REPLACE FUNCTION privado.instruye_curso(p_curso uuid)
+ RETURNS boolean
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+ SELECT EXISTS(SELECT 1 FROM privado.especialidad_cursos c JOIN public.usuarios u ON u.id_usuario=c.id_instructor
+  WHERE c.id=p_curso AND u.id_usuario=privado.mi_id() AND u.es_activo AND u.rol IN ('consejero','directiva'));
+$function$;
+
 CREATE OR REPLACE FUNCTION privado.limitar_solicitudes()
  RETURNS trigger
  LANGUAGE plpgsql
@@ -1608,6 +1664,17 @@ DECLARE hoy date:=(now() AT TIME ZONE 'America/Mexico_City')::date; v_sal text; 
  RETURN NEW;
 END $function$;
 
+CREATE OR REPLACE FUNCTION privado.marcar_avance(p_curso uuid, p_completos uuid[])
+ RETURNS void
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+BEGIN
+ IF EXISTS(SELECT 1 FROM unnest(p_completos) x WHERE NOT EXISTS(SELECT 1 FROM privado.especialidad_alumnos a WHERE a.id_curso=p_curso AND a.id_usuario=x)) THEN RAISE EXCEPTION 'Uno de los marcados no es alumno de este curso.' USING ERRCODE='22023';END IF;
+ UPDATE privado.especialidad_alumnos SET completo=id_usuario=ANY(coalesce(p_completos,'{}')) WHERE id_curso=p_curso;
+END $function$;
+
 CREATE OR REPLACE FUNCTION privado.mi_id()
  RETURNS uuid
  LANGUAGE sql
@@ -1619,6 +1686,15 @@ AS $function$
   JOIN public.usuarios u ON u.id_usuario = cm.id_usuario
   WHERE cm.auth_id = (SELECT auth.uid())
     AND u.es_activo = TRUE;
+$function$;
+
+CREATE OR REPLACE FUNCTION privado.nombre_de(p_usuario uuid)
+ RETURNS text
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+ SELECT btrim(u.nombres||' '||u.apellido) FROM public.usuarios u WHERE u.id_usuario=p_usuario;
 $function$;
 
 CREATE OR REPLACE FUNCTION privado.organizacion_guardar_025(p_accion text, p_datos jsonb)
@@ -1728,6 +1804,23 @@ DECLARE ciclo UUID; actor public.usuarios%ROWTYPE; BEGIN
  'clases',coalesce((SELECT jsonb_agg(to_jsonb(c)||jsonb_build_object('nombre',CASE WHEN EXISTS(SELECT 1 FROM public.ciclos WHERE id_ciclo=ciclo AND es_activo) THEN c.nombre ELSE coalesce((SELECT i.nombre_clase FROM privado.inscripciones i WHERE i.id_ciclo=ciclo AND i.id_clase=c.id_clase LIMIT 1),c.nombre) END) ORDER BY nombre) FROM public.clases c),'[]'::jsonb),
  'integrantes',coalesce((SELECT jsonb_agg(jsonb_build_object('id_usuario',i.id_usuario,'nombre',u.nombres||' '||u.apellido,'id_unidad',i.id_unidad,'id_clase',i.id_clase,'rol',i.rol,'activo',i.activo,'version',u.version_perfil,'unidad',i.nombre_unidad,'clase',i.nombre_clase) ORDER BY u.apellido,u.nombres)
  FROM privado.inscripciones i JOIN public.usuarios u USING(id_usuario) WHERE i.id_ciclo=ciclo AND (i.activo OR actor.rol='directiva')),'[]'::jsonb));
+END $function$;
+
+CREATE OR REPLACE FUNCTION privado.otorgar_especialidad(p_especialidad uuid, p_usuarios uuid[], p_fecha date, p_instructor text)
+ RETURNS integer
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+DECLARE nuevas uuid[]; BEGIN
+ IF p_fecha IS NULL OR p_fecha>(now() AT TIME ZONE 'America/Mexico_City')::date OR p_fecha<DATE '1950-01-01' THEN RAISE EXCEPTION 'Revisa la fecha: no puede ser futura.' USING ERRCODE='22023';END IF;
+ IF length(p_instructor)>150 THEN RAISE EXCEPTION 'Usa hasta 150 caracteres en el instructor.' USING ERRCODE='22023';END IF;
+ WITH alta AS (INSERT INTO public.conquistador_especialidades(id_usuario,id_especialidad,fecha_obtencion,instructor,otorgada_por,otorgada_en)
+  SELECT DISTINCT x,p_especialidad,p_fecha,nullif(btrim(p_instructor),''),privado.mi_id(),now() FROM unnest(p_usuarios) x ON CONFLICT DO NOTHING RETURNING id_usuario)
+ SELECT array_agg(id_usuario) INTO nuevas FROM alta;
+ INSERT INTO privado.especialidades_historial(autor,accion,id_especialidad,id_usuario,datos)
+  SELECT privado.mi_id(),'otorgar',p_especialidad,x,jsonb_build_object('integrante',privado.nombre_de(x),'fecha',p_fecha) FROM unnest(nuevas) x;
+ RETURN coalesce(cardinality(nuevas),0);
 END $function$;
 
 CREATE OR REPLACE FUNCTION privado.pagos_vigentes(p_datos jsonb)
@@ -2028,6 +2121,17 @@ DECLARE anio int; BEGIN
  RETURN NEW;
 END $function$;
 
+CREATE OR REPLACE FUNCTION privado.ve_material(p_especialidad uuid, p_audiencia text)
+ RETURNS boolean
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+ SELECT EXISTS(SELECT 1 FROM public.usuarios u WHERE u.id_usuario=privado.mi_id() AND u.es_activo AND (u.rol IN ('directiva','consejero') OR p_audiencia='club'
+  OR EXISTS(SELECT 1 FROM public.conquistador_especialidades x WHERE x.id_especialidad=p_especialidad AND x.id_usuario=u.id_usuario)
+  OR EXISTS(SELECT 1 FROM privado.especialidad_cursos c JOIN privado.especialidad_alumnos a ON a.id_curso=c.id WHERE c.id_especialidad=p_especialidad AND c.estado IN ('abierto','propuesto') AND a.id_usuario=u.id_usuario)));
+$function$;
+
 CREATE OR REPLACE FUNCTION privado.ver_convocado(p_reunion uuid, p_usuario uuid)
  RETURNS boolean
  LANGUAGE sql
@@ -2159,6 +2263,56 @@ BEGIN
  ON CONFLICT(id_usuario) DO UPDATE SET cargo=excluded.cargo,telefono=excluded.telefono,visible=true;
 END $function$;
 
+CREATE OR REPLACE FUNCTION public.admin_curso(p_id uuid, p_version bigint, p_datos jsonb)
+ RETURNS bigint
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+DECLARE c privado.especialidad_cursos%ROWTYPE; ciclo public.ciclos%ROWTYPE; v_especialidad uuid:=(p_datos->>'id_especialidad')::uuid; v_instructor uuid:=(p_datos->>'id_instructor')::uuid; v_inicio date:=(p_datos->>'inicio')::date; alumnos uuid[]; BEGIN
+ IF NOT privado.es_directiva() THEN RAISE EXCEPTION 'Solo Directiva abre cursos.' USING ERRCODE='42501';END IF;
+ SELECT array_agg(DISTINCT x::uuid) INTO alumnos FROM jsonb_array_elements_text(coalesce(p_datos->'alumnos','[]'::jsonb)) x;
+ PERFORM pg_advisory_xact_lock(hashtextextended(p_id::text,43));
+ SELECT * INTO c FROM privado.especialidad_cursos WHERE id=p_id FOR UPDATE;
+ -- Reintento de un alta que sí se guardó.
+ IF p_version IS NULL AND c.id IS NOT NULL THEN RETURN c.version;END IF;
+ IF p_version IS NOT NULL AND c.version IS DISTINCT FROM p_version THEN RAISE EXCEPTION 'Otra persona cambió este curso.' USING ERRCODE='40001';END IF;
+ IF c.id IS NOT NULL AND c.estado<>'abierto' THEN RAISE EXCEPTION 'Solo se edita un curso abierto.' USING ERRCODE='22023';END IF;
+ v_especialidad:=coalesce(c.id_especialidad,v_especialidad);
+ IF c.id IS NULL THEN
+  SELECT * INTO ciclo FROM public.ciclos WHERE es_activo;
+  IF ciclo.id_ciclo IS NULL THEN RAISE EXCEPTION 'Primero abre el ciclo del año.' USING ERRCODE='22023';END IF;
+  IF NOT EXISTS(SELECT 1 FROM public.especialidades WHERE id_especialidad=v_especialidad AND es_activa) THEN RAISE EXCEPTION 'Elige una especialidad activa.' USING ERRCODE='22023';END IF;
+ END IF;
+ IF v_inicio IS NULL OR v_inicio NOT BETWEEN DATE '2000-01-01' AND DATE '2100-12-31' THEN RAISE EXCEPTION 'Revisa la fecha de inicio.' USING ERRCODE='22023';END IF;
+ IF NOT EXISTS(SELECT 1 FROM public.usuarios WHERE id_usuario=v_instructor AND es_activo AND rol IN ('consejero','directiva')) THEN RAISE EXCEPTION 'El instructor debe ser consejero o de la Directiva.' USING ERRCODE='22023';END IF;
+ IF coalesce(cardinality(alumnos),0) NOT BETWEEN 1 AND 300 THEN RAISE EXCEPTION 'Elige al menos un alumno.' USING ERRCODE='22023';END IF;
+ IF v_instructor=ANY(alumnos) THEN RAISE EXCEPTION 'El instructor no puede ser alumno de su curso.' USING ERRCODE='22023';END IF;
+ -- A quien ya estaba inscrito no se le exige seguir activo: Directiva decide si lo retira.
+ IF EXISTS(SELECT 1 FROM unnest(alumnos) x WHERE NOT EXISTS(SELECT 1 FROM public.usuarios u WHERE u.id_usuario=x AND u.es_activo) AND NOT EXISTS(SELECT 1 FROM privado.especialidad_alumnos a WHERE a.id_curso=p_id AND a.id_usuario=x)) THEN RAISE EXCEPTION 'Uno de los alumnos ya no está activo.' USING ERRCODE='22023';END IF;
+ IF EXISTS(SELECT 1 FROM public.conquistador_especialidades WHERE id_especialidad=v_especialidad AND id_usuario=ANY(alumnos) AND NOT EXISTS(SELECT 1 FROM privado.especialidad_alumnos a WHERE a.id_curso=p_id AND a.id_usuario=conquistador_especialidades.id_usuario)) THEN RAISE EXCEPTION 'Uno de los alumnos ya tiene esta especialidad.' USING ERRCODE='22023';END IF;
+ IF c.id IS NULL THEN
+  INSERT INTO privado.especialidad_cursos(id,id_especialidad,id_ciclo,id_instructor,inicio) VALUES(p_id,v_especialidad,ciclo.id_ciclo,v_instructor,v_inicio);
+  INSERT INTO privado.especialidades_historial(autor,accion,id_especialidad,datos) VALUES(privado.mi_id(),'curso_abrir',v_especialidad,jsonb_build_object('instructor',privado.nombre_de(v_instructor)));
+ ELSE
+  UPDATE privado.especialidad_cursos SET id_instructor=v_instructor,inicio=v_inicio,version=version+1 WHERE id=p_id;
+ END IF;
+ DELETE FROM privado.especialidad_alumnos WHERE id_curso=p_id AND NOT id_usuario=ANY(alumnos);
+ INSERT INTO privado.especialidad_alumnos(id_curso,id_usuario) SELECT p_id,x FROM unnest(alumnos) x ON CONFLICT DO NOTHING;
+ RETURN coalesce(c.version,0)+1;
+END $function$;
+
+CREATE OR REPLACE FUNCTION public.admin_cursos_por_confirmar()
+ RETURNS integer
+ LANGUAGE plpgsql
+ STABLE SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+BEGIN
+ IF NOT privado.es_directiva() THEN RAISE EXCEPTION 'Solo Directiva.' USING ERRCODE='42501';END IF;
+ RETURN (SELECT count(*) FROM privado.especialidad_cursos WHERE estado='propuesto');
+END $function$;
+
 CREATE OR REPLACE FUNCTION public.admin_decidir_cuenta(p_usuario uuid, p_aprobar boolean)
  RETURNS jsonb
  LANGUAGE plpgsql
@@ -2187,6 +2341,35 @@ AS $function$
 BEGIN
  IF NOT privado.es_directiva() THEN RAISE EXCEPTION 'Solo Directiva.' USING ERRCODE='42501'; END IF;
  RETURN public.directiva_publicada();
+END $function$;
+
+CREATE OR REPLACE FUNCTION public.admin_especialidad(p_id uuid, p_version bigint, p_datos jsonb)
+ RETURNS bigint
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+DECLARE anterior public.especialidades%ROWTYPE; v_nombre text:=regexp_replace(btrim(coalesce(p_datos->>'nombre','')),'\s+',' ','g');
+ v_categoria text:=nullif(btrim(p_datos->>'categoria'),''); v_imagen text:=nullif(btrim(p_datos->>'url_imagen'),''); v_activa boolean:=coalesce((p_datos->>'es_activa')::boolean,true); BEGIN
+ IF NOT privado.es_directiva() THEN RAISE EXCEPTION 'Solo Directiva edita las especialidades.' USING ERRCODE='42501';END IF;
+ IF p_id IS NULL OR length(v_nombre) NOT BETWEEN 2 AND 100 THEN RAISE EXCEPTION 'Escribe el nombre de la especialidad.' USING ERRCODE='22023';END IF;
+ IF length(v_categoria)>60 THEN RAISE EXCEPTION 'Usa hasta 60 caracteres en la categoría.' USING ERRCODE='22023';END IF;
+ PERFORM pg_advisory_xact_lock(728442);
+ SELECT * INTO anterior FROM public.especialidades WHERE id_especialidad=p_id FOR UPDATE;
+ IF p_version IS NULL AND anterior.id_especialidad IS NOT NULL THEN
+  IF anterior.nombre=v_nombre THEN RETURN anterior.version;END IF;
+  RAISE EXCEPTION 'Otra persona cambió esta especialidad.' USING ERRCODE='40001';
+ END IF;
+ IF p_version IS NOT NULL AND anterior.version IS DISTINCT FROM p_version THEN RAISE EXCEPTION 'Otra persona cambió esta especialidad.' USING ERRCODE='40001';END IF;
+ IF v_imagen IS NOT NULL AND v_imagen IS DISTINCT FROM anterior.url_imagen AND v_imagen !~ '^img/especialidades/[A-Za-z0-9_-]+\.(webp|png|jpg|jpeg)$' THEN RAISE EXCEPTION 'Usa img/especialidades/archivo.webp, png o jpg; sin espacios ni acentos.' USING ERRCODE='22023';END IF;
+ IF EXISTS(SELECT 1 FROM public.especialidades e WHERE lower(e.nombre)=lower(v_nombre) AND e.id_especialidad<>p_id) THEN RAISE EXCEPTION 'Ya hay una especialidad con ese nombre.' USING ERRCODE='22023';END IF;
+ IF p_version IS NULL THEN
+  INSERT INTO public.especialidades(id_especialidad,nombre,categoria,url_imagen,es_activa) VALUES(p_id,v_nombre,v_categoria,v_imagen,v_activa);
+ ELSE
+  UPDATE public.especialidades SET nombre=v_nombre,categoria=v_categoria,url_imagen=v_imagen,es_activa=v_activa,version=version+1 WHERE id_especialidad=p_id;
+ END IF;
+ INSERT INTO privado.especialidades_historial(autor,accion,id_especialidad,datos) VALUES(privado.mi_id(),CASE WHEN p_version IS NULL THEN 'crear' WHEN anterior.es_activa<>v_activa THEN CASE WHEN v_activa THEN 'reactivar' ELSE 'desactivar' END ELSE 'editar' END,p_id,jsonb_build_object('nombre',v_nombre));
+ RETURN coalesce(p_version,0)+1;
 END $function$;
 
 CREATE OR REPLACE FUNCTION public.admin_estado_integrante(p_id_usuario uuid, p_version bigint, p_activo boolean)
@@ -2507,6 +2690,45 @@ DECLARE s public.solicitudes_ingreso%ROWTYPE; activo boolean; actual jsonb; camp
  RETURN p_usuario;
 END $function$;
 
+CREATE OR REPLACE FUNCTION public.admin_material(p_id uuid, p_datos jsonb)
+ RETURNS void
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+DECLARE existe boolean; v_titulo text:=btrim(coalesce(p_datos->>'titulo','')); v_audiencia text:=p_datos->>'audiencia';
+ v_enlace text:=btrim(coalesce(p_datos->>'enlace','')); v_especialidad uuid:=(p_datos->>'id_especialidad')::uuid; BEGIN
+ IF NOT privado.es_directiva() THEN RAISE EXCEPTION 'Solo Directiva edita la biblioteca.' USING ERRCODE='42501';END IF;
+ IF length(v_titulo) NOT BETWEEN 2 AND 120 THEN RAISE EXCEPTION 'Escribe el título del material.' USING ERRCODE='22023';END IF;
+ IF v_audiencia IS NULL OR v_audiencia NOT IN ('alumnos','club') THEN RAISE EXCEPTION 'Elige quién puede verlo.' USING ERRCODE='22023';END IF;
+ IF length(v_enlace)>500 OR v_enlace !~ '^https://[^[:space:]/]+\.[^[:space:]]+$' THEN RAISE EXCEPTION 'El enlace debe empezar con https://' USING ERRCODE='22023';END IF;
+ PERFORM pg_advisory_xact_lock(hashtextextended(p_id::text,44));
+ SELECT true INTO existe FROM privado.especialidad_materiales WHERE id=p_id FOR UPDATE;
+ IF existe THEN UPDATE privado.especialidad_materiales SET titulo=v_titulo,audiencia=v_audiencia,enlace=v_enlace WHERE id=p_id;RETURN;END IF;
+ IF coalesce((p_datos->>'editar')::boolean,false) THEN RAISE EXCEPTION 'Ese material ya no existe.' USING ERRCODE='22023';END IF;
+ IF NOT EXISTS(SELECT 1 FROM public.especialidades WHERE id_especialidad=v_especialidad) THEN RAISE EXCEPTION 'Elige la especialidad.' USING ERRCODE='22023';END IF;
+ INSERT INTO privado.especialidad_materiales(id,id_especialidad,titulo,audiencia,enlace,creado_por) VALUES(p_id,v_especialidad,v_titulo,v_audiencia,v_enlace,privado.mi_id());
+ INSERT INTO privado.especialidades_historial(autor,accion,id_especialidad,datos) VALUES(privado.mi_id(),'material_agregar',v_especialidad,jsonb_build_object('material',v_titulo));
+END $function$;
+
+CREATE OR REPLACE FUNCTION public.admin_otorgar_especialidad(p_especialidad uuid, p_usuarios uuid[], p_fecha date, p_instructor text)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+DECLARE pedidos int; nuevas int; BEGIN
+ IF NOT privado.es_directiva() THEN RAISE EXCEPTION 'Solo Directiva otorga especialidades.' USING ERRCODE='42501';END IF;
+ SELECT count(DISTINCT x) INTO pedidos FROM unnest(p_usuarios) x;
+ IF pedidos NOT BETWEEN 1 AND 300 THEN RAISE EXCEPTION 'Elige al menos un integrante.' USING ERRCODE='22023';END IF;
+ PERFORM 1 FROM public.especialidades WHERE id_especialidad=p_especialidad AND es_activa FOR SHARE;
+ IF NOT FOUND THEN RAISE EXCEPTION 'Esta especialidad está desactivada.' USING ERRCODE='22023';END IF;
+ -- Todos o ninguno: un integrante inválido no deja una entrega a medias.
+ IF (SELECT count(*) FROM public.usuarios WHERE id_usuario=ANY(p_usuarios) AND es_activo)<>pedidos THEN RAISE EXCEPTION 'Uno de los integrantes ya no está activo. Vuelve a elegirlos.' USING ERRCODE='22023';END IF;
+ nuevas:=privado.otorgar_especialidad(p_especialidad,p_usuarios,p_fecha,p_instructor);
+ RETURN jsonb_build_object('otorgadas',nuevas,'ya_tenian',pedidos-nuevas);
+END $function$;
+
 CREATE OR REPLACE FUNCTION public.admin_perfiles_solicitud(p_solicitud uuid, p_buscar text DEFAULT NULL::text)
  RETURNS jsonb
  LANGUAGE plpgsql
@@ -2589,6 +2811,65 @@ BEGIN
  INSERT INTO privado.directiva_publica(id_usuario,cargo,telefono,foto_path,visible)
  VALUES(p_usuario,btrim(p_cargo),btrim(p_telefono),p_foto,p_visible)
  ON CONFLICT(id_usuario) DO UPDATE SET cargo=excluded.cargo,telefono=excluded.telefono,foto_path=excluded.foto_path,visible=excluded.visible;
+END $function$;
+
+CREATE OR REPLACE FUNCTION public.admin_quitar_especialidad(p_especialidad uuid, p_usuario uuid, p_motivo text)
+ RETURNS void
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+DECLARE previa public.conquistador_especialidades%ROWTYPE; BEGIN
+ IF NOT privado.es_directiva() THEN RAISE EXCEPTION 'Solo Directiva quita especialidades.' USING ERRCODE='42501';END IF;
+ IF length(btrim(coalesce(p_motivo,''))) NOT BETWEEN 3 AND 300 THEN RAISE EXCEPTION 'Escribe el motivo.' USING ERRCODE='22023';END IF;
+ DELETE FROM public.conquistador_especialidades WHERE id_especialidad=p_especialidad AND id_usuario=p_usuario RETURNING * INTO previa;
+ -- Repetir la petición no es un error: la insignia ya no está.
+ IF previa.id_usuario IS NULL THEN RETURN;END IF;
+ INSERT INTO privado.especialidades_historial(autor,accion,id_especialidad,id_usuario,datos)
+  VALUES(privado.mi_id(),'quitar',p_especialidad,p_usuario,jsonb_build_object('integrante',privado.nombre_de(p_usuario),'motivo',btrim(p_motivo),'fecha',previa.fecha_obtencion,'instructor',previa.instructor));
+END $function$;
+
+CREATE OR REPLACE FUNCTION public.admin_quitar_material(p_id uuid)
+ RETURNS void
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+DECLARE previo privado.especialidad_materiales%ROWTYPE; BEGIN
+ IF NOT privado.es_directiva() THEN RAISE EXCEPTION 'Solo Directiva edita la biblioteca.' USING ERRCODE='42501';END IF;
+ DELETE FROM privado.especialidad_materiales WHERE id=p_id RETURNING * INTO previo;
+ IF previo.id IS NULL THEN RETURN;END IF;
+ INSERT INTO privado.especialidades_historial(autor,accion,id_especialidad,datos) VALUES(privado.mi_id(),'material_quitar',previo.id_especialidad,jsonb_build_object('material',previo.titulo,'enlace',previo.enlace));
+END $function$;
+
+CREATE OR REPLACE FUNCTION public.admin_resolver_curso(p_id uuid, p_version bigint, p_accion text, p_completos uuid[], p_fecha date, p_nota text)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+DECLARE c privado.especialidad_cursos%ROWTYPE; nuevas int:=0; v_nota text:=nullif(btrim(p_nota),''); BEGIN
+ IF NOT privado.es_directiva() THEN RAISE EXCEPTION 'Solo Directiva confirma un curso.' USING ERRCODE='42501';END IF;
+ SELECT * INTO c FROM privado.especialidad_cursos WHERE id=p_id FOR UPDATE;
+ IF c.version IS DISTINCT FROM p_version THEN RAISE EXCEPTION 'Otra persona cambió este curso.' USING ERRCODE='40001';END IF;
+ IF c.estado NOT IN ('abierto','propuesto') THEN RAISE EXCEPTION 'Este curso ya está cerrado.' USING ERRCODE='22023';END IF;
+ IF length(v_nota)>300 THEN RAISE EXCEPTION 'Usa hasta 300 caracteres.' USING ERRCODE='22023';END IF;
+ IF p_accion='confirmar' THEN
+  IF coalesce(cardinality(p_completos),0)=0 THEN RAISE EXCEPTION 'Marca quién la completó.' USING ERRCODE='22023';END IF;
+  IF p_fecha<c.inicio THEN RAISE EXCEPTION 'La fecha no puede ser anterior al inicio del curso.' USING ERRCODE='22023';END IF;
+  PERFORM privado.marcar_avance(p_id,p_completos);
+  nuevas:=privado.otorgar_especialidad(c.id_especialidad,p_completos,p_fecha,privado.nombre_de(c.id_instructor));
+ ELSIF p_accion='devolver' THEN
+  IF c.estado<>'propuesto' THEN RAISE EXCEPTION 'Este curso no está por confirmar.' USING ERRCODE='22023';END IF;
+  IF v_nota IS NULL THEN RAISE EXCEPTION 'Escribe qué falta.' USING ERRCODE='22023';END IF;
+ ELSIF p_accion='cancelar' THEN
+  IF v_nota IS NULL THEN RAISE EXCEPTION 'Escribe el motivo.' USING ERRCODE='22023';END IF;
+ ELSE RAISE EXCEPTION 'Acción desconocida.' USING ERRCODE='22023';
+ END IF;
+ UPDATE privado.especialidad_cursos SET estado=CASE p_accion WHEN 'confirmar' THEN 'terminado' WHEN 'devolver' THEN 'abierto' ELSE 'cancelado' END,nota=v_nota,version=version+1,
+  resuelto_en=CASE WHEN p_accion<>'devolver' THEN now() END,resuelto_por=CASE WHEN p_accion<>'devolver' THEN privado.mi_id() END WHERE id=p_id;
+ IF p_accion<>'devolver' THEN INSERT INTO privado.especialidades_historial(autor,accion,id_especialidad,datos) VALUES(privado.mi_id(),'curso_'||p_accion,c.id_especialidad,jsonb_strip_nulls(jsonb_build_object('instructor',privado.nombre_de(c.id_instructor),'motivo',v_nota)));END IF;
+ RETURN jsonb_build_object('otorgadas',nuevas);
 END $function$;
 
 CREATE OR REPLACE FUNCTION public.admin_resolver_solicitud(p_solicitud uuid, p_accion text, p_nombres text DEFAULT NULL::text, p_apellido text DEFAULT NULL::text)
@@ -3154,6 +3435,40 @@ DECLARE p JSONB; BEGIN
  RETURN CASE WHEN privado.es_directiva() THEN p ELSE jsonb_build_object('porcentaje',p->'porcentaje') END;
 END $function$;
 
+CREATE OR REPLACE FUNCTION public.curso_avance(p_id uuid, p_version bigint, p_completos uuid[], p_enviar boolean)
+ RETURNS bigint
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+DECLARE c privado.especialidad_cursos%ROWTYPE; BEGIN
+ SELECT * INTO c FROM privado.especialidad_cursos WHERE id=p_id FOR UPDATE;
+ IF NOT privado.es_directiva() AND NOT privado.instruye_curso(p_id) THEN RAISE EXCEPTION 'Solo el instructor marca el avance.' USING ERRCODE='42501';END IF;
+ IF c.version IS DISTINCT FROM p_version THEN RAISE EXCEPTION 'Otra persona cambió este curso.' USING ERRCODE='40001';END IF;
+ IF c.estado<>'abierto' THEN RAISE EXCEPTION 'Este curso ya no está abierto.' USING ERRCODE='22023';END IF;
+ IF p_enviar AND coalesce(cardinality(p_completos),0)=0 THEN RAISE EXCEPTION 'Marca quién la completó antes de enviarla.' USING ERRCODE='22023';END IF;
+ PERFORM privado.marcar_avance(p_id,p_completos);
+ UPDATE privado.especialidad_cursos SET estado=CASE WHEN p_enviar THEN 'propuesto' ELSE estado END,nota=CASE WHEN p_enviar THEN NULL ELSE nota END,version=version+1 WHERE id=p_id;
+ RETURN c.version+1;
+END $function$;
+
+CREATE OR REPLACE FUNCTION public.cursos_especialidades()
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ STABLE SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+DECLARE yo uuid:=privado.mi_id(); es_admin boolean:=privado.es_directiva(); BEGIN
+ IF yo IS NULL THEN RAISE EXCEPTION 'Inicia sesión.' USING ERRCODE='42501';END IF;
+ RETURN (SELECT coalesce(jsonb_agg(jsonb_build_object('id',x.id,'id_especialidad',x.id_especialidad,'nombre',x.nombre,'url_imagen',x.url_imagen,'id_instructor',x.id_instructor,
+  'instructor',privado.nombre_de(x.id_instructor),'inicio',x.inicio,'estado',x.estado,'nota',CASE WHEN es_admin OR x.instruye THEN x.nota END,'version',x.version,'instruyo',x.instruye,'soy_alumno',x.alumno,
+  'alumnos',CASE WHEN es_admin OR x.instruye THEN (SELECT coalesce(jsonb_agg(jsonb_build_object('id_usuario',a.id_usuario,'nombre',privado.nombre_de(a.id_usuario),'completo',a.completo) ORDER BY privado.nombre_de(a.id_usuario)),'[]'::jsonb) FROM privado.especialidad_alumnos a WHERE a.id_curso=x.id) END)
+  ORDER BY x.inicio DESC,x.creado_en DESC),'[]'::jsonb)
+  FROM (SELECT c.*,e.nombre,e.url_imagen,k.es_activo AS vigente,privado.instruye_curso(c.id) AS instruye,EXISTS(SELECT 1 FROM privado.especialidad_alumnos a WHERE a.id_curso=c.id AND a.id_usuario=yo) AS alumno
+   FROM privado.especialidad_cursos c JOIN public.especialidades e USING(id_especialidad) JOIN public.ciclos k USING(id_ciclo)) x
+  WHERE (es_admin OR x.instruye OR x.alumno) AND (x.estado IN ('abierto','propuesto') OR x.vigente));
+END $function$;
+
 CREATE OR REPLACE FUNCTION public.directiva_publicada()
  RETURNS jsonb
  LANGUAGE sql
@@ -3265,25 +3580,56 @@ AS $function$
  WHERE u.rol='directiva' AND u.es_activo AND u.foto_path=p_path AND p_path IS NOT NULL);
 $function$;
 
-CREATE OR REPLACE FUNCTION public.especialidades_visibles(p_id_usuario uuid)
- RETURNS TABLE(id_especialidad uuid, nombre text, url_imagen text)
+CREATE OR REPLACE FUNCTION public.especialidad_detalle(p_especialidad uuid)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ STABLE SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+DECLARE es_admin boolean:=privado.es_directiva(); BEGIN
+ IF privado.mi_id() IS NULL THEN RAISE EXCEPTION 'Inicia sesión.' USING ERRCODE='42501';END IF;
+ RETURN jsonb_build_object('integrantes',(SELECT coalesce(jsonb_agg(jsonb_build_object('id_usuario',u.id_usuario,'nombre',btrim(u.nombres||' '||u.apellido),'fecha',c.fecha_obtencion,'instructor',c.instructor) ORDER BY u.nombres,u.apellido),'[]'::jsonb)
+   FROM public.conquistador_especialidades c JOIN public.usuarios u USING(id_usuario) WHERE c.id_especialidad=p_especialidad AND (u.es_activo OR es_admin)),
+  'historial',CASE WHEN es_admin THEN (SELECT coalesce(jsonb_agg(jsonb_build_object('fecha',h.fecha,'accion',h.accion,'autor',privado.nombre_de(h.autor),'datos',h.datos) ORDER BY h.fecha DESC),'[]'::jsonb)
+   FROM (SELECT * FROM privado.especialidades_historial WHERE id_especialidad=p_especialidad ORDER BY fecha DESC LIMIT 40) h) ELSE '[]'::jsonb END);
+END $function$;
+
+CREATE OR REPLACE FUNCTION public.especialidades_catalogo()
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ STABLE SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+DECLARE yo uuid:=privado.mi_id(); es_admin boolean:=privado.es_directiva(); BEGIN
+ IF yo IS NULL THEN RAISE EXCEPTION 'Inicia sesión.' USING ERRCODE='42501';END IF;
+ RETURN (SELECT coalesce(jsonb_agg(jsonb_build_object('id',e.id_especialidad,'nombre',e.nombre,'categoria',e.categoria,'url_imagen',e.url_imagen,
+  'es_activa',e.es_activa,'version',e.version,'mia',m.fecha_obtencion,
+  'total',(SELECT count(*) FROM public.conquistador_especialidades t JOIN public.usuarios u USING(id_usuario) WHERE t.id_especialidad=e.id_especialidad AND u.es_activo)) ORDER BY e.nombre),'[]'::jsonb)
+  FROM public.especialidades e LEFT JOIN public.conquistador_especialidades m ON m.id_especialidad=e.id_especialidad AND m.id_usuario=yo
+  WHERE e.es_activa OR es_admin OR m.id_usuario IS NOT NULL);
+END $function$;
+
+CREATE OR REPLACE FUNCTION public.especialidades_en_curso(p_usuario uuid)
+ RETURNS jsonb
  LANGUAGE sql
  STABLE SECURITY DEFINER
  SET search_path TO ''
 AS $function$
-  SELECT
-    e.id_especialidad,
-    e.nombre::TEXT,
-    e.url_imagen::TEXT
-  FROM public.conquistador_especialidades ce
-  JOIN public.especialidades e
-    ON e.id_especialidad = ce.id_especialidad
-  WHERE ce.id_usuario = p_id_usuario
-    AND EXISTS (
-      SELECT 1
-      FROM public.directorio_portal() d
-      WHERE d.id_usuario = p_id_usuario
-    );
+ SELECT coalesce(jsonb_agg(jsonb_build_object('id_especialidad',e.id_especialidad,'nombre',e.nombre,'url_imagen',e.url_imagen) ORDER BY e.nombre),'[]'::jsonb)
+ FROM public.especialidades e WHERE EXISTS(SELECT 1 FROM privado.especialidad_cursos c JOIN privado.especialidad_alumnos a ON a.id_curso=c.id WHERE c.id_especialidad=e.id_especialidad AND a.id_usuario=p_usuario AND c.estado IN ('abierto','propuesto'))
+ AND NOT EXISTS(SELECT 1 FROM public.conquistador_especialidades x WHERE x.id_especialidad=e.id_especialidad AND x.id_usuario=p_usuario)
+ AND EXISTS(SELECT 1 FROM public.directorio_portal() d WHERE d.id_usuario=p_usuario);
+$function$;
+
+CREATE OR REPLACE FUNCTION public.especialidades_visibles(p_id_usuario uuid)
+ RETURNS TABLE(id_especialidad uuid, nombre text, url_imagen text, fecha date, instructor text)
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+ SELECT e.id_especialidad,e.nombre::text,e.url_imagen::text,ce.fecha_obtencion,ce.instructor::text
+ FROM public.conquistador_especialidades ce JOIN public.especialidades e ON e.id_especialidad=ce.id_especialidad
+ WHERE ce.id_usuario=p_id_usuario AND EXISTS(SELECT 1 FROM public.directorio_portal() d WHERE d.id_usuario=p_id_usuario);
 $function$;
 
 CREATE OR REPLACE FUNCTION public.estado_ciclo()
@@ -3372,6 +3718,19 @@ AS $function$
   JOIN public.usuarios actor ON actor.id_usuario = privado.mi_id()
   WHERE privado.puede_ver_asistencia(u.id_usuario);
 $function$;
+
+CREATE OR REPLACE FUNCTION public.materiales_especialidades(p_especialidad uuid DEFAULT NULL::uuid)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ STABLE SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+BEGIN
+ IF privado.mi_id() IS NULL THEN RAISE EXCEPTION 'Inicia sesión.' USING ERRCODE='42501';END IF;
+ RETURN (SELECT coalesce(jsonb_agg(jsonb_build_object('id',m.id,'id_especialidad',m.id_especialidad,'especialidad',e.nombre,'titulo',m.titulo,'audiencia',m.audiencia,'enlace',m.enlace) ORDER BY e.nombre,m.titulo),'[]'::jsonb)
+  FROM privado.especialidad_materiales m JOIN public.especialidades e USING(id_especialidad)
+  WHERE (p_especialidad IS NULL OR m.id_especialidad=p_especialidad) AND privado.ve_material(m.id_especialidad,m.audiencia));
+END $function$;
 
 CREATE OR REPLACE FUNCTION public.mi_perfil()
  RETURNS TABLE(id_usuario uuid, nombres text, apellido text, rol text, unidad text, clase text)
@@ -4327,6 +4686,24 @@ ALTER TABLE "privado"."directiva_publica" ALTER COLUMN "telefono" SET DEFAULT ''
 
 ALTER TABLE "privado"."directiva_publica" ALTER COLUMN "visible" SET DEFAULT false;
 
+ALTER TABLE "privado"."especialidad_alumnos" ALTER COLUMN "completo" SET DEFAULT false;
+
+ALTER TABLE "privado"."especialidad_cursos" ALTER COLUMN "estado" SET DEFAULT 'abierto'::text;
+
+ALTER TABLE "privado"."especialidad_cursos" ALTER COLUMN "version" SET DEFAULT 1;
+
+ALTER TABLE "privado"."especialidad_cursos" ALTER COLUMN "creado_en" SET DEFAULT now();
+
+ALTER TABLE "privado"."especialidad_materiales" ALTER COLUMN "audiencia" SET DEFAULT 'alumnos'::text;
+
+ALTER TABLE "privado"."especialidad_materiales" ALTER COLUMN "creado_en" SET DEFAULT now();
+
+ALTER TABLE "privado"."especialidades_historial" ALTER COLUMN "id" SET DEFAULT gen_random_uuid();
+
+ALTER TABLE "privado"."especialidades_historial" ALTER COLUMN "fecha" SET DEFAULT now();
+
+ALTER TABLE "privado"."especialidades_historial" ALTER COLUMN "datos" SET DEFAULT '{}'::jsonb;
+
 ALTER TABLE "privado"."historial_asistencias" ALTER COLUMN "id_evento" SET DEFAULT gen_random_uuid();
 
 ALTER TABLE "privado"."historial_asistencias" ALTER COLUMN "creado_en" SET DEFAULT now();
@@ -4404,6 +4781,10 @@ ALTER TABLE "public"."cuotas" ALTER COLUMN "id_cuota" SET DEFAULT gen_random_uui
 ALTER TABLE "public"."cuotas" ALTER COLUMN "monto_pagado" SET DEFAULT 0;
 
 ALTER TABLE "public"."especialidades" ALTER COLUMN "id_especialidad" SET DEFAULT gen_random_uuid();
+
+ALTER TABLE "public"."especialidades" ALTER COLUMN "es_activa" SET DEFAULT true;
+
+ALTER TABLE "public"."especialidades" ALTER COLUMN "version" SET DEFAULT 1;
 
 ALTER TABLE "public"."solicitudes_ingreso" ALTER COLUMN "id" SET DEFAULT gen_random_uuid();
 
@@ -4520,6 +4901,18 @@ ALTER TABLE "privado"."cuota_periodos" ADD CONSTRAINT "cuota_periodos_pkey" PRIM
 ALTER TABLE "privado"."directiva_publica" ADD CONSTRAINT "directiva_publica_pkey" PRIMARY KEY (id_usuario);
 
 ALTER TABLE "privado"."directiva_publica" ADD CONSTRAINT "directiva_publica_telefono_check" CHECK (telefono::text = ''::text OR telefono::text ~ '^\+?[0-9 ()-]{7,20}$'::text AND length(regexp_replace(telefono::text, '[^0-9]'::text, ''::text, 'g'::text)) >= 7 AND length(regexp_replace(telefono::text, '[^0-9]'::text, ''::text, 'g'::text)) <= 15);
+
+ALTER TABLE "privado"."especialidad_alumnos" ADD CONSTRAINT "especialidad_alumnos_pkey" PRIMARY KEY (id_curso, id_usuario);
+
+ALTER TABLE "privado"."especialidad_cursos" ADD CONSTRAINT "especialidad_cursos_estado_check" CHECK (estado = ANY (ARRAY['abierto'::text, 'propuesto'::text, 'terminado'::text, 'cancelado'::text]));
+
+ALTER TABLE "privado"."especialidad_cursos" ADD CONSTRAINT "especialidad_cursos_pkey" PRIMARY KEY (id);
+
+ALTER TABLE "privado"."especialidad_materiales" ADD CONSTRAINT "especialidad_materiales_audiencia_check" CHECK (audiencia = ANY (ARRAY['alumnos'::text, 'club'::text]));
+
+ALTER TABLE "privado"."especialidad_materiales" ADD CONSTRAINT "especialidad_materiales_pkey" PRIMARY KEY (id);
+
+ALTER TABLE "privado"."especialidades_historial" ADD CONSTRAINT "especialidades_historial_pkey" PRIMARY KEY (id);
 
 ALTER TABLE "privado"."historial_asistencias" ADD CONSTRAINT "historial_asistencias_pkey" PRIMARY KEY (id_evento);
 
@@ -4691,6 +5084,18 @@ ALTER TABLE "privado"."cuota_periodos" ADD CONSTRAINT "cuota_periodos_id_ciclo_f
 
 ALTER TABLE "privado"."directiva_publica" ADD CONSTRAINT "directiva_publica_id_usuario_fkey" FOREIGN KEY (id_usuario) REFERENCES usuarios(id_usuario) ON DELETE CASCADE;
 
+ALTER TABLE "privado"."especialidad_alumnos" ADD CONSTRAINT "especialidad_alumnos_id_curso_fkey" FOREIGN KEY (id_curso) REFERENCES privado.especialidad_cursos(id) ON DELETE CASCADE;
+
+ALTER TABLE "privado"."especialidad_alumnos" ADD CONSTRAINT "especialidad_alumnos_id_usuario_fkey" FOREIGN KEY (id_usuario) REFERENCES usuarios(id_usuario);
+
+ALTER TABLE "privado"."especialidad_cursos" ADD CONSTRAINT "especialidad_cursos_id_ciclo_fkey" FOREIGN KEY (id_ciclo) REFERENCES ciclos(id_ciclo);
+
+ALTER TABLE "privado"."especialidad_cursos" ADD CONSTRAINT "especialidad_cursos_id_especialidad_fkey" FOREIGN KEY (id_especialidad) REFERENCES especialidades(id_especialidad);
+
+ALTER TABLE "privado"."especialidad_cursos" ADD CONSTRAINT "especialidad_cursos_id_instructor_fkey" FOREIGN KEY (id_instructor) REFERENCES usuarios(id_usuario);
+
+ALTER TABLE "privado"."especialidad_materiales" ADD CONSTRAINT "especialidad_materiales_id_especialidad_fkey" FOREIGN KEY (id_especialidad) REFERENCES especialidades(id_especialidad);
+
 ALTER TABLE "privado"."historial_asistencias" ADD CONSTRAINT "historial_asistencias_id_asistencia_fkey" FOREIGN KEY (id_asistencia) REFERENCES asistencias(id_asistencia);
 
 ALTER TABLE "privado"."inscripcion_tramos" ADD CONSTRAINT "inscripcion_tramos_id_usuario_id_ciclo_fkey" FOREIGN KEY (id_usuario, id_ciclo) REFERENCES privado.inscripciones(id_usuario, id_ciclo);
@@ -4757,6 +5162,12 @@ CREATE UNIQUE INDEX competencia_criterio_nombre ON privado.competencia_criterios
 
 CREATE UNIQUE INDEX competencia_fuente_auto ON privado.competencia_criterios USING btree (fuente) WHERE (fuente <> 'manual'::text);
 
+CREATE INDEX especialidad_alumnos_usuario ON privado.especialidad_alumnos USING btree (id_usuario);
+
+CREATE INDEX especialidad_materiales_especialidad ON privado.especialidad_materiales USING btree (id_especialidad);
+
+CREATE INDEX especialidades_historial_consulta ON privado.especialidades_historial USING btree (id_especialidad, fecha DESC);
+
 CREATE INDEX inscripcion_tramos_fecha ON privado.inscripcion_tramos USING btree (id_ciclo, id_usuario, desde, hasta);
 
 CREATE INDEX capitanes_por_unidad ON privado.inscripciones USING btree (id_ciclo, id_unidad) WHERE (activo AND (rol = 'capitan'::text));
@@ -4798,111 +5209,119 @@ INSERT INTO public.clases ("id_clase","nombre","color_distintivo","url_foto","es
 
 INSERT INTO public.clases ("id_clase","nombre","color_distintivo","url_foto","es_activa","version") VALUES ('b0000000-0000-4000-8000-000000000002','Compañero','#c92a36',NULL,'true','1');
 
-INSERT INTO public.especialidades ("id_especialidad","nombre","url_imagen") VALUES ('f0000000-0000-4000-8000-000000000001','Primeros Auxilios','img/especialidades/primeros_auxilios.png');
+INSERT INTO public.especialidades ("id_especialidad","nombre","url_imagen","categoria","es_activa","version") VALUES ('f0000000-0000-4000-8000-000000000001','Primeros Auxilios','img/especialidades/primeros_auxilios.png',NULL,'true','1');
 
-INSERT INTO public.especialidades ("id_especialidad","nombre","url_imagen") VALUES ('f0000000-0000-4000-8000-000000000002','Ejercicios y Marchas','img/especialidades/ejercicios_y_marchas.png');
+INSERT INTO public.especialidades ("id_especialidad","nombre","url_imagen","categoria","es_activa","version") VALUES ('f0000000-0000-4000-8000-000000000002','Ejercicios y Marchas','img/especialidades/ejercicios_y_marchas.png',NULL,'true','1');
 
-INSERT INTO public.especialidades ("id_especialidad","nombre","url_imagen") VALUES ('f0000000-0000-4000-8000-000000000003','Nudos','img/especialidades/nudos.png');
+INSERT INTO public.especialidades ("id_especialidad","nombre","url_imagen","categoria","es_activa","version") VALUES ('f0000000-0000-4000-8000-000000000003','Nudos','img/especialidades/nudos.png',NULL,'true','1');
 
-INSERT INTO public.especialidades ("id_especialidad","nombre","url_imagen") VALUES ('f0000000-0000-4000-8000-000000000004','Astronomía','img/especialidades/astronomia.png');
+INSERT INTO public.especialidades ("id_especialidad","nombre","url_imagen","categoria","es_activa","version") VALUES ('f0000000-0000-4000-8000-000000000004','Astronomía','img/especialidades/astronomia.png',NULL,'true','1');
 
 INSERT INTO privado.competencia_config ("id","version","justificados") VALUES ('true','1','true');
 
-INSERT INTO privado.competencia_criterios ("id","nombre","fuente","valor","activo","solo_conquistadores") VALUES ('2b71e4ab-f7e1-41cd-857f-0ca2ebe3d4e5','Biblia','manual','5','true','false');
+INSERT INTO privado.competencia_criterios ("id","nombre","fuente","valor","activo","solo_conquistadores") VALUES ('4126ab34-7889-46df-a476-e1929071e328','Biblia','manual','5','true','false');
 
-INSERT INTO privado.competencia_criterios ("id","nombre","fuente","valor","activo","solo_conquistadores") VALUES ('4f819805-cd1e-405c-866e-ae3998a859ce','Puntualidad','manual','5','true','false');
+INSERT INTO privado.competencia_criterios ("id","nombre","fuente","valor","activo","solo_conquistadores") VALUES ('926f9460-bc22-4a07-9927-0ef1e7ad133e','Puntualidad','manual','5','true','false');
 
-INSERT INTO privado.competencia_criterios ("id","nombre","fuente","valor","activo","solo_conquistadores") VALUES ('3487deac-5afb-42d9-8ff6-97425df346ed','Versículo','manual','5','true','false');
+INSERT INTO privado.competencia_criterios ("id","nombre","fuente","valor","activo","solo_conquistadores") VALUES ('697be964-ceec-46ca-b045-52916cfcaa60','Versículo','manual','5','true','false');
 
-INSERT INTO privado.competencia_criterios ("id","nombre","fuente","valor","activo","solo_conquistadores") VALUES ('13978b2e-4fd0-4ccc-898f-07871ba83a37','Limpieza','manual','5','true','false');
+INSERT INTO privado.competencia_criterios ("id","nombre","fuente","valor","activo","solo_conquistadores") VALUES ('1d011b5c-f55d-48c5-8ad2-1d8d713d1b3d','Limpieza','manual','5','true','false');
 
-INSERT INTO privado.competencia_criterios ("id","nombre","fuente","valor","activo","solo_conquistadores") VALUES ('830d72ff-6a9f-4ea3-a32e-7dd9ed62b13f','Asistencia','asistencia','5','true','false');
+INSERT INTO privado.competencia_criterios ("id","nombre","fuente","valor","activo","solo_conquistadores") VALUES ('8923cbb0-d569-4573-9474-a32dfa8a920a','Asistencia','asistencia','5','true','false');
 
-INSERT INTO privado.competencia_criterios ("id","nombre","fuente","valor","activo","solo_conquistadores") VALUES ('26809771-8ca3-40d5-a356-a63c7a32580b','Cuota','cuota','5','true','false');
+INSERT INTO privado.competencia_criterios ("id","nombre","fuente","valor","activo","solo_conquistadores") VALUES ('0d2a1b7c-adb6-4a9d-833e-106876a8f30d','Cuota','cuota','5','true','false');
 
-INSERT INTO privado.competencia_criterios ("id","nombre","fuente","valor","activo","solo_conquistadores") VALUES ('1df8fb5e-1e38-49be-a01e-1a4c9c247bde','Cuadernillo','manual','5','true','true');
+INSERT INTO privado.competencia_criterios ("id","nombre","fuente","valor","activo","solo_conquistadores") VALUES ('13281a7c-4689-44d8-8276-d58a4fda9bc0','Cuadernillo','manual','5','true','true');
 
-INSERT INTO privado.migraciones ("version","aplicada_en") VALUES ('001_cuentas_y_datos_privados','2026-12-14T11:26:52.592-06:00');
+INSERT INTO privado.migraciones ("version","aplicada_en") VALUES ('001_cuentas_y_datos_privados','2026-12-14T12:16:26.184-06:00');
 
-INSERT INTO privado.migraciones ("version","aplicada_en") VALUES ('002_login_rls','2026-12-14T11:26:52.626-06:00');
+INSERT INTO privado.migraciones ("version","aplicada_en") VALUES ('002_login_rls','2026-12-14T12:16:26.208-06:00');
 
-INSERT INTO privado.migraciones ("version","aplicada_en") VALUES ('003_directorio_compartido','2026-12-14T11:26:52.682-06:00');
+INSERT INTO privado.migraciones ("version","aplicada_en") VALUES ('003_directorio_compartido','2026-12-14T12:16:26.246-06:00');
 
-INSERT INTO privado.migraciones ("version","aplicada_en") VALUES ('004_administrar_integrantes','2026-12-14T11:26:52.688-06:00');
+INSERT INTO privado.migraciones ("version","aplicada_en") VALUES ('004_administrar_integrantes','2026-12-14T12:16:26.253-06:00');
 
-INSERT INTO privado.migraciones ("version","aplicada_en") VALUES ('005_portal_y_fotos','2026-12-14T11:26:52.694-06:00');
+INSERT INTO privado.migraciones ("version","aplicada_en") VALUES ('005_portal_y_fotos','2026-12-14T12:16:26.265-06:00');
 
-INSERT INTO privado.migraciones ("version","aplicada_en") VALUES ('006_asistencias','2026-12-14T11:26:52.699-06:00');
+INSERT INTO privado.migraciones ("version","aplicada_en") VALUES ('006_asistencias','2026-12-14T12:16:26.273-06:00');
 
-INSERT INTO privado.migraciones ("version","aplicada_en") VALUES ('007_reuniones','2026-12-14T11:26:52.706-06:00');
+INSERT INTO privado.migraciones ("version","aplicada_en") VALUES ('007_reuniones','2026-12-14T12:16:26.282-06:00');
 
-INSERT INTO privado.migraciones ("version","aplicada_en") VALUES ('008_matriz_asistencias','2026-12-14T11:26:52.722-06:00');
+INSERT INTO privado.migraciones ("version","aplicada_en") VALUES ('008_matriz_asistencias','2026-12-14T12:16:26.302-06:00');
 
-INSERT INTO privado.migraciones ("version","aplicada_en") VALUES ('009_pases_por_reunion','2026-12-14T11:26:52.728-06:00');
+INSERT INTO privado.migraciones ("version","aplicada_en") VALUES ('009_pases_por_reunion','2026-12-14T12:16:26.308-06:00');
 
-INSERT INTO privado.migraciones ("version","aplicada_en") VALUES ('010_cuotas','2026-12-14T11:26:52.742-06:00');
+INSERT INTO privado.migraciones ("version","aplicada_en") VALUES ('010_cuotas','2026-12-14T12:16:26.325-06:00');
 
-INSERT INTO privado.migraciones ("version","aplicada_en") VALUES ('011_calendario','2026-12-14T11:26:52.765-06:00');
+INSERT INTO privado.migraciones ("version","aplicada_en") VALUES ('011_calendario','2026-12-14T12:16:26.366-06:00');
 
-INSERT INTO privado.migraciones ("version","aplicada_en") VALUES ('012_tipos_actividades','2026-12-14T11:26:52.776-06:00');
+INSERT INTO privado.migraciones ("version","aplicada_en") VALUES ('012_tipos_actividades','2026-12-14T12:16:26.38-06:00');
 
-INSERT INTO privado.migraciones ("version","aplicada_en") VALUES ('013_cierre_cuotas','2026-12-14T11:26:52.798-06:00');
+INSERT INTO privado.migraciones ("version","aplicada_en") VALUES ('013_cierre_cuotas','2026-12-14T12:16:26.402-06:00');
 
-INSERT INTO privado.migraciones ("version","aplicada_en") VALUES ('014_organizacion','2026-12-14T11:26:52.805-06:00');
+INSERT INTO privado.migraciones ("version","aplicada_en") VALUES ('014_organizacion','2026-12-14T12:16:26.41-06:00');
 
-INSERT INTO privado.migraciones ("version","aplicada_en") VALUES ('015_perfiles_unidades','2026-12-14T11:26:52.821-06:00');
+INSERT INTO privado.migraciones ("version","aplicada_en") VALUES ('015_perfiles_unidades','2026-12-14T12:16:26.436-06:00');
 
-INSERT INTO privado.migraciones ("version","aplicada_en") VALUES ('016_asistencias_offline_colores','2026-12-14T11:26:52.822-06:00');
+INSERT INTO privado.migraciones ("version","aplicada_en") VALUES ('016_asistencias_offline_colores','2026-12-14T12:16:26.438-06:00');
 
-INSERT INTO privado.migraciones ("version","aplicada_en") VALUES ('017_altas_reuniones_pendientes','2026-12-14T11:26:52.828-06:00');
+INSERT INTO privado.migraciones ("version","aplicada_en") VALUES ('017_altas_reuniones_pendientes','2026-12-14T12:16:26.445-06:00');
 
-INSERT INTO privado.migraciones ("version","aplicada_en") VALUES ('018_competencia','2026-12-14T11:26:52.835-06:00');
+INSERT INTO privado.migraciones ("version","aplicada_en") VALUES ('018_competencia','2026-12-14T12:16:26.453-06:00');
 
-INSERT INTO privado.migraciones ("version","aplicada_en") VALUES ('019_competencia_resultados','2026-12-14T11:26:52.857-06:00');
+INSERT INTO privado.migraciones ("version","aplicada_en") VALUES ('019_competencia_resultados','2026-12-14T12:16:26.486-06:00');
 
-INSERT INTO privado.migraciones ("version","aplicada_en") VALUES ('020_competencia_integrada','2026-12-14T11:26:52.872-06:00');
+INSERT INTO privado.migraciones ("version","aplicada_en") VALUES ('020_competencia_integrada','2026-12-14T12:16:26.509-06:00');
 
-INSERT INTO privado.migraciones ("version","aplicada_en") VALUES ('021_cierre_puntajes','2026-12-14T11:26:52.885-06:00');
+INSERT INTO privado.migraciones ("version","aplicada_en") VALUES ('021_cierre_puntajes','2026-12-14T12:16:26.525-06:00');
 
-INSERT INTO privado.migraciones ("version","aplicada_en") VALUES ('022_reunion_unificada','2026-12-14T11:26:52.89-06:00');
+INSERT INTO privado.migraciones ("version","aplicada_en") VALUES ('022_reunion_unificada','2026-12-14T12:16:26.535-06:00');
 
-INSERT INTO privado.migraciones ("version","aplicada_en") VALUES ('023_captura_capitan','2026-12-14T11:26:52.893-06:00');
+INSERT INTO privado.migraciones ("version","aplicada_en") VALUES ('023_captura_capitan','2026-12-14T12:16:26.541-06:00');
 
-INSERT INTO privado.migraciones ("version","aplicada_en") VALUES ('024_capitanes_fotos','2026-12-14T11:26:52.895-06:00');
+INSERT INTO privado.migraciones ("version","aplicada_en") VALUES ('024_capitanes_fotos','2026-12-14T12:16:26.546-06:00');
 
-INSERT INTO privado.migraciones ("version","aplicada_en") VALUES ('025_lecturas_por_vista','2026-12-14T11:26:52.902-06:00');
+INSERT INTO privado.migraciones ("version","aplicada_en") VALUES ('025_lecturas_por_vista','2026-12-14T12:16:26.55-06:00');
 
-INSERT INTO privado.migraciones ("version","aplicada_en") VALUES ('026_periodos_inscripciones','2026-12-14T11:26:52.908-06:00');
+INSERT INTO privado.migraciones ("version","aplicada_en") VALUES ('026_periodos_inscripciones','2026-12-14T12:16:26.557-06:00');
 
-INSERT INTO privado.migraciones ("version","aplicada_en") VALUES ('027_resultado_anual_al_cierre','2026-12-14T11:26:52.937-06:00');
+INSERT INTO privado.migraciones ("version","aplicada_en") VALUES ('027_resultado_anual_al_cierre','2026-12-14T12:16:26.586-06:00');
 
-INSERT INTO privado.migraciones ("version","aplicada_en") VALUES ('028_perfiles_independientes','2026-12-14T11:26:52.939-06:00');
+INSERT INTO privado.migraciones ("version","aplicada_en") VALUES ('028_perfiles_independientes','2026-12-14T12:16:26.588-06:00');
 
-INSERT INTO privado.migraciones ("version","aplicada_en") VALUES ('029_periodos_publicaciones','2026-12-14T11:26:52.945-06:00');
+INSERT INTO privado.migraciones ("version","aplicada_en") VALUES ('029_periodos_publicaciones','2026-12-14T12:16:26.593-06:00');
 
-INSERT INTO privado.migraciones ("version","aplicada_en") VALUES ('030_periodos_ciclos','2026-12-14T11:26:52.959-06:00');
+INSERT INTO privado.migraciones ("version","aplicada_en") VALUES ('030_periodos_ciclos','2026-12-14T12:16:26.603-06:00');
 
-INSERT INTO privado.migraciones ("version","aplicada_en") VALUES ('031_portada_solicitudes','2026-12-14T11:26:52.961-06:00');
+INSERT INTO privado.migraciones ("version","aplicada_en") VALUES ('031_portada_solicitudes','2026-12-14T12:16:26.605-06:00');
 
-INSERT INTO privado.migraciones ("version","aplicada_en") VALUES ('032_directiva_privacidad','2026-12-14T11:26:52.975-06:00');
+INSERT INTO privado.migraciones ("version","aplicada_en") VALUES ('032_directiva_privacidad','2026-12-14T12:16:26.62-06:00');
 
-INSERT INTO privado.migraciones ("version","aplicada_en") VALUES ('033_perfiles_sin_ciclo','2026-12-14T11:26:52.978-06:00');
+INSERT INTO privado.migraciones ("version","aplicada_en") VALUES ('033_perfiles_sin_ciclo','2026-12-14T12:16:26.625-06:00');
 
-INSERT INTO privado.migraciones ("version","aplicada_en") VALUES ('034_asignar_directiva','2026-12-14T11:26:52.98-06:00');
+INSERT INTO privado.migraciones ("version","aplicada_en") VALUES ('034_asignar_directiva','2026-12-14T12:16:26.626-06:00');
 
-INSERT INTO privado.migraciones ("version","aplicada_en") VALUES ('035_datos_cuentas','2026-12-14T11:26:52.986-06:00');
+INSERT INTO privado.migraciones ("version","aplicada_en") VALUES ('035_datos_cuentas','2026-12-14T12:16:26.629-06:00');
 
-INSERT INTO privado.migraciones ("version","aplicada_en") VALUES ('036_ciclos_actualizaciones_acotadas','2026-12-14T11:26:52.997-06:00');
+INSERT INTO privado.migraciones ("version","aplicada_en") VALUES ('036_ciclos_actualizaciones_acotadas','2026-12-14T12:16:26.645-06:00');
 
-INSERT INTO privado.migraciones ("version","aplicada_en") VALUES ('037_ciclo_y_competencia_por_periodo','2026-12-14T11:26:53.002-06:00');
+INSERT INTO privado.migraciones ("version","aplicada_en") VALUES ('037_ciclo_y_competencia_por_periodo','2026-12-14T12:16:26.649-06:00');
 
-INSERT INTO privado.migraciones ("version","aplicada_en") VALUES ('038_cobros_capitan_sin_conexion','2026-12-14T11:26:53.007-06:00');
+INSERT INTO privado.migraciones ("version","aplicada_en") VALUES ('038_cobros_capitan_sin_conexion','2026-12-14T12:16:26.654-06:00');
 
-INSERT INTO privado.migraciones ("version","aplicada_en") VALUES ('039_ligar_solicitud_a_perfil','2026-12-14T11:26:53.016-06:00');
+INSERT INTO privado.migraciones ("version","aplicada_en") VALUES ('039_ligar_solicitud_a_perfil','2026-12-14T12:16:26.663-06:00');
 
-INSERT INTO privado.migraciones ("version","aplicada_en") VALUES ('040_limite_solicitudes','2026-12-14T11:26:53.02-06:00');
+INSERT INTO privado.migraciones ("version","aplicada_en") VALUES ('040_limite_solicitudes','2026-12-14T12:16:26.669-06:00');
 
-INSERT INTO privado.migraciones ("version","aplicada_en") VALUES ('041_ficha_salud','2026-12-14T11:26:53.025-06:00');
+INSERT INTO privado.migraciones ("version","aplicada_en") VALUES ('041_ficha_salud','2026-12-14T12:16:26.677-06:00');
+
+INSERT INTO privado.migraciones ("version","aplicada_en") VALUES ('042_especialidades','2026-12-14T12:16:26.683-06:00');
+
+INSERT INTO privado.migraciones ("version","aplicada_en") VALUES ('043_cursos_especialidades','2026-12-14T12:16:26.688-06:00');
+
+INSERT INTO privado.migraciones ("version","aplicada_en") VALUES ('044_biblioteca','2026-12-14T12:16:26.694-06:00');
+
+INSERT INTO privado.migraciones ("version","aplicada_en") VALUES ('045_biblioteca_enlaces','2026-12-14T12:16:26.702-06:00');
 
 INSERT INTO privado.cuota_epoca DEFAULT VALUES;
 
@@ -4991,6 +5410,14 @@ ALTER TABLE "privado"."cuota_operaciones" ENABLE ROW LEVEL SECURITY;
 ALTER TABLE "privado"."cuota_periodos" ENABLE ROW LEVEL SECURITY;
 
 ALTER TABLE "privado"."directiva_publica" ENABLE ROW LEVEL SECURITY;
+
+ALTER TABLE "privado"."especialidad_alumnos" ENABLE ROW LEVEL SECURITY;
+
+ALTER TABLE "privado"."especialidad_cursos" ENABLE ROW LEVEL SECURITY;
+
+ALTER TABLE "privado"."especialidad_materiales" ENABLE ROW LEVEL SECURITY;
+
+ALTER TABLE "privado"."especialidades_historial" ENABLE ROW LEVEL SECURITY;
 
 ALTER TABLE "privado"."historial_asistencias" ENABLE ROW LEVEL SECURITY;
 
@@ -5149,6 +5576,14 @@ REVOKE ALL ON TABLE "privado"."cuota_operaciones" FROM PUBLIC,anon,authenticated
 REVOKE ALL ON TABLE "privado"."cuota_periodos" FROM PUBLIC,anon,authenticated;
 
 REVOKE ALL ON TABLE "privado"."directiva_publica" FROM PUBLIC,anon,authenticated;
+
+REVOKE ALL ON TABLE "privado"."especialidad_alumnos" FROM PUBLIC,anon,authenticated;
+
+REVOKE ALL ON TABLE "privado"."especialidad_cursos" FROM PUBLIC,anon,authenticated;
+
+REVOKE ALL ON TABLE "privado"."especialidad_materiales" FROM PUBLIC,anon,authenticated;
+
+REVOKE ALL ON TABLE "privado"."especialidades_historial" FROM PUBLIC,anon,authenticated;
 
 REVOKE ALL ON TABLE "privado"."historial_asistencias" FROM PUBLIC,anon,authenticated;
 
@@ -5324,17 +5759,25 @@ REVOKE ALL ON FUNCTION "privado"."incorporar_integrante_pendientes"(p_usuario uu
 
 REVOKE ALL ON FUNCTION "privado"."incrementar_version_perfil"() FROM PUBLIC,anon,authenticated;
 
+REVOKE ALL ON FUNCTION "privado"."instruye_curso"(p_curso uuid) FROM PUBLIC,anon,authenticated;
+
 REVOKE ALL ON FUNCTION "privado"."limitar_solicitudes"() FROM PUBLIC,anon,authenticated;
+
+REVOKE ALL ON FUNCTION "privado"."marcar_avance"(p_curso uuid, p_completos uuid[]) FROM PUBLIC,anon,authenticated;
 
 REVOKE ALL ON FUNCTION "privado"."mi_id"() FROM PUBLIC,anon,authenticated;
 
 GRANT EXECUTE ON FUNCTION "privado"."mi_id"() TO "authenticated";
+
+REVOKE ALL ON FUNCTION "privado"."nombre_de"(p_usuario uuid) FROM PUBLIC,anon,authenticated;
 
 REVOKE ALL ON FUNCTION "privado"."organizacion_guardar_025"(p_accion text, p_datos jsonb) FROM PUBLIC,anon,authenticated;
 
 REVOKE ALL ON FUNCTION "privado"."organizacion_guardar_036"(p_accion text, p_datos jsonb) FROM PUBLIC,anon,authenticated;
 
 REVOKE ALL ON FUNCTION "privado"."organizacion_panel_025"(p_ciclo uuid) FROM PUBLIC,anon,authenticated;
+
+REVOKE ALL ON FUNCTION "privado"."otorgar_especialidad"(p_especialidad uuid, p_usuarios uuid[], p_fecha date, p_instructor text) FROM PUBLIC,anon,authenticated;
 
 REVOKE ALL ON FUNCTION "privado"."pagos_vigentes"(p_datos jsonb) FROM PUBLIC,anon,authenticated;
 
@@ -5372,6 +5815,8 @@ REVOKE ALL ON FUNCTION "privado"."validar_inscripcion"() FROM PUBLIC,anon,authen
 
 REVOKE ALL ON FUNCTION "privado"."validar_periodo_026"() FROM PUBLIC,anon,authenticated;
 
+REVOKE ALL ON FUNCTION "privado"."ve_material"(p_especialidad uuid, p_audiencia text) FROM PUBLIC,anon,authenticated;
+
 REVOKE ALL ON FUNCTION "privado"."ver_convocado"(p_reunion uuid, p_usuario uuid) FROM PUBLIC,anon,authenticated;
 
 GRANT EXECUTE ON FUNCTION "privado"."ver_convocado"(p_reunion uuid, p_usuario uuid) TO "authenticated";
@@ -5386,6 +5831,14 @@ REVOKE ALL ON FUNCTION "public"."admin_contacto_directiva"(p_usuario uuid, p_car
 
 GRANT EXECUTE ON FUNCTION "public"."admin_contacto_directiva"(p_usuario uuid, p_cargo text, p_telefono text) TO "authenticated";
 
+REVOKE ALL ON FUNCTION "public"."admin_curso"(p_id uuid, p_version bigint, p_datos jsonb) FROM PUBLIC,anon,authenticated;
+
+GRANT EXECUTE ON FUNCTION "public"."admin_curso"(p_id uuid, p_version bigint, p_datos jsonb) TO "authenticated";
+
+REVOKE ALL ON FUNCTION "public"."admin_cursos_por_confirmar"() FROM PUBLIC,anon,authenticated;
+
+GRANT EXECUTE ON FUNCTION "public"."admin_cursos_por_confirmar"() TO "authenticated";
+
 REVOKE ALL ON FUNCTION "public"."admin_decidir_cuenta"(p_usuario uuid, p_aprobar boolean) FROM PUBLIC,anon,authenticated;
 
 GRANT EXECUTE ON FUNCTION "public"."admin_decidir_cuenta"(p_usuario uuid, p_aprobar boolean) TO "authenticated";
@@ -5393,6 +5846,10 @@ GRANT EXECUTE ON FUNCTION "public"."admin_decidir_cuenta"(p_usuario uuid, p_apro
 REVOKE ALL ON FUNCTION "public"."admin_directiva_publica"() FROM PUBLIC,anon,authenticated;
 
 GRANT EXECUTE ON FUNCTION "public"."admin_directiva_publica"() TO "authenticated";
+
+REVOKE ALL ON FUNCTION "public"."admin_especialidad"(p_id uuid, p_version bigint, p_datos jsonb) FROM PUBLIC,anon,authenticated;
+
+GRANT EXECUTE ON FUNCTION "public"."admin_especialidad"(p_id uuid, p_version bigint, p_datos jsonb) TO "authenticated";
 
 REVOKE ALL ON FUNCTION "public"."admin_estado_integrante"(p_id_usuario uuid, p_version bigint, p_activo boolean) FROM PUBLIC,anon,authenticated;
 
@@ -5414,6 +5871,14 @@ REVOKE ALL ON FUNCTION "public"."admin_ligar_solicitud"(p_solicitud uuid, p_usua
 
 GRANT EXECUTE ON FUNCTION "public"."admin_ligar_solicitud"(p_solicitud uuid, p_usuario uuid, p_datos jsonb) TO "authenticated";
 
+REVOKE ALL ON FUNCTION "public"."admin_material"(p_id uuid, p_datos jsonb) FROM PUBLIC,anon,authenticated;
+
+GRANT EXECUTE ON FUNCTION "public"."admin_material"(p_id uuid, p_datos jsonb) TO "authenticated";
+
+REVOKE ALL ON FUNCTION "public"."admin_otorgar_especialidad"(p_especialidad uuid, p_usuarios uuid[], p_fecha date, p_instructor text) FROM PUBLIC,anon,authenticated;
+
+GRANT EXECUTE ON FUNCTION "public"."admin_otorgar_especialidad"(p_especialidad uuid, p_usuarios uuid[], p_fecha date, p_instructor text) TO "authenticated";
+
 REVOKE ALL ON FUNCTION "public"."admin_perfiles_solicitud"(p_solicitud uuid, p_buscar text) FROM PUBLIC,anon,authenticated;
 
 GRANT EXECUTE ON FUNCTION "public"."admin_perfiles_solicitud"(p_solicitud uuid, p_buscar text) TO "authenticated";
@@ -5425,6 +5890,18 @@ GRANT EXECUTE ON FUNCTION "public"."admin_personales"(p_usuario uuid, p_datos js
 REVOKE ALL ON FUNCTION "public"."admin_publicar_directivo"(p_usuario uuid, p_cargo text, p_telefono text, p_foto text, p_visible boolean) FROM PUBLIC,anon,authenticated;
 
 GRANT EXECUTE ON FUNCTION "public"."admin_publicar_directivo"(p_usuario uuid, p_cargo text, p_telefono text, p_foto text, p_visible boolean) TO "authenticated";
+
+REVOKE ALL ON FUNCTION "public"."admin_quitar_especialidad"(p_especialidad uuid, p_usuario uuid, p_motivo text) FROM PUBLIC,anon,authenticated;
+
+GRANT EXECUTE ON FUNCTION "public"."admin_quitar_especialidad"(p_especialidad uuid, p_usuario uuid, p_motivo text) TO "authenticated";
+
+REVOKE ALL ON FUNCTION "public"."admin_quitar_material"(p_id uuid) FROM PUBLIC,anon,authenticated;
+
+GRANT EXECUTE ON FUNCTION "public"."admin_quitar_material"(p_id uuid) TO "authenticated";
+
+REVOKE ALL ON FUNCTION "public"."admin_resolver_curso"(p_id uuid, p_version bigint, p_accion text, p_completos uuid[], p_fecha date, p_nota text) FROM PUBLIC,anon,authenticated;
+
+GRANT EXECUTE ON FUNCTION "public"."admin_resolver_curso"(p_id uuid, p_version bigint, p_accion text, p_completos uuid[], p_fecha date, p_nota text) TO "authenticated";
 
 REVOKE ALL ON FUNCTION "public"."admin_resolver_solicitud"(p_solicitud uuid, p_accion text, p_nombres text, p_apellido text) FROM PUBLIC,anon,authenticated;
 
@@ -5526,6 +6003,14 @@ REVOKE ALL ON FUNCTION "public"."cuotas_resumen"(p_usuario uuid) FROM PUBLIC,ano
 
 GRANT EXECUTE ON FUNCTION "public"."cuotas_resumen"(p_usuario uuid) TO "authenticated";
 
+REVOKE ALL ON FUNCTION "public"."curso_avance"(p_id uuid, p_version bigint, p_completos uuid[], p_enviar boolean) FROM PUBLIC,anon,authenticated;
+
+GRANT EXECUTE ON FUNCTION "public"."curso_avance"(p_id uuid, p_version bigint, p_completos uuid[], p_enviar boolean) TO "authenticated";
+
+REVOKE ALL ON FUNCTION "public"."cursos_especialidades"() FROM PUBLIC,anon,authenticated;
+
+GRANT EXECUTE ON FUNCTION "public"."cursos_especialidades"() TO "authenticated";
+
 REVOKE ALL ON FUNCTION "public"."directiva_publicada"() FROM PUBLIC,anon,authenticated;
 
 GRANT EXECUTE ON FUNCTION "public"."directiva_publicada"() TO "anon";
@@ -5550,6 +6035,18 @@ GRANT EXECUTE ON FUNCTION "public"."es_foto_directiva_publica"(p_path text) TO "
 
 GRANT EXECUTE ON FUNCTION "public"."es_foto_directiva_publica"(p_path text) TO "authenticated";
 
+REVOKE ALL ON FUNCTION "public"."especialidad_detalle"(p_especialidad uuid) FROM PUBLIC,anon,authenticated;
+
+GRANT EXECUTE ON FUNCTION "public"."especialidad_detalle"(p_especialidad uuid) TO "authenticated";
+
+REVOKE ALL ON FUNCTION "public"."especialidades_catalogo"() FROM PUBLIC,anon,authenticated;
+
+GRANT EXECUTE ON FUNCTION "public"."especialidades_catalogo"() TO "authenticated";
+
+REVOKE ALL ON FUNCTION "public"."especialidades_en_curso"(p_usuario uuid) FROM PUBLIC,anon,authenticated;
+
+GRANT EXECUTE ON FUNCTION "public"."especialidades_en_curso"(p_usuario uuid) TO "authenticated";
+
 REVOKE ALL ON FUNCTION "public"."especialidades_visibles"(p_id_usuario uuid) FROM PUBLIC,anon,authenticated;
 
 GRANT EXECUTE ON FUNCTION "public"."especialidades_visibles"(p_id_usuario uuid) TO "authenticated";
@@ -5571,6 +6068,10 @@ GRANT EXECUTE ON FUNCTION "public"."historial_matriz_turnos"() TO "authenticated
 REVOKE ALL ON FUNCTION "public"."integrantes_asistencias"() FROM PUBLIC,anon,authenticated;
 
 GRANT EXECUTE ON FUNCTION "public"."integrantes_asistencias"() TO "authenticated";
+
+REVOKE ALL ON FUNCTION "public"."materiales_especialidades"(p_especialidad uuid) FROM PUBLIC,anon,authenticated;
+
+GRANT EXECUTE ON FUNCTION "public"."materiales_especialidades"(p_especialidad uuid) TO "authenticated";
 
 REVOKE ALL ON FUNCTION "public"."mi_perfil"() FROM PUBLIC,anon,authenticated;
 

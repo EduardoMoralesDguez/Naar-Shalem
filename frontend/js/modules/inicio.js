@@ -2,6 +2,7 @@ import { listarActividades } from '../services/calendario.js';
 import { obtenerOrganizacion } from '../services/organizacion.js';
 import { obtenerCobrosPorRevisar } from '../services/cuotas.js';
 import { fichasPendientes } from '../services/personales.js';
+import { cursosPorConfirmar } from '../services/especialidades.js';
 import { obtenerEstadoCiclo } from '../services/ciclo.js';
 import { avisoCiclo } from '../lib/ciclo.js';
 import { crearNodo } from '../lib/dom.js';
@@ -82,6 +83,9 @@ export async function cargarInicio(perfil, vigente, silencioso = false) {
     }),
     admin && fichasPendientes().then(({ length: n }) => {
       if (vigente()) avisar('fichas', n ? { texto: `${n} ${n === 1 ? 'integrante' : 'integrantes'} sin ficha de salud completa.`, enlace: 'Completar', ruta: '#consultar/sin-ficha' } : null);
+    }),
+    admin && cursosPorConfirmar().then(n => {
+      if (vigente()) avisar('cursos', n ? { texto: `${n} ${n === 1 ? 'curso' : 'cursos'} de especialidades por confirmar.`, enlace: 'Revisar', ruta: '#especialidades/cursos' } : null);
     }),
     consultaCiclo.then(estado => {
       if (!vigente() || !estado) return;

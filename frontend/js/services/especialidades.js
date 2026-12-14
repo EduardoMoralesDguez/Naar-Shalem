@@ -1,0 +1,13 @@
+import {crearRpc} from '../lib/rpc.js';
+const rpc=crearRpc(15000);
+export const obtenerCatalogoEspecialidades=()=>rpc('especialidades_catalogo');
+export const obtenerDetalleEspecialidad=id=>rpc('especialidad_detalle',{p_especialidad:id});
+export const guardarEspecialidad=(id,version,datos)=>rpc('admin_especialidad',{p_id:id,p_version:version,p_datos:datos});
+export const otorgarEspecialidad=(id,usuarios,fecha,instructor)=>rpc('admin_otorgar_especialidad',{p_especialidad:id,p_usuarios:usuarios,p_fecha:fecha,p_instructor:instructor});
+export const obtenerCursos=()=>rpc('cursos_especialidades');
+export const cursosPorConfirmar=()=>rpc('admin_cursos_por_confirmar');
+export const obtenerEnCurso=id=>rpc('especialidades_en_curso',{p_usuario:id});
+export const guardarCurso=(id,version,datos)=>rpc('admin_curso',{p_id:id,p_version:version,p_datos:datos});
+export const guardarAvanceCurso=(id,version,completos,enviar)=>rpc('curso_avance',{p_id:id,p_version:version,p_completos:completos,p_enviar:enviar});
+export const resolverCurso=(id,version,accion,{completos=null,fecha=null,nota=null}={})=>rpc('admin_resolver_curso',{p_id:id,p_version:version,p_accion:accion,p_completos:completos,p_fecha:fecha,p_nota:nota});
+export const quitarEspecialidad=(id,usuario,motivo)=>rpc('admin_quitar_especialidad',{p_especialidad:id,p_usuario:usuario,p_motivo:motivo});
