@@ -236,7 +236,7 @@ async function renderRuta(forzar = false) {
   if (!admin() && /^(registrar$|editar\/)/.test(ruta)) ruta = 'consultar';
 
   if (
-    !/^(inicio|periodos(?:\/(?:ciclo|\d{4}-\d{2}-\d{2}))?|competencia(?:\/(?:puntaje(?:\/[0-9a-f-]{36})?|resultados(?:\/[0-9a-f-]{36})?|admin|criterios|cortes|bitacora|finanzas))?|administracion(?:\/(?:criterios|cortes|bitacora|finanzas|asignaciones(?:\/(?:sin-unidad|sin-inscripcion|[0-9a-f-]{36}))?|ciclos|solicitudes))?|organizacion|especialidades(?:\/(?:cursos|biblioteca|[0-9a-f-]{36}))?|clases(?:\/[0-9a-f-]{36}(?:\/alumnos)?)?|calendario(?:\/(?:nueva|\d{4}-\d{2}-\d{2}))?|cuotas|asistencias(?:\/[0-9a-f-]{36})?|consultar(?:\/sin-ficha)?|registrar|perfil\/[0-9a-f-]{36}|editar\/[0-9a-f-]{36})$/.test(ruta)
+    !/^(inicio|periodos(?:\/(?:ciclo|\d{4}-\d{2}-\d{2}))?|competencia(?:\/(?:puntaje(?:\/[0-9a-f-]{36})?|resultados(?:\/[0-9a-f-]{36})?|admin|criterios|cortes|bitacora|finanzas))?|administracion(?:\/(?:criterios|cortes|bitacora|finanzas|asignaciones(?:\/(?:sin-unidad|sin-inscripcion|[0-9a-f-]{36}))?|ciclos|solicitudes))?|organizacion|especialidades(?:\/(?:cursos|biblioteca|[0-9a-f-]{36}))?|clases(?:\/[0-9a-f-]{36}(?:\/(?:alumnos|tareas))?)?|calendario(?:\/(?:nueva|\d{4}-\d{2}-\d{2}))?|cuotas|asistencias(?:\/[0-9a-f-]{36})?|consultar(?:\/sin-ficha)?|registrar|perfil\/[0-9a-f-]{36}|editar\/[0-9a-f-]{36})$/.test(ruta)
   ) {
     ruta = 'inicio';
   }

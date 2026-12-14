@@ -9,12 +9,15 @@ import {crearVentana,campo} from '../lib/ventana.js';
 import {elegirIntegrantes} from '../lib/elegir-integrantes.js';
 import {crearAvance} from '../lib/avance.js';
 import {nuevoId} from '../services/fotos.js';
+import {pintarTareas,editarTarea} from './clases-tareas.js';
 import * as servicio from '../services/clases.js';
 const vista=node('section');vista.id='vistaClases';vista.className='vista';vista.hidden=true;
 const aviso=node('p'),cuerpo=node('div'),cabecera=node('header');cabecera.className='vista-cabecera';cabecera.append(node('h1','Clases'));
 aviso.className='aviso';aviso.id='claAviso';aviso.setAttribute('role','status');cuerpo.id='claCuerpo';vista.append(cabecera,aviso,cuerpo);document.getElementById('aplicacion').append(vista);
 const ventana=crearVentana(vista,'claDialogo');
-let perfil=null,clase=null,pestana='',clases=[],datos=null,organizando=false,ocupado=false,revision=0;
+let perfil=null,clase=null,pestana='',clases=[],datos=null,tareas=[],organizando=false,ocupado=false,revision=0;
+// Listas de entregas desplegadas: se conservan al guardar.
+const abiertas=new Set();
 const admin=()=>perfil?.rol==='directiva';
 const hoy=()=>new Intl.DateTimeFormat('en-CA',{timeZone:'America/Mexico_City'}).format(new Date());
 const conClase=(tag,texto,c)=>{const e=node(tag,texto);e.className=c;return e;};
@@ -25,16 +28,16 @@ const distintivo=hex=>{const s=conClase('span','','cla-color');s.style.backgroun
 const numero=u=>Object.keys(u.avances).length;
 
 export const puedeSalirClases=()=>ventana.puedeSalir();
-export function reiniciarClases(){revision++;perfil=clase=datos=null;clases=[];organizando=ocupado=false;ventana.cerrar();cuerpo.replaceChildren();aviso.textContent='';}
+export function reiniciarClases(){revision++;perfil=clase=datos=null;clases=[];tareas=[];abiertas.clear();organizando=ocupado=false;ventana.cerrar();cuerpo.replaceChildren();aviso.textContent='';}
 // Devuelve false si la pantalla se abandonó mientras respondía la red.
 async function cargar(silencioso=false){
  const rev=++revision;if(!silencioso)cuerpo.replaceChildren(conClase('p','Cargando…','cargando'));
  try{
   const lista=await servicio.obtenerClases();if(rev!==revision)return false;
   // Con una sola clase se abre directo.
-  const id=clase||(!admin()&&lista.length===1?lista[0].id:null),detalle=id?await servicio.obtenerCuadernillo(id):null;
+  const id=clase||(!admin()&&lista.length===1?lista[0].id:null),[detalle,lasTareas]=id?await Promise.all([servicio.obtenerCuadernillo(id),pestana==='tareas'?servicio.obtenerTareas(id):[]]):[null,[]];
   if(rev!==revision)return false;
-  clases=lista;datos=detalle;if(datos)pintarClase();else pintarLista();return true;
+  clases=lista;datos=detalle;tareas=lasTareas;if(datos)pintarClase();else pintarLista();return true;
  }catch(error){
   if(rev!==revision)return false;
   if(silencioso)aviso.textContent=mensajeError(error);
@@ -60,14 +63,16 @@ function pintarClase(){
  if(admin()){const v=conClase('a','← Clases','boton-volver');v.href='#clases';partes.push(v);}
  identidad.append(h,node('p',[datos.anio?'Año '+datos.anio:'Sin ciclo abierto',cuantos(datos.requisitos.length,'requisito','requisitos')].join(' · ')));
  if(datos.soy_alumno)identidad.append(crearAvance(datos.requisitos.filter(r=>r.mio).length,datos.requisitos.length));
- if(datos.dirijo)acciones.append(boton('Agregar requisitos',agregar,'boton-principal'));
+ if(datos.dirijo)acciones.append(pestana==='tareas'?boton('Nueva tarea',()=>editarTarea(contexto()),'boton-principal'):boton('Agregar requisitos',agregar,'boton-principal'));
+ if(pestana==='tareas'&&!datos.anio)acciones.replaceChildren();
  panel.append(distintivo(datos.color),identidad,acciones);partes.push(panel);
- if(datos.dirijo){const nav=conClase('nav','','pestanas');nav.setAttribute('aria-label','Cuadernillo');
-  for(const [id,t] of [['','Requisitos'],['alumnos',`Alumnos (${datos.alumnos.length})`]]){const a=node('a',t);a.href='#clases/'+datos.id+(id&&'/'+id);if(id===pestana)a.setAttribute('aria-current','page');nav.append(a);}partes.push(nav);}
- partes.push(...(datos.dirijo&&pestana==='alumnos'?vistaAlumnos():vistaRequisitos()));
+ {const nav=conClase('nav','','pestanas');nav.setAttribute('aria-label','Cuadernillo');
+  for(const [id,t] of [['','Requisitos'],['tareas','Tareas'],...(datos.dirijo?[['alumnos',`Alumnos (${datos.alumnos.length})`]]:[])]){const a=node('a',t);a.href='#clases/'+datos.id+(id&&'/'+id);if(id===pestana)a.setAttribute('aria-current','page');nav.append(a);}partes.push(nav);}
+ partes.push(...(pestana==='tareas'?pintarTareas(tareas,contexto()):datos.dirijo&&pestana==='alumnos'?vistaAlumnos():vistaRequisitos()));
  if(datos.dirijo&&datos.historial.length)partes.push(historial());
  cuerpo.replaceChildren(...partes);
 }
+const contexto=()=>({clase:datos,ventana,hoy,abiertas,directo,listo,recargar:()=>cargar(true)});
 function vistaRequisitos(){
  if(!datos.requisitos.length)return [vacio('clase','Aún no hay requisitos',datos.dirijo?'Puedes pegar la lista completa, uno por línea.':'Tu consejero los agregará.',datos.dirijo?{texto:'Agregar requisitos',alPulsar:agregar}:null)];
  const partes=[];
@@ -92,12 +97,12 @@ function vistaAlumnos(){
   t.append(a,node('small',u.unidad||'Sin unidad'));li.append(t,crearAvance(numero(u),datos.requisitos.length),b);return li;}));
  return [s];
 }
-const ACCIONES={agregar:'Se agregaron',editar:'Requisito editado',quitar:'Requisito quitado',desmarcar:'Avance quitado a'};
+const ACCIONES={agregar:'Se agregaron',editar:'Requisito editado',quitar:'Requisito quitado',desmarcar:'Avance quitado a',tarea_crear:'Tarea nueva:',tarea_quitar:'Tarea quitada:',tarea_deshacer:'Entrega deshecha a'};
 function historial(){
  const d=conClase('details','','org-panel es-historial'),ul=node('ul');d.append(node('summary','Historial de cambios'),ul);
  ul.append(...datos.historial.map(h=>{const li=node('li'),x=h.datos;
-  li.append(node('strong',h.accion==='agregar'?`${ACCIONES.agregar} ${cuantos(x.cuantos,'requisito','requisitos')} a ${x.seccion}`:[ACCIONES[h.accion]||h.accion,x.integrante].filter(Boolean).join(' ')),
-   node('small',[new Date(h.fecha).toLocaleString('es-MX',{dateStyle:'medium',timeStyle:'short',timeZone:'America/Mexico_City'}),h.autor,x.requisito,x.antes&&'Antes: '+x.antes].filter(Boolean).join(' · ')));return li;}));
+  li.append(node('strong',h.accion==='agregar'?`${ACCIONES.agregar} ${cuantos(x.cuantos,'requisito','requisitos')} a ${x.seccion}`:[ACCIONES[h.accion]||h.accion,x.integrante||x.tarea].filter(Boolean).join(' ')),
+   node('small',[new Date(h.fecha).toLocaleString('es-MX',{dateStyle:'medium',timeStyle:'short',timeZone:'America/Mexico_City'}),h.autor,x.requisito,x.integrante&&x.tarea,x.antes&&'Antes: '+x.antes].filter(Boolean).join(' · ')));return li;}));
  return d;
 }
 

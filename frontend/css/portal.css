@@ -182,6 +182,19 @@ body:has(#aplicacion:not([hidden])) .portal-contenido { margin-left:var(--menu);
 .cla-acciones { display:flex; flex-wrap:wrap; gap:8px; }
 .cla-alumnos a { font-weight:600; color:var(--tinta); }
 .cla-alumnos .avance { flex:1 1 200px; max-width:320px; }
+.ta-lista,.ta-tarea { display:grid; gap:14px; }
+.ta-cabeza { display:flex; flex-wrap:wrap; align-items:flex-start; justify-content:space-between; gap:8px 14px; }
+.ta-cabeza > div { flex:1 1 200px; min-width:0; }
+.ta-cabeza h3 { margin-bottom:2px; }
+.ta-fecha { color:var(--suave); font-size:.92rem; }
+.ta-fecha[data-vencida] { color:var(--rojo-texto); font-weight:600; }
+.ta-indicaciones { max-width:75ch; white-space:pre-line; }
+.ta-tarea .es-alumnos li { flex-wrap:wrap; padding:10px 0; }
+.ta-tarea .es-texto { display:flex; flex-wrap:wrap; align-items:center; gap:4px 10px; flex-basis:220px; }
+.ta-tarea .es-texto small { flex-basis:100%; }
+.ta-enviada { background:var(--oro-suave); color:var(--oro-texto); }
+.ta-devuelta { background:var(--rojo-suave); color:var(--rojo-texto); }
+.ta-entregada { background:var(--verde-suave); color:var(--verde-texto); }
 .cla-cita { padding:10px 14px; border-radius:var(--radio-campo); background:var(--azul-suave); overflow-wrap:anywhere; }
 .cla-lista { max-height:min(46vh,420px); }
 .cla-lista h3 { position:sticky; top:0; padding:8px 14px; background:var(--azul-suave); font-size:.92rem; }

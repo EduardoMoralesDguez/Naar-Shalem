@@ -3,6 +3,7 @@ import { obtenerOrganizacion } from '../services/organizacion.js';
 import { obtenerCobrosPorRevisar } from '../services/cuotas.js';
 import { fichasPendientes } from '../services/personales.js';
 import { cursosPorConfirmar } from '../services/especialidades.js';
+import { misTareas } from '../services/clases.js';
 import { obtenerEstadoCiclo } from '../services/ciclo.js';
 import { avisoCiclo } from '../lib/ciclo.js';
 import { crearNodo } from '../lib/dom.js';
@@ -86,6 +87,13 @@ export async function cargarInicio(perfil, vigente, silencioso = false) {
     }),
     admin && cursosPorConfirmar().then(n => {
       if (vigente()) avisar('cursos', n ? { texto: `${n} ${n === 1 ? 'curso' : 'cursos'} de especialidades por confirmar.`, enlace: 'Revisar', ruta: '#especialidades/cursos' } : null);
+    }),
+    !admin && misTareas().then(m => {
+      if (!vigente()) return;
+      const ruta = m && `#clases/${m.id_clase}/tareas`, n = m?.por_hacer.length || 0, proxima = m?.por_hacer[0];
+      const dia = proxima && fecha(proxima.entrega).toLocaleDateString('es-MX', { day: 'numeric', month: 'short' });
+      avisar('tareas', m?.por_revisar ? { texto: `${m.por_revisar} ${m.por_revisar === 1 ? 'tarea' : 'tareas'} de tu clase por revisar.`, enlace: 'Revisar', ruta }
+        : n ? { texto: n === 1 ? `Tarea ${proxima.devuelta ? 'por corregir' : 'pendiente'}: ${proxima.titulo}, para el ${dia}.` : `${n} tareas pendientes. La primera, ${proxima.titulo}, es para el ${dia}.`, enlace: 'Ver', ruta } : null);
     }),
     consultaCiclo.then(estado => {
       if (!vigente() || !estado) return;

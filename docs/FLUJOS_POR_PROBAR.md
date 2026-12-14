@@ -4,7 +4,7 @@ Lista para probar la página real, en orden. Marca `[x]` si salió bien o anota 
 
 ## Antes de empezar
 
-- [ ] Migraciones 040 a 046 ejecutadas en Supabase y, después, la página publicada.
+- [ ] Migraciones 040 a 047 ejecutadas en Supabase y, después, la página publicada.
 - [ ] Cuatro cuentas de prueba: Directiva, consejero, capitán y conquistador. Cada una con correo distinto.
 - [ ] El capitán y el conquistador en la **misma unidad**, y un integrante más en **otra unidad**.
 - [ ] Datos inventados, sobre todo en salud. No usar los de un menor real.
@@ -130,6 +130,20 @@ Antes: en Administración → Asignaciones, poner la misma clase al consejero y 
 - [ ] **14.7** Conquistador: en el perfil de un compañero no aparece su avance.
 - [ ] **14.8** Consejero: no ve el cuadernillo de otra clase. Directiva ve y edita todos.
 - [ ] **14.9** Cambiar de clase al consejero: deja de ver la anterior.
+
+## 15. Clases: tareas
+
+Con las mismas cuentas del flujo 14.
+
+- [ ] **15.1** Consejero: en «Tareas», dejar una con fecha de entrega y ligada a un requisito.
+- [ ] **15.2** Conquistador: Inicio le avisa. Abre la tarea, pulsa «Ya la hice» y pone un enlace.
+- [ ] **15.3** Consejero: Inicio avisa que hay una por revisar. Abre el trabajo y la devuelve con una nota.
+- [ ] **15.4** Conquistador: ve qué falta y la envía otra vez, ahora sin enlace.
+- [ ] **15.5** Consejero: la marca «Entregada». El requisito ligado aparece cumplido en el cuadernillo.
+- [ ] **15.6** «Marcar varios» da por entregada la tarea a dos alumnos que no avisaron.
+- [ ] **15.7** «Deshacer» pide confirmación y la regresa a pendiente.
+- [ ] **15.8** Conquistador de otra clase: no ve la tarea.
+- [ ] **15.9** Editar la fecha, y quitar una tarea de prueba.
 
 ## Detalles por corregir
 

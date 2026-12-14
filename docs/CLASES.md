@@ -1,6 +1,6 @@
 # Clases y cuadernillos
 
-Se construye en tres partes. Lista: **1, cuadernillo** (046). Siguen: 2, tareas; 3, cierre de clase e historial.
+Se construye en tres partes. Listas: **1, cuadernillo** (046) y **2, tareas** (047). Sigue la 3: cierre de clase e historial.
 
 ## Parte 1: cuadernillo (046)
 
@@ -44,6 +44,38 @@ Los requisitos se conservan de un año a otro; no hay que capturarlos de nuevo.
 - RPC: `clases_cuadernillo`, `cuadernillo_clase`, `cuadernillo_agregar`, `cuadernillo_editar`, `cuadernillo_quitar`, `cuadernillo_ordenar`, `cuadernillo_avance` y `cuadernillo_perfil`.
 - `cuadernillo_avance` recibe solo lo que cambió: dos personas pueden capturar a la vez y repetir un envío da el mismo resultado.
 
+## Parte 2: tareas (047)
+
+Pestaña **Tareas** de cada clase (`#clases/<id>/tareas`).
+
+1. El consejero de la clase, o Directiva, deja la tarea: título, fecha de entrega y, si quiere, indicaciones, un enlace y el requisito que cumple.
+2. El alumno la ve en Inicio y pulsa «Ya la hice». Puede agregar un enlace a su trabajo o entregarlo en persona.
+3. El consejero recibe el aviso en Inicio y la marca «Entregada» o la devuelve con una nota. También puede marcarla sin que el alumno avise, a uno o a varios.
+
+| Estado | Significa |
+| --- | --- |
+| Pendiente | El alumno no ha avisado |
+| Enviada (alumno) / Por revisar (consejero) | Avisó y falta revisarla |
+| Por corregir | Se devolvió con una nota |
+| Entregada | Confirmada por el consejero |
+
+### Reglas
+
+- La tarea es para toda la clase. Quien entra después también la ve.
+- Si está ligada a un requisito, al marcarla «Entregada» ese requisito se cumple con la fecha del día. «Deshacer» regresa la tarea, pero **no** desmarca el requisito: se quita a mano en el cuadernillo.
+- Cada alumno ve solo su entrega, nunca la de sus compañeros.
+- Se puede avisar después de la fecha; la tarea aparece como vencida.
+- Quitar una tarea borra sus entregas, no el avance del cuadernillo.
+- No se suben archivos. Como en la biblioteca, quien reciba un enlace puede abrirlo.
+- Las tareas son del ciclo abierto y no dan puntos. Al cerrar el año dejan de mostrarse.
+- Directiva puede revisar, pero no recibe avisos: le toca al consejero.
+
+### Para desarrollo
+
+- Tablas `privado.clase_tareas` y `privado.clase_entregas`; sin fila, la entrega está pendiente.
+- RPC: `clase_tareas`, `clase_tarea_guardar`, `clase_tarea_quitar`, `clase_tarea_enviar`, `clase_tarea_revisar` y `mis_tareas` (avisos de Inicio).
+- El permiso es el mismo del cuadernillo: `privado.dirige_clase`.
+
 ## Verificación
 
-`tests/cuadernillos-sql.mjs` y `tests/clases-ui.mjs`. En la página real, flujo 14 de `FLUJOS_POR_PROBAR.md`.
+`tests/cuadernillos-sql.mjs`, `tests/tareas-clase-sql.mjs` y `tests/clases-ui.mjs`. En la página real, flujos 14 y 15 de `FLUJOS_POR_PROBAR.md`.
