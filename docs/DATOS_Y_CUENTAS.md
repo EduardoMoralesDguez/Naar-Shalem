@@ -26,6 +26,17 @@ La invitación inicial usa `inviteUserByEmail`. El reenvío para la cuenta ya vi
 
 Referencias: [invitaciones de Supabase](https://supabase.com/docs/guides/auth/users), [redirecciones](https://supabase.com/docs/guides/auth/redirect-urls), [recuperación de contraseña](https://supabase.com/docs/reference/javascript/auth-resetpasswordforemail).
 
+## Textos de los correos
+
+Las plantillas están en `supabase/plantillas-correo/`. Se pegan a mano en Supabase → Authentication → Emails → Templates; publicar en Vercel no las cambia.
+
+| Plantilla de Supabase | Asunto | Archivo |
+| --- | --- | --- |
+| Invite user | Crea tu cuenta de Naar-Shalem | `invitacion.html` |
+| Reset password | Crea tu contraseña de Naar-Shalem | `contrasena.html` |
+
+«Reset password» también se usa al reenviar una invitación. Conservar `{{ .ConfirmationURL }}`: sin ese enlace nadie puede crear su contraseña. No incluir nombres ni datos de menores.
+
 ## Recuperar la contraseña
 
 «Olvidé mi contraseña» (`#recuperar`) pide el correo a Supabase Auth y el enlace abre `?activar=1`, la misma pantalla de las invitaciones. No requiere migración ni Edge Function.
