@@ -20,3 +20,5 @@ async function resolverFotos(lista){
 
 
 export const aceptarSolicitud=d=>rpc('admin_aceptar_solicitud',d);
+export const perfilesSolicitud=d=>rpc('admin_perfiles_solicitud',d);
+export const ligarSolicitud=d=>rpc('admin_ligar_solicitud',d);

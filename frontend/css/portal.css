@@ -373,6 +373,24 @@ body:has(#aplicacion:not([hidden])) .portal-contenido { margin-left:var(--menu);
 #soEstado { margin-bottom:12px; }
 #soDialogo { width:min(680px,calc(100vw - 32px)); }
 #soDialogo .so-datos-revision > :last-child { grid-column:1/-1; }
+#soTitulo { margin-bottom:14px; }
+#soTitulo:focus { outline:none; }
+#soError:not(:empty) { margin-top:14px; }
+.so-paso { display:grid; gap:16px; }
+.so-paso[hidden],#soDialogo form[hidden] { display:none; }
+#soPerfiles:empty { display:none; }
+#soPerfiles article { padding:16px 18px; }
+#soPerfiles .so-acciones { justify-content:flex-start; }
+#soDialogo .so-buscar { grid-template-columns:minmax(0,1fr) auto; align-items:end; gap:10px; }
+.so-comparar { display:grid; border-top:1px solid var(--linea); }
+.so-dato,.so-comparar fieldset { min-width:0; margin:0; padding:12px 0; border:0; border-bottom:1px solid var(--linea); overflow-wrap:anywhere; }
+.so-comparar fieldset { padding-top:0; }
+.so-dato { display:flex; flex-wrap:wrap; align-items:baseline; gap:2px 12px; }
+.so-dato > span:first-child { flex:1 0 100%; color:var(--suave); font-size:.9rem; }
+.so-comparar legend { padding:12px 0 0; color:var(--suave); font-size:.9rem; font-weight:400; }
+.so-agrega { color:var(--verde-texto); font-weight:600; }
+#soDialogo .so-comparar label { display:flex; align-items:center; gap:12px; min-height:44px; font-weight:500; }
+.so-comparar label small { display:block; color:var(--suave); font-weight:400; }
 
 @media(max-width:1000px) {
   .inicio-columnas,.cal-columnas { grid-template-columns:minmax(0,1fr); }

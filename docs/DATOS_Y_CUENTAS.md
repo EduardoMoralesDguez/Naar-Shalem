@@ -37,6 +37,21 @@ Referencias: [invitaciones de Supabase](https://supabase.com/docs/guides/auth/us
 
 Prueba real pendiente: pedir el enlace con una cuenta propia, abrirlo en el teléfono, guardar la contraseña y volver a entrar.
 
+## Solicitud de alguien que ya tiene perfil (039)
+
+Aplicar `database/migrations/039_ligar_solicitud_a_perfil.sql` antes de publicar el frontend.
+
+1. La persona usa el mismo formulario público. La página nunca indica si ya está registrada.
+2. Al pulsar «Revisar», Directiva ve los perfiles parecidos por nombre (sin acentos), fecha de nacimiento, teléfono del tutor o correo. También puede buscar por nombre.
+3. «Es esta persona» compara los datos. Lo vacío se completa; si ambos tienen un valor distinto, Directiva elige y de inicio se conserva el del perfil. El teléfono se compara por sus últimos diez dígitos.
+4. «Ligar a este perfil» acepta la solicitud sin crear otro perfil. Nombre, tipo de sangre, unidad, asistencias, cuotas y puntos no cambian.
+5. Se ofrece enviar la invitación. Antes hay que confirmar con la familia: quien reciba el correo entra a ese perfil.
+
+- Con una cuenta vinculada o una invitación en curso se conserva ese correo y no se crea otra cuenta. Para entrar se usa «Olvidé mi contraseña» o se reenvía la invitación.
+- Un perfil inactivo debe activarse antes de ligarlo. Dos perfiles no pueden compartir correo.
+- Si otra persona cambió el perfil durante la revisión, se vuelve a comparar.
+- Los perfiles duplicados antes de 039 no se unen automáticamente.
+
 ## Flujo y permisos
 
 - Solicitud pública: fecha de nacimiento, correo personal y tutor/contacto obligatorios; teléfono personal opcional.

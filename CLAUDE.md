@@ -16,7 +16,7 @@ Portal y página pública del Club de Conquistadores Naar-Shalem. Maneja datos p
 | `frontend/js/services/` | RPC, consultas, fotos y colas offline |
 | `frontend/js/lib/` | Cliente Supabase único, `crearRpc`, DOM, IndexedDB (`cuotas-local.js`) |
 | `frontend/css/` | `base.css` (colores, botones, campos, tablas), `portal.css` (pantallas), `publica.css`, `actualizacion.css` |
-| `database/migrations/` | Migraciones 001–038, la fuente de verdad del SQL |
+| `database/migrations/` | Migraciones 001–039, la fuente de verdad del SQL |
 | `supabase/schema.sql` | Instalador **generado** para bases nuevas |
 | `database/admin/`, `database/maintenance/` | Scripts manuales; varios borran datos |
 
@@ -67,12 +67,13 @@ Una sola suite: `node tests/<nombre>.mjs`. Las pruebas usan bases efímeras y se
 - Orden anual: abrir ciclo → crear periodos → competir → cerrar el año (037). Sin ciclo, `lib/ciclo.js` desvía la navegación; un ciclo nuevo solo puede ser del año actual o el siguiente.
 - La competencia es entre unidades y por periodo; el año es la suma. Con el periodo abierto, solo Directiva ve puntos y lugares.
 - Semana domingo–sábado; fechas en `America/Mexico_City`.
+- Una solicitud de alguien que ya está en el club se liga a su perfil (039): la revisión muestra los parecidos y Directiva decide; nunca se vincula sola ni se reemplaza un dato sin elegirlo. Cada cuenta necesita un correo distinto.
 - Datos personales y de salud: Directiva edita todo; el capitán consulta los de su unidad. Consejeros y el propio titular no tienen acceso (035).
 - Los resultados de periodo se publican 72 horas; el anual permanece mientras el ciclo no se reabra.
 
-## Estado (12 de diciembre de 2026)
+## Estado (13 de diciembre de 2026)
 
-**Funciona en pruebas locales:** portada y solicitudes de ingreso, directorio de Directiva, integrantes, invitaciones de cuenta, unidades, clases, ciclo anual obligatorio y periodos, calendario, asistencia, cuotas y abonos, competencia por periodo, publicaciones con campana, captura offline de Directiva, cobros offline del capitán y aviso de nueva versión.
+**Funciona en pruebas locales:** portada y solicitudes de ingreso (perfil nuevo o ya existente), directorio de Directiva, integrantes, invitaciones de cuenta, unidades, clases, ciclo anual obligatorio y periodos, calendario, asistencia, cuotas y abonos, competencia por periodo, publicaciones con campana, captura offline de Directiva, cobros offline del capitán y aviso de nueva versión.
 
 **Parcial:**
 - Especialidades: se ven las insignias, pero no hay forma de otorgarlas.
@@ -87,9 +88,9 @@ Una sola suite: `node tests/<nombre>.mjs`. Las pruebas usan bases efímeras y se
 
 ## Documentos
 
-- `docs/AUDITORIA.md`: matriz de requisitos (RF/RNF/CU/LEV). Es del 3–5 de noviembre; no refleja 025–038.
+- `docs/AUDITORIA.md`: matriz de requisitos (RF/RNF/CU/LEV). Es del 3–5 de noviembre; no refleja 025–039.
 - `docs/OPERACION.md`: reglas de negocio detalladas (escrito para 001–024).
-- `docs/PERIODOS_E_INSCRIPCIONES.md` (026–030 y 037), `docs/PORTADA_PUBLICA.md` (031–032), `docs/DATOS_Y_CUENTAS.md` (033–035): prevalecen sobre los anteriores en sus temas.
+- `docs/PERIODOS_E_INSCRIPCIONES.md` (026–030 y 037), `docs/PORTADA_PUBLICA.md` (031–032), `docs/DATOS_Y_CUENTAS.md` (033–035 y 039): prevalecen sobre los anteriores en sus temas.
 - `docs/ACTUALIZAR_Y_PUBLICAR.md`: publicación; lo vigente está arriba y lo histórico abajo.
 - `docs/PRUEBAS_MANUALES.md`: casos por rol, escritos para 024.
 - `README.md`: instalación. Sus menciones a "025" y a la preinscripción pendiente están desactualizadas.

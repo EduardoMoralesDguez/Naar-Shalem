@@ -86,6 +86,8 @@ export async function marcarResultado(id,tipo){const key=f.actor+':'+id;const ma
 `;
 const publicaMock=`const f=window.fixture;f.solicitudes=[];f.publicos=[];
 export async function aceptarSolicitud(d){const s=f.solicitudes.find(s=>s.id===d.p_solicitud);s.estado='Aceptada';s.id_usuario='d0000000-0000-4000-8000-000000000099';f.users.push({id_usuario:s.id_usuario,nombres:d.p_nombres,apellido:d.p_apellido,rol:'conquistador',es_activo:true,version_perfil:1});f.personales={...d.p_datos,tipo_sangre:null,cuenta_estado:'Sin cuenta'};return s.id_usuario;}
+export async function perfilesSolicitud(d){f.buscado=d;const ana={id_usuario:f.users[1].id_usuario,nombre:'Ana Pérez',activo:true,unidad:'Diamante',clase:'Compañero',cuenta:'Sin cuenta',correo_cuenta:null,coincide:['nombre','telefono_tutor'],datos:{fecha_nacimiento:null,correo_personal:null,telefono_personal:null,nombre_tutor:'María López',telefono_tutor:'229 123 45 67'}};return d.p_buscar&&!'ana pérez'.includes(d.p_buscar.toLowerCase())?[]:[{...ana,...f.perfilParecido}];}
+export async function ligarSolicitud(d){if(f.fallaLigar){const e=f.fallaLigar;f.fallaLigar=null;throw e;}f.ligada=d;const s=f.solicitudes.find(s=>s.id===d.p_solicitud);s.estado='Aceptada';s.id_usuario=d.p_usuario;f.personales={...d.p_datos,tipo_sangre:null,cuenta_estado:'Sin cuenta'};return d.p_usuario;}
 export async function directivaPublicada(){return f.users.filter(u=>u.rol==='directiva').map(u=>({id_usuario:u.id_usuario,nombre:u.nombres+' '+u.apellido,cargo:f.publicos[0]?.cargo||'Directiva',telefono:f.publicos[0]?.telefono||'',url_foto:null}))}
 export function fotoPublica(){return null}
 export async function enviarSolicitud(d){f.solicitudes.push({...d,id:'solicitud',estado:'Pendiente',creado_en:new Date().toISOString()})}
@@ -156,6 +158,35 @@ await evaluate("location.hash='administracion/solicitudes'");await waitFor("docu
 await shot('bandeja-directiva');
 await evaluate("document.querySelector('#soLista button').click()");
 await waitFor("document.getElementById('soDialogo').open");
+await waitFor("document.querySelector('#soPerfiles article')");
+assert.match(await evaluate("document.querySelector('#soPerfiles article').textContent"),/Ana Pérez.*Coincide: nombre, teléfono del tutor/);
+assert.equal(await evaluate("document.getElementById('soAceptar').hidden"),true);
+await shot('solicitud-parecidos');
+await evaluate("document.querySelector('#soBuscar input').value='zzz';document.getElementById('soBuscar').requestSubmit()");await waitFor("document.getElementById('soElegirTexto').textContent==='No hay perfiles con ese nombre.'");
+// Ligar al perfil existente: completa lo vacío, conserva lo distinto salvo que Directiva elija y no crea otro.
+await evaluate("window.usuariosAntes=fixture.users.length;document.querySelector('#soBuscar input').value='ana';document.getElementById('soBuscar').requestSubmit()");await waitFor("document.querySelector('#soPerfiles article button')");
+await evaluate("document.querySelector('#soPerfiles article button').click()");await waitFor("!document.getElementById('soLigar').hidden");
+assert.deepEqual(await evaluate("Object.fromEntries(new FormData(document.getElementById('soLigar')))"),{fecha_nacimiento:'2012-05-12',correo_personal:'tutor@example.com',telefono_personal:'',nombre_tutor:'María López',telefono_tutor:'229 123 45 67'});
+assert.equal(await evaluate("document.querySelectorAll('#soComparar fieldset').length"),1);
+await shot('solicitud-comparar');
+await send('Emulation.setDeviceMetricsOverride',{width:390,height:844,deviceScaleFactor:1,mobile:true});await shot('solicitud-comparar-mobile');
+assert.equal(await evaluate("(d=>d.scrollWidth<=d.clientWidth)(document.getElementById('soDialogo'))"),true);
+await send('Emulation.setDeviceMetricsOverride',{width:1440,height:1000,deviceScaleFactor:1,mobile:false});
+await evaluate("fixture.fallaLigar={message:'El correo pertenece a otro perfil.'};document.getElementById('soLigar').requestSubmit()");await waitFor("document.getElementById('soError').textContent==='El correo pertenece a otro perfil.'");
+await evaluate("fixture.fallaLigar={code:'40001',message:'Los datos del perfil cambiaron. Vuelve a revisar la solicitud.'};document.getElementById('soLigar').requestSubmit()");await waitFor("!document.getElementById('soElegir').hidden&&document.getElementById('soError').textContent.startsWith('Los datos del perfil cambiaron')");
+await evaluate("document.querySelector('#soPerfiles article button').click();document.querySelectorAll('#soComparar [name=nombre_tutor]')[1].click();document.getElementById('soLigar').requestSubmit()");await waitFor("!document.getElementById('soInvitar').hidden");
+assert.equal(await evaluate("fixture.ligada.p_datos.nombre_tutor"),'María Pérez');assert.equal(await evaluate("fixture.ligada.p_datos.anterior.nombre_tutor"),'María López');
+assert.equal(await evaluate("fixture.users.length===usuariosAntes"),true);
+await shot('solicitud-invitar');
+await evaluate("document.getElementById('soEnviarInvitacion').click()");await waitFor("location.hash==='#perfil/d0000000-0000-4000-8000-000000000003'&&document.getElementById('perfilPersonales')");
+assert.equal(await evaluate("fixture.personales.cuenta_estado"),'Invitación enviada');
+// Con cuenta existente no se ofrece otra y se conserva su correo.
+await evaluate("fixture.solicitudes[0].estado='Pendiente';fixture.solicitudes[0].id_usuario=null;fixture.perfilParecido={cuenta:'Cuenta vinculada',correo_cuenta:'ana@example.com'};location.hash='administracion/solicitudes'");await waitFor("[...document.querySelectorAll('#soLista button')].some(b=>b.textContent==='Revisar')");
+await evaluate("document.querySelector('#soLista button').click()");await waitFor("document.querySelector('#soPerfiles article button')");
+await evaluate("document.querySelector('#soPerfiles article button').click()");assert.equal(await evaluate("new FormData(document.getElementById('soLigar')).get('correo_personal')"),'ana@example.com');
+assert.match(await evaluate("document.getElementById('soLigarTexto').textContent"),/no se creará otra/);
+// Crear uno nuevo sigue disponible.
+await evaluate("document.querySelector('#soLigar [data-elegir]').click();document.getElementById('soNuevo').click()");
 await shot('revision-datos');
 await evaluate("document.getElementById('soAceptar').elements.nombres.value='Ana';document.getElementById('soAceptar').elements.apellido.value='Pérez';document.getElementById('soAceptar').requestSubmit()");
 await waitFor("fixture.solicitudes[0].estado==='Aceptada'&&!document.getElementById('soDialogo').open");

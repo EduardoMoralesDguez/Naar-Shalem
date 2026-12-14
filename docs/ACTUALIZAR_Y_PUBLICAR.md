@@ -14,6 +14,8 @@ Prueba real de actualización entre versiones: `node tests/actualizacion-ui.mjs`
 
 ---
 
+> **Actualización 039:** ejecuta `database/migrations/039_ligar_solicitud_a_perfil.sql` después de 038 y **antes** de publicar el frontend. Permite ligar una solicitud al perfil que ya existe. No modifica perfiles ni solicitudes anteriores. Ver [DATOS_Y_CUENTAS.md](DATOS_Y_CUENTAS.md).
+
 > **Actualización 038:** ejecuta `database/migrations/038_cobros_capitan_sin_conexion.sql` después de 037 y **antes** de publicar el frontend. Permite al capitán cobrar sin lista de asistencia y sin señal, hasta tres días después de la reunión, y agrega la revisión de cobros en Administración → Cuotas. No modifica pagos existentes.
 
 > **Actualización 037:** ejecuta `database/migrations/037_ciclo_y_competencia_por_periodo.sql` después de 036 y **antes** de publicar el frontend. Agrega el aviso de ciclo, los periodos mensuales y la competencia por periodo. No modifica puntajes ni periodos existentes.
