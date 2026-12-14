@@ -3,19 +3,25 @@
 #portadaPublica a { text-decoration:none; color:inherit; }
 .lp-saltar { position:absolute; left:12px; top:-80px; z-index:60; padding:12px 18px; border-radius:var(--radio-campo); background:#fff; }
 .lp-saltar:focus { top:12px; }
-.lp-header { position:sticky; top:0; z-index:50; display:flex; align-items:center; gap:28px; padding:10px clamp(16px,4vw,56px); background:#fff; border-bottom:1px solid var(--linea); }
+.lp-header { position:sticky; top:0; z-index:50; display:flex; align-items:center; gap:28px; padding:10px clamp(16px,4vw,56px); background:var(--azul-fuerte); color:#fff; box-shadow:0 3px 12px #071D3220; }
 .lp-marca { display:flex; align-items:center; gap:12px; line-height:1.25; }
 .lp-marca img { width:48px; height:48px; object-fit:contain; }
-.lp-marca small { display:block; color:var(--suave); font-size:.85rem; }
+.lp-header .lp-marca img { padding:3px; border-radius:50%; background:#fff; }
+.lp-marca small { display:block; color:#BDCDE1; font-size:.85rem; }
 .lp-header nav { display:flex; gap:4px; margin-left:auto; }
 .lp-header nav a { padding:10px 12px; border-radius:var(--radio-campo); font-weight:500; font-size:.97rem; }
-.lp-header nav a:hover { background:var(--azul-suave); color:var(--azul); }
+.lp-header nav a:hover { background:#FFFFFF1F; }
+.lp-header :focus-visible { outline-color:var(--oro); }
 .lp-header-acciones { display:flex; gap:10px; }
 #portadaPublica .lp-boton { display:inline-flex; align-items:center; justify-content:center; min-height:46px; padding:10px 20px; border:1px solid var(--azul); border-radius:var(--radio-campo); background:var(--azul); color:#fff; font-weight:600; font-size:.97rem; line-height:1.25; text-align:center; }
 #portadaPublica .lp-boton:hover:not(:disabled) { background:var(--azul-fuerte); }
 #portadaPublica .lp-contorno { background:#fff; color:var(--azul); border-color:var(--linea-campo); }
 #portadaPublica .lp-contorno:hover { background:var(--azul-suave); }
-#lpMenu { display:none; width:46px; height:46px; margin-left:auto; border:0; border-radius:var(--radio-campo); background:none; color:var(--azul); font-size:1.5rem; }
+#lpMenu { display:none; width:46px; height:46px; margin-left:auto; border:0; border-radius:var(--radio-campo); background:none; color:#fff; font-size:1.5rem; }
+#portadaPublica .lp-header .lp-boton { background:var(--oro); border-color:var(--oro); color:#102B4E; }
+#portadaPublica .lp-header .lp-boton:hover { background:#F2C445; }
+#portadaPublica .lp-header .lp-contorno { background:transparent; border-color:#8B9EB6; color:#fff; }
+#portadaPublica .lp-header .lp-contorno:hover { background:#FFFFFF1F; }
 
 .lp-hero { position:relative; isolation:isolate; display:grid; align-content:end; gap:32px; min-height:min(82dvh,780px); padding:72px clamp(20px,6vw,96px) 48px; color:#fff; scroll-margin-top:80px; }
 .lp-hero-foto { position:absolute; inset:0; z-index:-2; width:100%; height:100%; object-fit:cover; }
