@@ -32,15 +32,17 @@ vista.innerHTML = `
  <label id="calCobroCampo" class="cal-check"><input id="calCobro" type="checkbox"> Cobrar cuota de $10</label>
  </fieldset><p id="calPeriodo" class="aviso" role="status" hidden></p><p id="calError" role="alert"></p><div class="acciones"><button id="calCerrar" class="boton-volver" type="button">Cancelar</button><button id="calGuardar" class="boton-principal">Guardar</button></div></form></dialog>`;
 $('aplicacion').append(vista);
-let perfil = null, mes = fechaHoy().slice(0, 7), dia = fechaHoy(), lista = [], revision = 0, ocupado = false, editor = null;
+let perfil = null, mes = fechaHoy().slice(0, 7), dia = fechaHoy(), lista = [], revision = 0, ocupado = false, escritura = null, editor = null;
 let opciones = { unidades: [], clases: [] };
 const admin = () => perfil?.rol === 'directiva';
 function n(tag, texto) { const e = document.createElement(tag); e.textContent = texto; return e; }
 function boton(texto, fn) { const b = n('button', texto); b.type = 'button'; b.className = 'boton-volver'; b.onclick = fn; return b; }
 function mensaje(texto) { $('calMensaje').textContent = texto; $('calMensaje').hidden = !texto; }
-export function puedeSalirCalendario() { return !ocupado && (!editor || confirm('¿Salir sin guardar la actividad?')); }
+// «ocupado» solo evita tocar los controles; lo que impide salir es una escritura en curso, no una consulta.
+async function escribir(fn) { const turno = escritura = {}; try { return await fn(); } finally { if (escritura === turno) escritura = null; } }
+export function puedeSalirCalendario() { return !escritura && (!editor || confirm('¿Salir sin guardar la actividad?')); }
 export function reiniciarCalendario() {
-  revision++; perfil = null; lista = []; editor = null; ocupado = false; opciones = { unidades: [], clases: [] };
+  revision++; perfil = null; lista = []; editor = null; ocupado = false; escritura = null; opciones = { unidades: [], clases: [] };
   $('calDialogo').close(); $('calAgenda').replaceChildren(); $('calDias').replaceChildren();
 }
 function bloquear(valor) {
@@ -91,20 +93,22 @@ function pintar() {
     card.append(datos, acciones); $('calAgenda').append(card);
   }
 }
+// Devuelve false si la pantalla se abandonó o se volvió a consultar mientras respondía la red.
 async function cargar() {
   const actual = ++revision; bloquear(true); mensaje('');
   const base = fechaLocal(`${mes}-01`), fin = iso(new Date(base.getFullYear(), base.getMonth() + 1, 0));
   try {
     const [datos, catalogos] = await Promise.all([listarActividades(`${mes}-01`, fin), admin() ? obtenerOpcionesIntegrante() : Promise.resolve(opciones)]);
-    if (actual !== revision) return; lista = datos; opciones = catalogos; pintar(); mensaje('');
+    if (actual !== revision) return false; lista = datos; opciones = catalogos; pintar(); mensaje('');
   } catch (e) { if (actual === revision) mensaje(mensajeError(e, 'No se pudo cargar el calendario.')); }
   finally { if (actual === revision) bloquear(false); }
+  return actual === revision;
 }
 // destino: 'nueva' abre el formulario; una fecha muestra ese día.
 export async function abrirCalendario(cuenta, destino = null) {
   perfil = cuenta; dia = /^\d{4}-\d{2}-\d{2}$/.test(destino || '') && iso(fechaLocal(destino)) === destino ? destino : fechaHoy();
   mes = dia.slice(0, 7); $('calNueva').hidden = !admin();
-  await cargar(); if (destino === 'nueva' && admin()) abrirEditor();
+  if (await cargar() && destino === 'nueva' && admin()) abrirEditor();
 }
 function destinos(valor = '') {
   const unidad = $('calDestinoTipo').value === 'unidad';
@@ -143,8 +147,8 @@ async function comprobarPeriodo() {
 }
 async function mutar(operacion, error) {
   const actual = revision; bloquear(true);
-  try { await operacion(); if (actual !== revision) return; await cargar(); }
-  catch (e) { if (actual !== revision) return; if (esConflicto(e)) await cargar(); mensaje(mensajeError(e, error)); }
+  try { await escribir(operacion); if (actual !== revision) return; await cargar(); }
+  catch (e) { if (actual !== revision) return; if (esConflicto(e) && !await cargar()) return; mensaje(mensajeError(e, error)); }
   finally { if (actual === revision) bloquear(false); }
 }
 async function cancelar(a) {
@@ -167,7 +171,7 @@ $('calForm').onsubmit = async e => {
     destinatario_clase: tipo === 'parcial' && $('calDestinoTipo').value === 'clase' ? $('calDestino').value : null };
   bloquear(true); $('calError').textContent = '';
   try {
-    await guardarActividad(actividad);
+    await escribir(() => guardarActividad(actividad));
     if (actual !== revision) return; editor = null; $('calDialogo').close(); mes = fecha.slice(0, 7); dia = fecha; await cargar();
   } catch (e) { if (actual === revision) $('calError').textContent = mensajeError(e, 'No se pudo guardar. Inténtalo de nuevo.'); }
   finally { if (actual === revision) bloquear(false); }
@@ -180,4 +184,4 @@ $('calNueva').onclick = () => abrirEditor(); $('calDia').onchange = $('calTipo')
 $('calCerrar').onclick = () => { editor = null; $('calDialogo').close(); };
 $('calDialogo').addEventListener('cancel', e => { if (ocupado) e.preventDefault(); else editor = null; });
 alVolver(() => { if (perfil && !vista.hidden && !ocupado && !editor && !hayDialogo()) return cargar(); });
-window.addEventListener('beforeunload', e => { if (editor || ocupado) { e.preventDefault(); e.returnValue = ''; } });
+window.addEventListener('beforeunload', e => { if (editor || escritura) { e.preventDefault(); e.returnValue = ''; } });

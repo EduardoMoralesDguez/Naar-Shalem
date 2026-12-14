@@ -35,7 +35,7 @@ vista.innerHTML = `
  <label>Nota / motivo<input id="cuNota" maxlength="500"></label>
  <p id="cuError" role="alert"></p><div class="acciones"><button id="cuCancelar" type="button" class="boton-volver">Cancelar</button><button class="boton-principal">Guardar</button></div></form></dialog>`;
 $('aplicacion').append(vista);
-let cuenta, perfil, local, revision = 0, ocupado = false, guardando = false, editando = null;
+let cuenta, perfil, local, revision = 0, ocupado = false, guardando = false, enviando = false, editando = null;
 const marcados = new Set();
 let seleccionPeriodo = '', seleccionUnidad = '';
 let pestaña = 'cobro', historialVista = 'unidad', historialUsuario = null;
@@ -53,9 +53,10 @@ function opciones(select, rows, value, label) {
   const anterior = select.value; select.replaceChildren(...rows.map(r => { const o = nodo('option', label(r)); o.value = value(r); return o; }));
   if (rows.some(r => value(r) === anterior)) select.value = anterior;
 }
-export function puedeSalirCuotas() { return !ocupado && !guardando && ((!marcados.size && !editando) || confirm('¿Salir sin guardar los cambios?')); }
+// «ocupado» incluye consultas, que se descartan al salir; solo un envío o un guardado lo impide.
+export function puedeSalirCuotas() { return !enviando && !guardando && ((!marcados.size && !editando) || confirm('¿Salir sin guardar los cambios?')); }
 export function reiniciarCuotas() {
-  revision++; cuenta = null; perfil = null; local = null; marcados.clear(); editando = null; ocupado = false; guardando = false;
+  revision++; cuenta = null; perfil = null; local = null; marcados.clear(); editando = null; ocupado = false; guardando = false; enviando = false;
   pestaña = 'cobro'; historialVista = 'unidad'; historialUsuario = null;
   $('cuBuscar').value = ''; $('cuDialogo').close(); $('cuFormulario').reset();
   for (const id of ['cuLista', 'cuHistorial', 'cuCola', 'cuBitacora', 'cuPeriodo', 'cuUnidad', 'cuHistUnidad', 'cuMatriz', 'cuIntegrantes', 'cuHistNombre', 'cuMiUnidad', 'cuEstado', 'cuOpciones', 'cuTitulo', 'cuAyuda', 'cuError', 'cuVacio']) $(id).replaceChildren();
@@ -242,11 +243,11 @@ async function resolver(cobro, accion) {
   if (ocupado) return;
   if (!navigator.onLine) return mensaje('Necesitas conexión para revisar este cobro.');
   if (accion === 'descartar' && !confirm(`¿Descartar el cobro de ${cobro.nombre}? No se registrará el dinero.`)) return;
-  const rev = revision; ocupado = true; $('cuRevisionLista').querySelectorAll('button').forEach(b => { b.disabled = true; });
+  const rev = revision; ocupado = enviando = true; $('cuRevisionLista').querySelectorAll('button').forEach(b => { b.disabled = true; });
   let texto = accion === 'aplicar' ? 'Pago registrado.' : 'Cobro descartado.';
   try { await resolverCobro(cobro.id, accion); }
   catch (error) { texto = mensajeError(error, 'No se pudo resolver el cobro.'); }
-  finally { if (rev === revision) ocupado = false; }
+  finally { if (rev === revision) ocupado = enviando = false; }
   if (rev !== revision) return;
   try { await cargar(); } catch { $('cuRevisionLista').querySelectorAll('button').forEach(b => { b.disabled = false; }); }
   if (rev === revision) mensaje(texto);
@@ -274,6 +275,8 @@ async function sincronizar() {
   try {
     await verificarCuenta(id);
     const d = await localCuotas(id);
+    if (rev !== revision) return;
+    enviando = d.cola.some(o => !o.revisar);
     const bloqueados = new Set();
     for (const o of d.cola) {
       if (rev !== revision) return;
@@ -292,11 +295,13 @@ async function sincronizar() {
         if (!revisar || o.accion === 'cerrar') break;
       }
     }
+    if (rev !== revision) return;
+    enviando = false;
     await cargar();
     if (rev === revision) mensaje(local.cola.length ? 'Hay movimientos por enviar.' : '');
     return rev === revision;
-  } catch (e) { if (rev === revision) { local = await localCuotas(id); mensaje(mensajeError(e, 'Los movimientos siguen guardados en este dispositivo.')); } }
-  finally { if (rev === revision) { ocupado = false; pintar(); } }
+  } catch (e) { if (rev === revision) { const actual = await localCuotas(id); if (rev !== revision) return; local = actual; mensaje(mensajeError(e, 'Los movimientos siguen guardados en este dispositivo.')); } }
+  finally { if (rev === revision) { ocupado = enviando = false; pintar(); } }
 }
 async function guardar(accion, datos) {
   if (local?.cola.some(o => o.accion === 'cerrar')) throw new Error('Hay un cierre por enviar. Espera a que termine.');

@@ -245,6 +245,8 @@ async function renderRuta(forzar = false) {
   actualizarPanel(ruta);
 
   const actual = ++vistaRevision;
+  // «hashchange» llega después de cambiar la dirección: no se reescribe un destino que aún no se atiende.
+  const mismaDireccion = () => location.hash === `#${ruta}`;
 
   reiniciarCuotas();
   reiniciarCalendario();
@@ -262,6 +264,7 @@ async function renderRuta(forzar = false) {
       const desvio = desvioPorCiclo(ruta, await obtenerEstadoCiclo().catch(() => null), admin());
       if (actual !== vistaRevision || !perfil) return;
       if (desvio) {
+        if (!mismaDireccion()) return;
         history.replaceState(null, '', `#${desvio.ruta}`);
         await renderRuta(true);
         if (rutaActual === desvio.ruta && perfil) aviso(desvio.texto);
@@ -279,7 +282,7 @@ async function renderRuta(forzar = false) {
     } else if (ruta.startsWith('periodos')) {
       await abrirCompetencia(perfil,'cortes',sesion.user.id,ruta.split('/')[1]||null);
       // El formulario ya se abrió: volver a esta pantalla no debe ofrecerlo otra vez.
-      if (actual === vistaRevision) { rutaActual = 'periodos'; history.replaceState(null, '', '#periodos'); }
+      if (actual === vistaRevision) { rutaActual = 'periodos'; if (mismaDireccion()) history.replaceState(null, '', '#periodos'); }
     } else if (ruta.startsWith('administracion') && !ruta.startsWith('administracion/asignaciones')) {
       await abrirCompetencia(perfil, ruta.split('/')[1] || 'criterios', sesion.user.id);
     } else if (ruta.startsWith('competencia')) {

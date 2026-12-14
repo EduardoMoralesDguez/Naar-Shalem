@@ -67,10 +67,10 @@ const mocks={'/js/services/asistencias.js':attendance,'/js/lib/supabase.js':lib,
 
 const calendarMock=`
 const f=window.fixture;f.actividades=[];
-export async function listarActividades(desde,hasta){return f.actividades.filter(a=>!a.eliminado&&a.fecha<=hasta&&(a.fecha_fin||a.fecha)>=desde).map(a=>({...a,cobro_compartido:false}));}
-export async function guardarActividad(a){if(f.users[f.actor].rol!=='directiva')throw new Error('No autorizado');const prev=f.actividades.find(x=>x.id===a.id);if(prev){Object.assign(prev,a,{version:prev.version+1});const m=f.meetings.find(m=>m.id===a.id);if(m)Object.assign(m,a);}else{const row={...a,version:1,estado:'borrador'};f.actividades.push(row);if(a.tipo==='regular'){const m=structuredClone(f.meeting);Object.assign(m,row);f.meetings.push(m);}}return a.id;}
+export async function listarActividades(desde,hasta){f.lecturas=(f.lecturas||0)+1;await f.esperaLectura;return f.actividades.filter(a=>!a.eliminado&&a.fecha<=hasta&&(a.fecha_fin||a.fecha)>=desde).map(a=>({...a,cobro_compartido:false}));}
+export async function guardarActividad(a){f.escrituras=(f.escrituras||0)+1;await f.esperaEscritura;if(f.users[f.actor].rol!=='directiva')throw new Error('No autorizado');const prev=f.actividades.find(x=>x.id===a.id);if(prev){Object.assign(prev,a,{version:prev.version+1});const m=f.meetings.find(m=>m.id===a.id);if(m)Object.assign(m,a);}else{const row={...a,version:1,estado:'borrador'};f.actividades.push(row);if(a.tipo==='regular'){const m=structuredClone(f.meeting);Object.assign(m,row);f.meetings.push(m);}}return a.id;}
 export async function cancelarActividad(a,motivo){f.actividades.find(x=>x.id===a.id).estado='anulada';const m=f.meetings.find(x=>x.id===a.id);if(m)m.estado='anulada';}
-export async function eliminarActividad(a){f.actividades.find(x=>x.id===a.id).eliminado=true;}
+export async function eliminarActividad(a){f.escrituras=(f.escrituras||0)+1;await f.esperaEscritura;f.actividades.find(x=>x.id===a.id).eliminado=true;}
 
 `;
 mocks['/js/services/calendario.js']=calendarMock;
@@ -178,6 +178,27 @@ await waitFor("!document.getElementById('vistaCalendario').hidden&&!document.get
 assert.equal(await evaluate("document.querySelector('.cal-dia[aria-pressed=true]').dataset.fecha===fixture.destino"),true);
 await evaluate("location.hash='integrantes'");await waitFor("location.hash==='#consultar'&&!document.getElementById('directorio').hidden");assert.equal(await evaluate("document.getElementById('directorioRegistrar').hidden"),false);
 await evaluate("location.hash='calendario'");await waitFor("!document.getElementById('vistaCalendario').hidden&&!document.getElementById('calNueva').disabled");
+// Una consulta en curso no impide salir; una escritura sí.
+const retener=tipo=>evaluate(`{fixture.${tipo}=new Promise(r=>{fixture.soltar=r;});fixture.lecturas=fixture.escrituras=0;null}`);
+const soltar=tipo=>evaluate(`{fixture.${tipo}=null;fixture.soltar();new Promise(r=>setTimeout(r,150))}`);
+const alDirectorio=async caso=>{await evaluate("location.hash='consultar'");await waitFor("!document.getElementById('directorio').hidden");await soltar('esperaLectura');assert.deepEqual(await evaluate("[location.hash,document.getElementById('vistaCalendario').hidden,!!document.querySelector('dialog[open]')]"),['#consultar',true,false],caso);};
+const retenido=async()=>{await evaluate("location.hash='inicio'");await waitFor("location.hash==='#calendario'");await evaluate('new Promise(r=>setTimeout(r,100))');assert.deepEqual(await evaluate("[location.hash,document.getElementById('inicio').hidden,document.getElementById('vistaCalendario').hidden]"),['#calendario',true,false]);};
+// Al confirmarse la escritura se retiene la recarga: desde ahí ya se puede salir.
+const confirmar=()=>evaluate("{const guardar=fixture.soltar;fixture.esperaEscritura=null;fixture.lecturas=0;fixture.esperaLectura=new Promise(r=>{fixture.soltar=r;});guardar();}");
+const listo="!document.getElementById('vistaCalendario').hidden&&!document.getElementById('calNueva').disabled";
+for(const ruta of ['calendario','calendario/nueva']){
+ await evaluate("location.hash='inicio'");await waitFor("!document.getElementById('inicio').hidden");
+ await retener('esperaLectura');await evaluate(`location.hash='${ruta}'`);await waitFor("fixture.lecturas>0&&document.getElementById('calNueva').disabled&&!document.getElementById('vistaCalendario').hidden");
+ await alDirectorio(ruta);
+}
+await evaluate("location.hash='calendario'");await waitFor(listo);
+await retener('esperaEscritura');await evaluate("document.getElementById('calNueva').click();document.getElementById('calNombre').value='Retenida';document.getElementById('calForm').requestSubmit()");await waitFor('fixture.escrituras===1');
+await retenido();assert.equal(await evaluate("document.getElementById('calDialogo').open"),true);
+await confirmar();await waitFor("fixture.lecturas>0&&fixture.actividades.some(a=>a.nombre==='Retenida')");await alDirectorio('recarga tras guardar');
+await evaluate("location.hash='calendario'");await waitFor(listo);
+await retener('esperaEscritura');await evaluate("[...document.querySelectorAll('#calAgenda article')].find(e=>e.textContent.includes('Retenida')).querySelector('.cal-eliminar').click()");await waitFor('fixture.escrituras===1');
+await retenido();await confirmar();await waitFor("fixture.lecturas>0&&fixture.actividades.find(a=>a.nombre==='Retenida').eliminado");await alDirectorio('recarga tras eliminar');
+await evaluate("location.hash='calendario'");await waitFor(listo);
 await evaluate('fixture.emit(1)');await waitFor("!document.getElementById('vistaCalendario').hidden&&document.getElementById('calNueva').hidden");
 assert.equal(await evaluate("document.querySelectorAll('#calAgenda button').length"),0);
 await evaluate("location.hash='administracion/cuotas-x'");await waitFor("!document.getElementById('inicio').hidden");

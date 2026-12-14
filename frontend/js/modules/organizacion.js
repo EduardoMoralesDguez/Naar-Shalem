@@ -15,7 +15,7 @@ vista.innerHTML=`<header class="vista-cabecera"><h1>Organización</h1><label id=
 <section id="orgAsignaciones" hidden><div class="barra-seccion filtros"><label class="crece">Buscar<input id="orgBuscar" type="search" placeholder="Nombre del integrante"></label><label>Mostrar<select id="orgFiltro"><option value="">Todos</option><option value="sin-unidad">Sin unidad</option><option value="sin-inscripcion">Sin inscripción</option></select></label></div><div id="orgMiembrosTabla" class="tabla-caja"><table><thead><tr><th>Integrante</th><th>Cargo</th><th>Unidad</th><th>Clase</th><th>Inscripción</th><th><span class="sr-only">Acciones</span></th></tr></thead><tbody id="orgMiembros"></tbody></table></div><div id="orgMiembrosVacio"></div></section>
 <dialog id="orgDialogo"><form id="orgForm"><h2 id="orgTitulo"></h2><fieldset id="orgCampos"></fieldset><p id="orgError" role="alert"></p><div class="acciones"><button type="button" id="orgCancelar" class="boton-volver">Cancelar</button><button class="boton-principal">Guardar</button></div></form></dialog>`;
 $('aplicacion').append(vista);
-let panel,perfil,revision=0,ocupado=false,editando=null,sucio=false,tab='unidades',unidadSeleccionada=null,claseSeleccionada=null,alCambiar,recordada=null;
+let panel,perfil,revision=0,ocupado=false,escritura=null,editando=null,sucio=false,tab='unidades',unidadSeleccionada=null,claseSeleccionada=null,alCambiar,recordada=null;
 const admin=()=>panel?.rol==='directiva';
 const puedeAdministrar=()=>admin()&&panel?.vigente;
 const cuantos=n=>n===0?'Sin integrantes':`${n} ${n===1?'integrante':'integrantes'}`;
@@ -23,14 +23,17 @@ const crear=(tag,texto)=>{const e=document.createElement(tag);e.textContent=text
 const btn=(texto,fn)=>{const e=crear('button',texto);e.type='button';e.className='boton-volver';e.onclick=fn;return e;};
 function mensaje(t){$('orgMensaje').textContent=t;}
 function bloquear(v){ocupado=v;vista.querySelectorAll('button,select,input,textarea').forEach(e=>e.disabled=v);}
-export function puedeSalirOrganizacion(){return !ocupado&&(!sucio||confirm('¿Salir sin guardar los cambios?'));}
-export function reiniciarOrganizacion(){if(unidadSeleccionada||claseSeleccionada)recordada={tab,unidadSeleccionada,claseSeleccionada};revision++;panel=null;perfil=null;editando=null;sucio=false;ocupado=false;tab='unidades';unidadSeleccionada=null;claseSeleccionada=null;$('orgClasePerfil').replaceChildren();$('orgUnidadPerfil').replaceChildren();$('orgDialogo').close();for(const id of ['orgUnidadLista','orgClaseLista','orgMiembros','orgCampos','orgMensaje','orgCiclo'])$(id).replaceChildren();}
-async function cargar(ciclo=null){const rev=++revision;bloquear(true);try{const p=await obtenerOrganizacion(ciclo);if(rev!==revision)return;panel=p;pintar();mensaje(!panel.id_ciclo?'Aún no hay un ciclo abierto.':panel.vigente?'':'Ciclo anterior: solo consulta.');}catch(e){if(rev===revision)mensaje(mensajeError(e,'No se pudo cargar esta pantalla.'));}finally{if(rev===revision)bloquear(false);}}
+// «ocupado» solo evita tocar los controles; lo que impide salir es una escritura en curso, no una consulta.
+async function escribir(fn){const turno=escritura={};try{return await fn();}finally{if(escritura===turno)escritura=null;}}
+export function puedeSalirOrganizacion(){return !escritura&&(!sucio||confirm('¿Salir sin guardar los cambios?'));}
+export function reiniciarOrganizacion(){if(unidadSeleccionada||claseSeleccionada)recordada={tab,unidadSeleccionada,claseSeleccionada};revision++;panel=null;perfil=null;editando=null;sucio=false;ocupado=false;escritura=null;tab='unidades';unidadSeleccionada=null;claseSeleccionada=null;$('orgClasePerfil').replaceChildren();$('orgUnidadPerfil').replaceChildren();$('orgDialogo').close();for(const id of ['orgUnidadLista','orgClaseLista','orgMiembros','orgCampos','orgMensaje','orgCiclo'])$(id).replaceChildren();}
+// Devuelve false si la pantalla se abandonó o se volvió a consultar mientras respondía la red.
+async function cargar(ciclo=null){const rev=++revision;bloquear(true);try{const p=await obtenerOrganizacion(ciclo);if(rev!==revision)return false;panel=p;pintar();mensaje(!panel.id_ciclo?'Aún no hay un ciclo abierto.':panel.vigente?'':'Ciclo anterior: solo consulta.');}catch(e){if(rev===revision)mensaje(mensajeError(e,'No se pudo cargar esta pantalla.'));}finally{if(rev===revision)bloquear(false);}return rev===revision;}
 // Al volver a la aplicación se consulta en segundo plano, sin bloquear ni perder lo elegido.
 const libre=()=>panel&&!vista.hidden&&!ocupado&&!editando&&!hayDialogo();
 alVolver(async()=>{if(!libre())return;const rev=revision;try{const p=await obtenerOrganizacion(panel.id_ciclo);if(rev!==revision||!libre())return;panel=p;pintar();}catch{/* Se conserva lo que ya está en pantalla. */}});
 // filtro: 'sin-unidad' o el integrante que se va a asignar. regresando: vuelve a la unidad o clase desde la que se abrió un perfil.
-export async function abrirOrganizacion(p,callback,seccion='unidades',filtro=null,regresando=false){perfil=p;const administrativa=p.rol==='directiva'&&seccion==='asignaciones';tab=administrativa?seccion:'unidades';if(regresando&&recordada&&!administrativa)({tab,unidadSeleccionada,claseSeleccionada}=recordada);recordada=null;vista.querySelector('h1').textContent=administrativa?'Administración':'Organización';$('orgAdminNav').hidden=!administrativa;$('orgAdminNav').innerHTML=administrativa?navegacionAdministracion(tab):'';vista.querySelector('.org-tabs').hidden=administrativa;alCambiar=callback;$('orgBuscar').value='';const filtroLista=['sin-unidad','sin-inscripcion'].includes(filtro);$('orgFiltro').value=filtroLista?filtro:'';await cargar();
+export async function abrirOrganizacion(p,callback,seccion='unidades',filtro=null,regresando=false){perfil=p;const administrativa=p.rol==='directiva'&&seccion==='asignaciones';tab=administrativa?seccion:'unidades';if(regresando&&recordada&&!administrativa)({tab,unidadSeleccionada,claseSeleccionada}=recordada);recordada=null;vista.querySelector('h1').textContent=administrativa?'Administración':'Organización';$('orgAdminNav').hidden=!administrativa;$('orgAdminNav').innerHTML=administrativa?navegacionAdministracion(tab):'';vista.querySelector('.org-tabs').hidden=administrativa;alCambiar=callback;$('orgBuscar').value='';const filtroLista=['sin-unidad','sin-inscripcion'].includes(filtro);$('orgFiltro').value=filtroLista?filtro:'';if(!await cargar())return;
  if(filtro&&!filtroLista&&panel){$('orgBuscar').value=(panel.catalogo_integrantes||panel.integrantes).find(u=>u.id_usuario===filtro)?.nombre||'';pintarMiembros();}}
 function pestañas(){for(const t of ['unidades','clases','asignaciones']){const b=vista.querySelector(`[data-tab="${t}"]`);if(b)b.setAttribute('aria-pressed',String(tab===t));$(`org${t[0].toUpperCase()+t.slice(1)}`).hidden=tab!==t;}}
 function pintar(){
@@ -134,8 +137,8 @@ function editar(tipo,g={}){
  }
  $('orgDialogo').showModal();$('orgCampos').querySelector('input,select,textarea')?.focus();
 }
-async function ejecutar(accion,datos){await guardarOrganizacion(accion,{id_ciclo:panel.id_ciclo,...datos});await alCambiar?.();}
-async function cambiarEstado(tipo,g){if(!confirm(`¿${g.es_activa?'Desactivar':'Reactivar'} ${g.nombre}?`))return;bloquear(true);try{await ejecutar(`estado_${tipo}`,{id:g[tipo==='unidad'?'id_unidad':'id_clase'],version:g.version,activo:!g.es_activa});await cargar(panel.id_ciclo);}catch(e){if(esConflicto(e))await cargar(panel.id_ciclo);mensaje(mensajeError(e));}finally{bloquear(false);}}
+async function ejecutar(accion,datos){await escribir(()=>guardarOrganizacion(accion,{id_ciclo:panel.id_ciclo,...datos}));sucio=false;await alCambiar?.();}
+async function cambiarEstado(tipo,g){if(!confirm(`¿${g.es_activa?'Desactivar':'Reactivar'} ${g.nombre}?`))return;const rev=revision;bloquear(true);try{await ejecutar(`estado_${tipo}`,{id:g[tipo==='unidad'?'id_unidad':'id_clase'],version:g.version,activo:!g.es_activa});if(rev===revision)await cargar(panel.id_ciclo);}catch(e){if(rev!==revision||esConflicto(e)&&!await cargar(panel.id_ciclo))return;mensaje(mensajeError(e));}finally{if(rev===revision)bloquear(false);}}
 $('orgForm').oninput=()=>{sucio=true;};
 $('orgForm').onsubmit=async e=>{e.preventDefault();if(ocupado||!editando)return;const rev=revision,{tipo,g}=editando,fd=new FormData(e.target);bloquear(true);
  try{

@@ -71,9 +71,9 @@ const mocks={'/js/services/ciclo.js':`export function invalidarCiclo(){}export a
 mocks['/js/services/organizacion.js']=`
 const f=window.fixture;
 function init(){return f.org ||= {id_ciclo:'ciclo',vigente:true,ciclos:[{id_ciclo:'ciclo',anio:2026,es_activo:true}],unidades:[{id_unidad:'u',nombre:'Jaspe',lema:'Firmes',porra:'Jaspe',asistencia:{total:3,asistencias:1,justificados:1,faltas:1,porcentaje:67},es_activa:true,version:1}],clases:[{id_clase:'c',nombre:'Amigo',es_activa:true,version:1}],integrantes:f.users.map(u=>({id_usuario:u.id_usuario,nombre:u.nombres+' '+u.apellido,rol:u.rol,activo:true,version:1,id_unidad:u.rol==='directiva'?null:'u',id_clase:'c'}))};}
-export async function obtenerOrganizacion(ciclo){const d=structuredClone(init()),a=f.users[f.actor];d.rol=a.rol;d.catalogo_integrantes=d.integrantes.map(u=>({...u,inscrito:u.activo,activo_club:true,fecha_incorporacion:'2026-01-01'}));if(f.sinCiclo){d.id_ciclo=null;d.ciclos=[];d.vigente=false;d.unidades=[];d.integrantes=[];d.catalogo_integrantes.forEach(u=>u.inscrito=false);}d.unidades.forEach(u=>u.editable=a.rol==='directiva'||['capitan','consejero','subcapitan'].includes(a.rol));return d;}
+export async function obtenerOrganizacion(ciclo){f.lecturas=(f.lecturas||0)+1;await f.esperaLectura;const d=structuredClone(init()),a=f.users[f.actor];d.rol=a.rol;d.catalogo_integrantes=d.integrantes.map(u=>({...u,inscrito:u.activo,activo_club:true,fecha_incorporacion:'2026-01-01'}));if(f.sinCiclo){d.id_ciclo=null;d.ciclos=[];d.vigente=false;d.unidades=[];d.integrantes=[];d.catalogo_integrantes.forEach(u=>u.inscrito=false);}d.unidades.forEach(u=>u.editable=a.rol==='directiva'||['capitan','consejero','subcapitan'].includes(a.rol));return d;}
 export async function subirFotoUnidad(id,file){f.fotoSubida=file.name;return id+'/foto.webp';}
-export async function guardarOrganizacion(a,d){const p=init();f.ultimaOperacion={a,d};if(f.conflicto){f.conflicto=false;throw new Error('El registro cambió. Actualiza.');}
+export async function guardarOrganizacion(a,d){f.escrituras=(f.escrituras||0)+1;await f.esperaEscritura;const p=init();f.ultimaOperacion={a,d};if(f.conflicto){f.conflicto=false;throw new Error('El registro cambió. Actualiza.');}
 if(a==='inscribir'){Object.assign(p.integrantes.find(u=>u.id_usuario===d.id),{activo:true,rol:d.rol,id_unidad:d.unidad||null,id_clase:d.clase||null,fecha_incorporacion:d.fecha});}
 else if(a==='baja'){p.integrantes.find(u=>u.id_usuario===d.id).activo=false;}
 else if(a==='asignar'){Object.assign(p.integrantes.find(u=>u.id_usuario===d.id),{rol:d.rol,id_unidad:d.unidad,id_clase:d.clase});}
@@ -189,6 +189,27 @@ await evaluate("location.hash='perfil/'+fixture.sinUnidad.id_usuario");await wai
 assert.equal(await evaluate("document.getElementById('volverPerfil').getAttribute('href')"),'#administracion/asignaciones/sin-unidad');
 await evaluate("document.getElementById('asignarCicloPerfil').click()");await waitFor("!document.getElementById('orgAsignaciones').hidden&&document.getElementById('orgBuscar').value!==''");
 assert.equal(await evaluate("document.querySelector('#orgMiembros th').textContent"),await evaluate("fixture.sinUnidad.nombre"));
+// Una consulta en curso no impide salir; una escritura sí.
+const retener=tipo=>evaluate(`{fixture.${tipo}=new Promise(r=>{fixture.soltar=r;});fixture.lecturas=fixture.escrituras=0;null}`);
+const soltar=tipo=>evaluate(`{fixture.${tipo}=null;fixture.soltar();new Promise(r=>setTimeout(r,150))}`);
+const alDirectorio=async caso=>{await evaluate("location.hash='consultar'");await waitFor("!document.getElementById('directorio').hidden");await soltar('esperaLectura');assert.deepEqual(await evaluate("[location.hash,document.getElementById('vistaOrganizacion').hidden,!!document.querySelector('dialog[open]')]"),['#consultar',true,false],caso);};
+const retenido=async()=>{await evaluate("location.hash='inicio'");await waitFor("location.hash==='#organizacion'");await evaluate('new Promise(r=>setTimeout(r,100))');assert.deepEqual(await evaluate("[location.hash,document.getElementById('inicio').hidden,document.getElementById('vistaOrganizacion').hidden]"),['#organizacion',true,false]);};
+// Al confirmarse la escritura se retiene la recarga: desde ahí ya se puede salir.
+const confirmar=()=>evaluate("{const guardar=fixture.soltar;fixture.esperaEscritura=null;fixture.lecturas=0;fixture.esperaLectura=new Promise(r=>{fixture.soltar=r;});guardar();}");
+const listo="!document.getElementById('orgUnidades').hidden&&!document.getElementById('orgNuevaClase').disabled";
+for(const ruta of ['organizacion','administracion/asignaciones','administracion/asignaciones/sin-unidad']){
+ await evaluate("location.hash='inicio'");await waitFor("!document.getElementById('inicio').hidden");
+ await retener('esperaLectura');await evaluate(`location.hash='${ruta}'`);await waitFor("fixture.lecturas>0&&document.getElementById('orgNuevaClase').disabled&&!document.getElementById('vistaOrganizacion').hidden");
+ await alDirectorio(ruta);
+}
+await evaluate("location.hash='organizacion'");await waitFor(listo);
+await retener('esperaEscritura');await evaluate("document.getElementById('orgNuevaUnidad').click();document.querySelector('#orgCampos [name=nombre]').value='Retenida';document.getElementById('orgForm').dispatchEvent(new Event('input'));document.getElementById('orgForm').requestSubmit()");await waitFor('fixture.escrituras===1');
+await retenido();assert.equal(await evaluate("document.getElementById('orgDialogo').open"),true);
+await confirmar();await waitFor("fixture.lecturas>0&&fixture.org.unidades.some(u=>u.nombre==='Retenida')");await alDirectorio('recarga tras guardar');
+await evaluate("location.hash='organizacion'");await waitFor(listo);
+await evaluate("[...document.querySelectorAll('#orgUnidadLista button')].find(b=>b.textContent.includes('Retenida')).click()");
+await retener('esperaEscritura');await evaluate("[...document.querySelectorAll('#orgUnidadPerfil button')].find(b=>b.textContent==='Desactivar').click()");await waitFor('fixture.escrituras===1');
+await retenido();await confirmar();await waitFor("fixture.lecturas>0&&fixture.org.unidades.find(u=>u.nombre==='Retenida').es_activa===false");await alDirectorio('recarga tras desactivar');
 await evaluate("fixture.sinCiclo=true");
 await evaluate("location.hash='registrar'");await waitFor("!document.getElementById('adminGuardar').disabled");
 assert.equal(await evaluate("document.querySelector('[name=id_unidad]').closest('label').hidden"),true);
