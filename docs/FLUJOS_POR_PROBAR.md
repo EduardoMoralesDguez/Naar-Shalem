@@ -4,7 +4,7 @@ Lista para probar la página real, en orden. Marca `[x]` si salió bien o anota 
 
 ## Antes de empezar
 
-- [ ] Migraciones 040 a 045 ejecutadas en Supabase y, después, la página publicada.
+- [ ] Migraciones 040 a 046 ejecutadas en Supabase y, después, la página publicada.
 - [ ] Cuatro cuentas de prueba: Directiva, consejero, capitán y conquistador. Cada una con correo distinto.
 - [ ] El capitán y el conquistador en la **misma unidad**, y un integrante más en **otra unidad**.
 - [ ] Datos inventados, sobre todo en salud. No usar los de un menor real.
@@ -89,7 +89,7 @@ Cerrar antes de tiempo recorta la fecha final a hoy. Se hace con un periodo de p
 - [ ] **9.2** Recorrer todo el menú: nada se sale de la pantalla.
 - [ ] **9.3** Después de publicar una versión aparece el aviso y «Actualizar ahora» funciona.
 
-## 10. En espera del correo del club
+## 10. Correo del club
 
 - [ ] **10.1** Invitar a alguien: llega el correo y puede crear su contraseña.
 - [ ] **10.2** «Olvidé mi contraseña»: llega el correo y la nueva contraseña funciona.
@@ -117,8 +117,22 @@ Cerrar antes de tiempo recorta la fecha final a hoy. Se hace con un periodo de p
 - [ ] **13.3** El conquistador que no lleva la especialidad ve el del club, pero no el de alumnos.
 - [ ] **13.4** Quitar un material: desaparece de la página y sigue en Drive.
 
+## 14. Clases: cuadernillo
+
+Antes: en Administración → Asignaciones, poner la misma clase al consejero y al conquistador, y otra clase a un integrante más.
+
+- [ ] **14.1** Consejero: «Clases» abre directo su clase. Pegar una lista numerada de requisitos: se separan bien y sin los números.
+- [ ] **14.2** Agregar otra sección. Cambiar el texto de un requisito, su orden y quitar uno.
+- [ ] **14.3** Marcar un requisito a varios alumnos a la vez.
+- [ ] **14.4** En «Alumnos», marcar varios requisitos a uno solo. La barra avanza.
+- [ ] **14.5** Desmarcar uno: pide confirmación y queda en «Historial de cambios».
+- [ ] **14.6** Conquistador: ve sus cumplidos con fecha y lo pendiente, sin botones. Su perfil muestra «x de y».
+- [ ] **14.7** Conquistador: en el perfil de un compañero no aparece su avance.
+- [ ] **14.8** Consejero: no ve el cuadernillo de otra clase. Directiva ve y edita todos.
+- [ ] **14.9** Cambiar de clase al consejero: deja de ver la anterior.
+
 ## Detalles por corregir
 
 | Flujo | Cuenta y aparato | Qué pasó | Qué esperabas | Estado |
 | --- | --- | --- | --- | --- |
-| 10.1 | Directiva, computadora | La invitación no se envía y el aviso sale en inglés | Que llegue el correo | Aviso corregido. Falta instalar la función `invitar-integrante` y configurar SMTP |
+| 10.1 | Directiva, computadora | La invitación no se envía y el aviso sale en inglés | Que llegue el correo | Aviso corregido y función instalada. Falta confirmar que el correo llega |

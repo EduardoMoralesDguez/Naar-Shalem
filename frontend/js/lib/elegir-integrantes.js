@@ -3,7 +3,7 @@ import {crearNodo as node} from './dom.js';
 export function elegirIntegrantes(usuarios,{marcados=[],bloqueados=new Map(),alCambiar=()=>{}}={}){
  const elegidos=new Set(marcados),caja=node('div');caja.className='elegir';
  const opciones=clave=>[...new Set(usuarios.map(u=>u[clave]).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'es'));
- const filtro=(titulo,clave)=>{const l=node('label',titulo),s=node('select');s.append(new Option('Todas',''),...opciones(clave).map(x=>new Option(x,x)));l.append(s);return [l,s];};
+ const filtro=(titulo,clave)=>{const l=node('label',titulo),s=node('select');s.append(new Option('Todas',''),...opciones(clave).map(x=>new Option(x,x)));l.append(s);l.hidden=opciones(clave).length<2;return [l,s];};
  const [lu,unidad]=filtro('Unidad','unidad'),[lc,clase]=filtro('Clase','clase');
  const lb=node('label','Buscar'),buscar=node('input');buscar.type='search';lb.append(buscar);
  const filtros=node('div');filtros.className='elegir-filtros';filtros.append(lu,lc,lb);

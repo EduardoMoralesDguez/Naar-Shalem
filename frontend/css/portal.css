@@ -124,7 +124,7 @@ body:has(#aplicacion:not([hidden])) .portal-contenido { margin-left:var(--menu);
 .tarjeta > dl { display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:16px; margin:0; padding:20px 22px; border:1px solid var(--linea); border-radius:var(--radio); background:#fff; }
 .tarjeta dt { color:var(--suave); font-size:.9rem; }
 .tarjeta dd { margin:2px 0 0; font-weight:600; overflow-wrap:anywhere; }
-.dashboard,.especialidades,.perfil-puntaje { padding:22px; border:1px solid var(--linea); border-radius:var(--radio); background:#fff; }
+.dashboard,.especialidades,.perfil-puntaje,.perfil-clase { padding:22px; border:1px solid var(--linea); border-radius:var(--radio); background:#fff; }
 .dashboard h3,.especialidades h3 { margin-bottom:16px; font-size:1.15rem; }
 .perfil-puntaje { display:flex; flex-wrap:wrap; align-items:baseline; gap:4px 14px; }
 .perfil-puntaje strong { font-size:1.3rem; color:var(--azul); }
@@ -166,6 +166,25 @@ body:has(#aplicacion:not([hidden])) .portal-contenido { margin-left:var(--menu);
 .es-historial { margin-top:16px; }
 .es-historial summary { min-height:32px; font-weight:600; cursor:pointer; }
 .es-historial li { padding:10px 0; border-top:1px solid var(--linea); overflow-wrap:anywhere; }
+.avance { display:grid; grid-template-columns:minmax(90px,1fr) auto; align-items:center; gap:12px; }
+.avance-texto { color:var(--suave); font-size:.92rem; font-weight:600; white-space:nowrap; }
+.avance-texto:only-child { grid-column:1/-1; font-weight:400; }
+.cabeza-avance { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:4px 14px; margin-bottom:10px; }
+.org-perfil-identidad .avance { max-width:420px; margin-top:10px; }
+.cla-color { display:grid; place-items:center; flex-shrink:0; width:52px; height:52px; border-radius:12px; background:var(--azul); color:#fff; }
+.cla-requisitos,.cla-alumnos { margin:0; padding:0; list-style:none; }
+.cla-requisitos li,.cla-alumnos li { display:flex; flex-wrap:wrap; align-items:center; gap:10px 16px; padding:12px 0; border-top:1px solid var(--linea); }
+.cla-alumnos li:first-child { border-top:0; }
+.cla-requisitos .es-texto { flex:1 1 220px; overflow-wrap:anywhere; }
+.cla-requisitos li[data-cumplido]::before { content:""; flex-shrink:0; width:22px; height:22px; border:2px solid var(--linea-campo); border-radius:50%; }
+.cla-requisitos li[data-cumplido=true]::before { content:"✓"; display:grid; place-items:center; border-color:var(--verde-texto); background:var(--verde-texto); color:#fff; font-size:.8rem; font-weight:700; }
+.cla-requisitos li[data-cumplido=true] small { color:var(--verde-texto); }
+.cla-acciones { display:flex; flex-wrap:wrap; gap:8px; }
+.cla-alumnos a { font-weight:600; color:var(--tinta); }
+.cla-alumnos .avance { flex:1 1 200px; max-width:320px; }
+.cla-cita { padding:10px 14px; border-radius:var(--radio-campo); background:var(--azul-suave); overflow-wrap:anywhere; }
+.cla-lista { max-height:min(46vh,420px); }
+.cla-lista h3 { position:sticky; top:0; padding:8px 14px; background:var(--azul-suave); font-size:.92rem; }
 .es-materiales { margin:0; padding:0; list-style:none; }
 .es-material { display:flex; flex-wrap:wrap; align-items:center; gap:10px 14px; padding:12px 0; border-top:1px solid var(--linea); }
 .es-material > .icono { color:var(--azul); }
@@ -512,7 +531,9 @@ dialog form .elegir-fila { min-height:56px; padding:8px 14px; border-bottom:1px 
   .inicio-actividad .insignia { display:none; }
   .perfil-cabecera { padding:18px; gap:14px; }
   .perfil-cabecera .perfil-avatar { width:68px; height:68px; font-size:1.3rem; }
-  .dashboard,.especialidades,.perfil-puntaje,.org-panel { padding:18px 16px; }
+  .dashboard,.especialidades,.perfil-puntaje,.perfil-clase,.org-panel { padding:18px 16px; }
+  .cla-acciones { gap:6px; }
+  .cla-acciones .boton-volver { padding-inline:11px; }
   #navegacionPerfil > * { min-height:42px; padding:8px 12px; font-size:.9rem; }
   .cal-semana,.cal-dias { gap:3px; }
   .cal-barra h2 { min-width:0; flex:1; font-size:1.05rem; }

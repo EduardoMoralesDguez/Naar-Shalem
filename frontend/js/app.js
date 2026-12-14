@@ -8,6 +8,7 @@ import {obtenerEstadoCiclo,invalidarCiclo} from './services/ciclo.js';
 import {desvioPorCiclo} from './lib/ciclo.js';
 import {actualizarResultados,limpiarResultados} from './modules/publicaciones.js';
 import { cargarInicio, mostrarPendientes } from './modules/inicio.js';
+import { reiniciarCuadernilloPerfil, cargarCuadernilloPerfil } from './modules/cuadernillo-perfil.js';
 import * as modulos from './lib/carga-modulos.js';
 import {actualizarPanel} from './lib/panel.js';
 import {pendientesPuntajes,iniciarCompetenciaLocal,actualizarCompetenciaCompleta} from './services/competencia-local.js';
@@ -96,6 +97,7 @@ const vistas = [
   'vistaCompetencia',
   'vistaSolicitudes',
   'vistaEspecialidades',
+  'vistaClases',
 ];
 
 let perfil = null;
@@ -128,6 +130,7 @@ function ocultarVistas() {
   vistas.forEach(id => { if($(id))$(id).hidden = true; });
   reiniciarProgreso();
   reiniciarEspecialidades();
+  reiniciarCuadernilloPerfil();
 }
 
 function limpiar() {
@@ -148,6 +151,7 @@ function limpiar() {
   reiniciarCompetencia();
   modulos.solicitudes.reiniciar();
   modulos.especialidades.reiniciar();
+  modulos.clases.reiniciar();
   reiniciarEditor();
   limpiarUsuarios();
   ocultarVistas();
@@ -219,7 +223,7 @@ async function renderRuta(forzar = false) {
       cambiandoEstado ||
       !puedeSalir() ||
 
-      !puedeSalirCuotas() || !puedeSalirCalendario() || !puedeSalirOrganizacion() || !puedeSalirCompetencia() || !modulos.solicitudes.puedeSalir() || !modulos.especialidades.puedeSalir()
+      !puedeSalirCuotas() || !puedeSalirCalendario() || !puedeSalirOrganizacion() || !puedeSalirCompetencia() || !modulos.solicitudes.puedeSalir() || !modulos.especialidades.puedeSalir() || !modulos.clases.puedeSalir()
     )
   ) {
     history.replaceState(null, '', `#${rutaActual || 'inicio'}`);
@@ -232,7 +236,7 @@ async function renderRuta(forzar = false) {
   if (!admin() && /^(registrar$|editar\/)/.test(ruta)) ruta = 'consultar';
 
   if (
-    !/^(inicio|periodos(?:\/(?:ciclo|\d{4}-\d{2}-\d{2}))?|competencia(?:\/(?:puntaje(?:\/[0-9a-f-]{36})?|resultados(?:\/[0-9a-f-]{36})?|admin|criterios|cortes|bitacora|finanzas))?|administracion(?:\/(?:criterios|cortes|bitacora|finanzas|asignaciones(?:\/(?:sin-unidad|sin-inscripcion|[0-9a-f-]{36}))?|ciclos|solicitudes))?|organizacion|especialidades(?:\/(?:cursos|biblioteca|[0-9a-f-]{36}))?|calendario(?:\/(?:nueva|\d{4}-\d{2}-\d{2}))?|cuotas|asistencias(?:\/[0-9a-f-]{36})?|consultar(?:\/sin-ficha)?|registrar|perfil\/[0-9a-f-]{36}|editar\/[0-9a-f-]{36})$/.test(ruta)
+    !/^(inicio|periodos(?:\/(?:ciclo|\d{4}-\d{2}-\d{2}))?|competencia(?:\/(?:puntaje(?:\/[0-9a-f-]{36})?|resultados(?:\/[0-9a-f-]{36})?|admin|criterios|cortes|bitacora|finanzas))?|administracion(?:\/(?:criterios|cortes|bitacora|finanzas|asignaciones(?:\/(?:sin-unidad|sin-inscripcion|[0-9a-f-]{36}))?|ciclos|solicitudes))?|organizacion|especialidades(?:\/(?:cursos|biblioteca|[0-9a-f-]{36}))?|clases(?:\/[0-9a-f-]{36}(?:\/alumnos)?)?|calendario(?:\/(?:nueva|\d{4}-\d{2}-\d{2}))?|cuotas|asistencias(?:\/[0-9a-f-]{36})?|consultar(?:\/sin-ficha)?|registrar|perfil\/[0-9a-f-]{36}|editar\/[0-9a-f-]{36})$/.test(ruta)
   ) {
     ruta = 'inicio';
   }
@@ -263,6 +267,7 @@ async function renderRuta(forzar = false) {
   reiniciarCompetencia();
   modulos.solicitudes.reiniciar();
   modulos.especialidades.reiniciar();
+  modulos.clases.reiniciar();
   reiniciarEditor();
   ocultarVistas();
   aviso(motivo);
@@ -291,6 +296,8 @@ async function renderRuta(forzar = false) {
       await abrirModulo('solicitudes','abrirSolicitudes','vistaSolicitudes',[perfil]);
     } else if (ruta.startsWith('especialidades')) {
       await abrirModulo('especialidades','abrirEspecialidades','vistaEspecialidades',[perfil,ruta.split('/')[1]||null]);
+    } else if (ruta.startsWith('clases')) {
+      await abrirModulo('clases','abrirClases','vistaClases',[perfil,...ruta.split('/').slice(1)]);
     } else if (ruta.startsWith('periodos')) {
       await abrirCompetencia(perfil,'cortes',sesion.user.id,ruta.split('/')[1]||null);
       // El formulario ya se abrió: volver a esta pantalla no debe ofrecerlo otra vez.
@@ -357,7 +364,7 @@ async function renderRuta(forzar = false) {
         $('vistaPerfil').hidden = false;
 
         // Vuelve a la sección de la que se abrió el perfil.
-        $('volverPerfil').href = /^(organizacion|administracion|competencia|especialidades)/.test(rutaPrevia) ? `#${rutaPrevia}` : '#consultar';
+        $('volverPerfil').href = /^(organizacion|administracion|competencia|especialidades|clases)/.test(rutaPrevia) ? `#${rutaPrevia}` : '#consultar';
         $('asignarCicloPerfil').hidden = !admin() || !usuario.es_activo;
         $('asignarCicloPerfil').href = `#administracion/asignaciones/${id}`;
         $('editarPerfil').hidden = !admin() || !usuario.es_activo;
@@ -380,6 +387,7 @@ async function renderRuta(forzar = false) {
           if(admin()||id===perfil.id_usuario)void cargarProgreso(id, vigente, ['conquistador', 'capitan', 'subcapitan'].includes(usuario.rol),admin());
         }
 
+        void cargarCuadernilloPerfil(id, vigente);
         void cargarEspecialidades(id, vigente);
       }
     }
@@ -515,7 +523,7 @@ $('botonSalir').addEventListener('click', async () => {
     cambiandoEstado ||
     !puedeSalir() ||
 
-    !puedeSalirCuotas() || !puedeSalirCalendario() || !puedeSalirOrganizacion() || !puedeSalirCompetencia() || !modulos.solicitudes.puedeSalir() || !modulos.especialidades.puedeSalir()
+    !puedeSalirCuotas() || !puedeSalirCalendario() || !puedeSalirOrganizacion() || !puedeSalirCompetencia() || !modulos.solicitudes.puedeSalir() || !modulos.especialidades.puedeSalir() || !modulos.clases.puedeSalir()
   ) {
     return;
   }
@@ -656,7 +664,7 @@ if (!navigator.onLine && cuentaRecordada()) {
   const id = cuentaRecordada();
   void aplicarSesion({ user: { id }, access_token: 'offline-' + id });
 }
-iniciarActualizaciones(()=>!cerrando&&!cambiandoEstado&&puedeSalir()&&puedeSalirCuotas()&&puedeSalirCalendario()&&puedeSalirOrganizacion()&&puedeSalirCompetencia()&&modulos.solicitudes.puedeSalir()&&modulos.especialidades.puedeSalir());
+iniciarActualizaciones(()=>!cerrando&&!cambiandoEstado&&puedeSalir()&&puedeSalirCuotas()&&puedeSalirCalendario()&&puedeSalirOrganizacion()&&puedeSalirCompetencia()&&modulos.solicitudes.puedeSalir()&&modulos.especialidades.puedeSalir()&&modulos.clases.puedeSalir());
 window.addEventListener('online', async () => {
   if (!sesion?.access_token?.startsWith('offline-')) return;
   const { data } = await obtenerSupabase().auth.getSession();
