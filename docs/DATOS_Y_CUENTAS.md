@@ -13,9 +13,12 @@ Cambios preparados en el repositorio. No se ejecutó el reinicio ni se enviaron 
 Desplegar la función `supabase/functions/invitar-integrante` en el mismo proyecto Supabase:
 
 ```sh
-supabase functions deploy invitar-integrante --project-ref TU_PROJECT_REF
-supabase secrets set APP_URL=https://naar-shalem.vercel.app/ --project-ref TU_PROJECT_REF
+npx supabase login
+npx supabase functions deploy invitar-integrante --no-verify-jwt --use-api --project-ref TU_PROJECT_REF
+npx supabase secrets set APP_URL=https://naar-shalem.vercel.app/ --project-ref TU_PROJECT_REF
 ```
+
+`--no-verify-jwt` es intencional: el proyecto firma las sesiones con ES256 y la función valida la sesión con Auth por su cuenta. Sin `APP_URL`, o sin desplegar, la página avisa que «el servicio de correos no responde».
 
 Supabase proporciona SUPABASE_URL, SUPABASE_ANON_KEY y SUPABASE_SERVICE_ROLE_KEY a las funciones alojadas. No copiar claves administrativas al frontend. La función valida la sesión con Auth y comprueba el rol Directiva en la base de datos; no confía en el rol enviado por el navegador.
 

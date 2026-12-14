@@ -121,4 +121,4 @@ Cerrar antes de tiempo recorta la fecha final a hoy. Se hace con un periodo de p
 
 | Flujo | Cuenta y aparato | Qué pasó | Qué esperabas | Estado |
 | --- | --- | --- | --- | --- |
-| | | | | |
+| 10.1 | Directiva, computadora | La invitación no se envía y el aviso sale en inglés | Que llegue el correo | Aviso corregido. Falta instalar la función `invitar-integrante` y configurar SMTP |

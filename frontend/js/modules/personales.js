@@ -3,7 +3,7 @@ import {crearFicha} from './ficha-salud.js';
 import {mensajeError} from '../lib/errores.js';
 import {leerPersonales,guardarPersonales,decidirCuenta,invitarCuenta} from '../services/personales.js';
 export function limpiarPersonales(){document.getElementById('perfilPersonales')?.remove();}
-export async function mostrarPersonales(id,rol,vigente){
+export async function mostrarPersonales(id,rol,vigente,aviso=''){
  limpiarPersonales();
  if(!['directiva','consejero','capitan'].includes(rol))return;
  const admin=rol==='directiva',bloque=node('section');bloque.id='perfilPersonales';bloque.className='tarjeta-panel personales';
@@ -26,11 +26,13 @@ export async function mostrarPersonales(id,rol,vigente){
  try{await guardarPersonales(id,{...Object.fromEntries(new FormData(form)),...(conFicha?{}:{tipo_sangre:datos.tipo_sangre})});if(vigente()){estado.textContent='Datos guardados.';Object.assign(datos,Object.fromEntries(new FormData(form)));}}
  catch(err){if(vigente())estado.textContent=mensajeError(err);}finally{ocupado=false;save.disabled=false;}};}
  bloque.append(form);
- if(admin){const cuenta=node('section');cuenta.className='personales-cuenta';cuenta.append(node('h3','Cuenta de acceso'));const status=node('p',datos.cuenta_estado||'Sin cuenta');cuenta.append(status);const acciones=node('div');acciones.className='so-acciones';cuenta.append(acciones);bloque.append(cuenta);
- const accion=(texto,fn)=>{const b=node('button',texto);b.type='button';b.className='boton-volver';b.onclick=async()=>{if(!vigente())return;acciones.querySelectorAll('button').forEach(x=>x.disabled=true);try{await fn();if(vigente())await mostrarPersonales(id,rol,vigente);}catch(e){if(vigente())status.textContent=mensajeError(e,'No se pudo completar. Inténtalo de nuevo.');acciones.querySelectorAll('button').forEach(x=>x.disabled=false);}};acciones.append(b);};
+ if(admin){const cuenta=node('section');cuenta.className='personales-cuenta';cuenta.append(node('h3','Cuenta de acceso'));const status=node('p',datos.cuenta_estado||'Sin cuenta');cuenta.append(status);if(aviso){const a=node('p',aviso);a.setAttribute('role','alert');cuenta.append(a);}const acciones=node('div');acciones.className='so-acciones';cuenta.append(acciones);bloque.append(cuenta);
+ const accion=(texto,fn)=>{const b=node('button',texto);b.type='button';b.className='boton-volver';b.onclick=async()=>{if(!vigente())return;acciones.querySelectorAll('button').forEach(x=>x.disabled=true);try{if(await fn()!==true&&vigente())await mostrarPersonales(id,rol,vigente);}catch(e){if(vigente())status.textContent=mensajeError(e,'No se pudo completar. Inténtalo de nuevo.');acciones.querySelectorAll('button').forEach(x=>x.disabled=false);}};acciones.append(b);};
  if(datos.cuenta_estado!=='Cuenta vinculada'){
  if(datos.cuenta_estado==='Invitación enviada'||datos.cuenta_estado==='Aprobada')accion(datos.cuenta_estado==='Aprobada'?'Enviar invitación':'Reenviar invitación',()=>invitarCuenta(id));
- else{accion('Invitar a crear cuenta',async()=>{if(!datos.correo_personal)throw new Error('Guarda primero el correo personal.');if(!confirm('¿Enviar la invitación a '+datos.correo_personal+'?'))return;await decidirCuenta(id,true);await invitarCuenta(id);});accion('Rechazar cuenta',async()=>{if(confirm('¿Rechazar la cuenta? Su perfil se conserva.'))await decidirCuenta(id,false);});}
+ else{accion('Invitar a crear cuenta',async()=>{if(!datos.correo_personal)throw new Error('Guarda primero el correo personal.');if(!confirm('¿Enviar la invitación a '+datos.correo_personal+'?'))return;await decidirCuenta(id,true);
+ // Ya quedó aprobada: si el envío falla, se repinta para ofrecer «Enviar invitación».
+ try{await invitarCuenta(id);}catch(e){if(vigente())await mostrarPersonales(id,rol,vigente,mensajeError(e,'No se pudo enviar la invitación. Inténtalo de nuevo.'));return true;}});accion('Rechazar cuenta',async()=>{if(confirm('¿Rechazar la cuenta? Su perfil se conserva.'))await decidirCuenta(id,false);});}
  }}
  if(vigente())document.getElementById('perfilPuntaje').before(bloque);
  }catch(e){if(vigente()&&e.code!=='42501'){bloque.append(node('p',mensajeError(e,'No se pudieron cargar estos datos.')));document.getElementById('perfilPuntaje').before(bloque);}}

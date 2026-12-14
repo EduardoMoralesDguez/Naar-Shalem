@@ -1,4 +1,17 @@
 // Solo se ejecuta en el servidor. La clave administrativa nunca llega al navegador.
+const ERRORES={
+ email_address_not_authorized:'El correo del club todavía no está configurado. Por ahora no se puede enviar a esta dirección.',
+ over_email_send_rate_limit:'Se alcanzó el límite de correos. Espera una hora y vuelve a intentarlo.',
+ email_exists:'Ese correo ya tiene una cuenta. Usa otro o revisa la vinculación.',
+ user_already_exists:'Ese correo ya tiene una cuenta. Usa otro o revisa la vinculación.',
+ email_address_invalid:'El correo no es válido. Corrígelo en sus datos personales.'
+};
+// Auth responde en inglés: se traduce lo conocido y el resto queda en los registros de la función.
+function mensaje(e){
+ if(ERRORES[e?.code])return ERRORES[e.code];
+ console.error('Invitación:',e?.code,e?.message);
+ return e?.__isAuthError||!e?.message?'No se pudo enviar la invitación. Inténtalo más tarde.':e.message;
+}
 export function crearManejador({createClient,env}){
  return async request=>{
  const app=env('APP_URL');
@@ -36,6 +49,6 @@ export function crearManejador({createClient,env}){
  if(vinculo)return respuesta({error:'Se envió la invitación, pero no se pudo vincular el perfil. Directiva debe revisar la cuenta en Supabase antes de reintentar.'},409);
  }
  return respuesta({ok:true});
- }catch(e){return respuesta({error:e.message||'No se pudo enviar la invitación.'},400);}
+ }catch(e){return respuesta({error:mensaje(e)},400);}
  };
 }

@@ -15,3 +15,5 @@ Thumbs.db
 
 # Artefactos locales de pruebas
 work/
+
+supabase/.temp/
