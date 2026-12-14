@@ -63,11 +63,26 @@ Aplicar `database/migrations/039_ligar_solicitud_a_perfil.sql` antes de publicar
 - Si otra persona cambió el perfil durante la revisión, se vuelve a comparar.
 - Los perfiles duplicados antes de 039 no se unen automáticamente.
 
+## Ficha de salud (041)
+
+| Dato | Directiva | Consejero de su unidad o clase | Capitán de su unidad |
+| --- | --- | --- | --- |
+| Datos personales y tutor | Edita | Consulta | Consulta |
+| Alergias, tipo de sangre, contacto de emergencia | Edita | Consulta | Consulta |
+| Padecimientos y medicamentos | Edita | Consulta | Sin acceso |
+
+- El alcance sale de la inscripción en el ciclo activo. Un consejero con unidad y clase ve ambos grupos; sin asignación no ve a nadie. No consulta a otros consejeros. Al quitarle el cargo, la unidad o la clase pierde el acceso enseguida.
+- «Sin registrar» significa que nadie ha preguntado. «No hay» se elige solo si la familia lo confirmó.
+- Inicio avisa a Directiva cuántos conquistadores y capitanes tienen la ficha incompleta. El tipo de sangre y el parentesco son opcionales.
+- Se guarda quién hizo el último cambio y cuándo. Si dos personas editan a la vez, la segunda revisa los datos nuevos.
+- Antes de capturar, obtener por escrito la autorización del padre, madre o tutor. El formulario público no pide datos de salud.
+- La ficha no se guarda en el teléfono: sin conexión no se puede consultar.
+
 ## Flujo y permisos
 
 - Solicitud pública: fecha de nacimiento, correo personal y tutor/contacto obligatorios; teléfono personal opcional.
 - Directiva revisa y corrige todos los campos; aceptar crea el perfil, copia sus datos privados y abre el perfil. Sangre inicia como «No registrado».
-- Datos personales y de salud: Directiva consulta/edita todos; capitán consulta solo integrantes activos inscritos en su unidad del ciclo activo. No se concede acceso a subcapitanes, consejeros ni conquistadores. La base comprueba el permiso en cada lectura.
+- Datos personales y de salud: ver «Ficha de salud (041)». La base comprueba el permiso en cada lectura.
 - Desde el perfil, Directiva aprueba y envía la invitación, o rechaza la cuenta conservando el perfil. Estados: Sin cuenta, Aprobada (envío pendiente/reintento), Invitación enviada, Cuenta vinculada o Rechazada.
 - El correo de una cuenta vinculada no se cambia desde datos personales: hay que coordinarlo con Auth para no desvincular identidades.
 - No se inscribe automáticamente a un ciclo. Las cuentas no conceden acceso a los datos de otros integrantes.

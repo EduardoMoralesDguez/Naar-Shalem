@@ -22,6 +22,7 @@ const normalizar = texto => String(texto || '')
 
 let filas = [];
 let esAdmin = false;
+let sinFicha = null;
 
 export function nombreRol(rol) {
   return roles[rol] || '';
@@ -76,6 +77,7 @@ export function limpiarUsuarios() {
   });
 
   $('filtroEstado').value = 'activos';
+  mostrarFiltroFichas(null);
   $('panelFiltros').open = false;
   $('listaIntegrantes').replaceChildren();
   $('perfilAvatar').replaceChildren();
@@ -88,6 +90,15 @@ export function limpiarUsuarios() {
   ].forEach(id => {
     $(id).textContent = '';
   });
+}
+
+// ids: integrantes con la ficha de salud incompleta; null oculta el filtro.
+export function mostrarFiltroFichas(ids, aplicar = false) {
+  sinFicha = ids && new Set(ids);
+  $('campoFiltroFicha').hidden = !sinFicha;
+  if (!sinFicha) $('filtroFicha').value = '';
+  if (sinFicha && aplicar) { $('buscarIntegrante').value = ''; filtros.forEach(id => { $(id).value = ''; }); $('filtroEstado').value = 'activos'; $('filtroFicha').value = 'incompleta'; }
+  if (filas.length) renderizar();
 }
 
 export function mostrarUsuarios(usuarios, admin) {
@@ -147,6 +158,7 @@ function renderizar() {
         usuario[['unidad', 'rol', 'clase'][indice]] || '__sin__'
       )
     ) &&
+    (!sinFicha || !$('filtroFicha').value || sinFicha.has(usuario.id_usuario)) &&
     (
       estado === 'todos' ||
       (estado === 'activos' ? usuario.es_activo : !usuario.es_activo)
@@ -207,6 +219,7 @@ function renderizar() {
 
   const cantidad =
     filtros.filter(id => $(id).value).length +
+    Number(Boolean($('filtroFicha').value)) +
     Number(estado !== 'activos');
 
   $('cantidadFiltros').textContent = cantidad
@@ -235,13 +248,14 @@ export function mostrarPerfil(usuario) {
 
 $('buscarIntegrante').addEventListener('input', renderizar);
 
-[...filtros, 'filtroEstado'].forEach(id => {
+[...filtros, 'filtroFicha', 'filtroEstado'].forEach(id => {
   $(id).addEventListener('change', renderizar);
 });
 
 $('limpiarFiltros').addEventListener('click', () => {
   $('buscarIntegrante').value = '';
   filtros.forEach(id => $(id).value = '');
+  $('filtroFicha').value = '';
   $('filtroEstado').value = 'activos';
   renderizar();
 });

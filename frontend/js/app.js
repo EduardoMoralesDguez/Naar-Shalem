@@ -1,5 +1,6 @@
 import {iniciarActualizaciones} from './modules/actualizacion.js';
 import {mostrarPersonales,limpiarPersonales} from './modules/personales.js';
+import {fichasPendientes} from './services/personales.js';
 import {mostrarActivacion,esActivacion,abrirActivacion} from './modules/activar-cuenta.js';
 import {mostrarAcceso} from './modules/recuperar.js';
 import {mostrarPortada} from './modules/portada.js';
@@ -37,6 +38,7 @@ import {
 
 import {
   mostrarUsuarios,
+  mostrarFiltroFichas,
   mostrarPerfil,
   mostrarFoto,
   limpiarUsuarios,
@@ -228,7 +230,7 @@ async function renderRuta(forzar = false) {
   if (!admin() && /^(registrar$|editar\/)/.test(ruta)) ruta = 'consultar';
 
   if (
-    !/^(inicio|periodos(?:\/(?:ciclo|\d{4}-\d{2}-\d{2}))?|competencia(?:\/(?:puntaje(?:\/[0-9a-f-]{36})?|resultados(?:\/[0-9a-f-]{36})?|admin|criterios|cortes|bitacora|finanzas))?|administracion(?:\/(?:criterios|cortes|bitacora|finanzas|asignaciones(?:\/(?:sin-unidad|sin-inscripcion|[0-9a-f-]{36}))?|ciclos|solicitudes))?|organizacion|calendario(?:\/(?:nueva|\d{4}-\d{2}-\d{2}))?|cuotas|asistencias(?:\/[0-9a-f-]{36})?|consultar|registrar|perfil\/[0-9a-f-]{36}|editar\/[0-9a-f-]{36})$/.test(ruta)
+    !/^(inicio|periodos(?:\/(?:ciclo|\d{4}-\d{2}-\d{2}))?|competencia(?:\/(?:puntaje(?:\/[0-9a-f-]{36})?|resultados(?:\/[0-9a-f-]{36})?|admin|criterios|cortes|bitacora|finanzas))?|administracion(?:\/(?:criterios|cortes|bitacora|finanzas|asignaciones(?:\/(?:sin-unidad|sin-inscripcion|[0-9a-f-]{36}))?|ciclos|solicitudes))?|organizacion|calendario(?:\/(?:nueva|\d{4}-\d{2}-\d{2}))?|cuotas|asistencias(?:\/[0-9a-f-]{36})?|consultar(?:\/sin-ficha)?|registrar|perfil\/[0-9a-f-]{36}|editar\/[0-9a-f-]{36})$/.test(ruta)
   ) {
     ruta = 'inicio';
   }
@@ -241,6 +243,9 @@ async function renderRuta(forzar = false) {
   if(ruta==='administracion/cortes'||ruta==='administracion/ciclos')ruta='periodos';
   if(/^(administracion|periodos)/.test(ruta) && !admin()){ruta='inicio';motivo='Esa sección es solo para la Directiva.';}
   if (!navigator.onLine && !/^(inicio|competencia|administracion|periodos)/.test(ruta)){ruta='inicio';motivo='Necesitas conexión para abrir esa sección.';}
+  // El aviso de Inicio abre el directorio ya filtrado.
+  const sinFicha = ruta === 'consultar/sin-ficha' && admin();
+  if (ruta === 'consultar/sin-ficha') ruta = 'consultar';
   history.replaceState(null, '', `#${ruta}`);
   if (rutaActual !== ruta) rutaPrevia = rutaActual;
   rutaActual = ruta;
@@ -323,6 +328,8 @@ async function renderRuta(forzar = false) {
       if (ruta === 'consultar') {
         mostrarUsuarios(usuarios, admin());
         $('directorio').hidden = false;
+        if (admin()) void fichasPendientes().then(ids => { if (actual === vistaRevision && perfil) mostrarFiltroFichas(ids, sinFicha); })
+          .catch(error => { if (actual === vistaRevision && sinFicha) aviso(mensajeError(error, 'No se pudieron consultar las fichas.')); });
         $('directorioRegistrar').hidden = !admin();
       } else {
         const id = ruta.split('/')[1];

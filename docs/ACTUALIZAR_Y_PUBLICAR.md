@@ -14,6 +14,8 @@ Prueba real de actualización entre versiones: `node tests/actualizacion-ui.mjs`
 
 ---
 
+> **Actualización 041:** ejecuta `database/migrations/041_ficha_salud.sql` después de 040 y **antes** de publicar el frontend. Agrega la ficha de salud, el acceso de consejeros y la versión 2026-12-14 del aviso de privacidad. Si se publica antes, se rechazan las solicitudes de ingreso. Ver [DATOS_Y_CUENTAS.md](DATOS_Y_CUENTAS.md).
+
 > **Actualización 040:** ejecuta `database/migrations/040_limite_solicitudes.sql` después de 039. Limita los envíos del formulario público. Es compatible con la página anterior y no modifica solicitudes existentes. Ver [PORTADA_PUBLICA.md](PORTADA_PUBLICA.md).
 
 > **Actualización 039:** ejecuta `database/migrations/039_ligar_solicitud_a_perfil.sql` después de 038 y **antes** de publicar el frontend. Permite ligar una solicitud al perfil que ya existe. No modifica perfiles ni solicitudes anteriores. Ver [DATOS_Y_CUENTAS.md](DATOS_Y_CUENTAS.md).

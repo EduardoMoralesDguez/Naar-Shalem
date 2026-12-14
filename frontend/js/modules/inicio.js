@@ -1,6 +1,7 @@
 import { listarActividades } from '../services/calendario.js';
 import { obtenerOrganizacion } from '../services/organizacion.js';
 import { obtenerCobrosPorRevisar } from '../services/cuotas.js';
+import { fichasPendientes } from '../services/personales.js';
 import { obtenerEstadoCiclo } from '../services/ciclo.js';
 import { avisoCiclo } from '../lib/ciclo.js';
 import { crearNodo } from '../lib/dom.js';
@@ -78,6 +79,9 @@ export async function cargarInicio(perfil, vigente, silencioso = false) {
   await Promise.allSettled([
     admin && obtenerCobrosPorRevisar().then(({ length: n }) => {
       if (vigente()) avisar('cobros', n ? { texto: `${n} ${n === 1 ? 'cobro' : 'cobros'} de capitanes por revisar.`, enlace: 'Revisar', ruta: '#administracion/finanzas' } : null);
+    }),
+    admin && fichasPendientes().then(({ length: n }) => {
+      if (vigente()) avisar('fichas', n ? { texto: `${n} ${n === 1 ? 'integrante' : 'integrantes'} sin ficha de salud completa.`, enlace: 'Completar', ruta: '#consultar/sin-ficha' } : null);
     }),
     consultaCiclo.then(estado => {
       if (!vigente() || !estado) return;
