@@ -14,6 +14,8 @@ Prueba real de actualización entre versiones: `node tests/actualizacion-ui.mjs`
 
 ---
 
+> **Actualización 057:** ejecuta `database/migrations/057_pagina.sql` después de 056 y **antes** de publicar el frontend. Agrega la sección «Página». Nada cambia hasta ejecutar `database/admin/nombrar_administrador.sql` con el correo del administrador; desde ahí, solo esa persona y su respaldo nombran directivos y reabren un año. Ver [ADMINISTRADOR.md](ADMINISTRADOR.md).
+
 > **Actualización 056:** ejecuta `database/migrations/056_notificaciones.sql` después de 055, despliega la función `enviar-avisos`, ejecuta `database/admin/programar_avisos.sql` y **después** publica el frontend. Permite instalar la app y recibir avisos en el celular. No cambia datos existentes. Ver [NOTIFICACIONES.md](NOTIFICACIONES.md).
 
 > **Actualización 055:** ejecuta `database/migrations/055_tesoreria.sql` después de 054 y **antes** de publicar el frontend. Agrega Tesorería y deja de mostrar las cuotas a integrantes y consejeros. No cambia pagos ni cuotas existentes. Ver [TESORERIA.md](TESORERIA.md).

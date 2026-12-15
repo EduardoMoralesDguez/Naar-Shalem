@@ -1,3 +1,4 @@
+import {permiso,leerPermiso,olvidarPermiso} from './lib/permiso.js';
 import {iniciarActualizaciones} from './modules/actualizacion.js';
 import {mostrarPersonales,limpiarPersonales} from './modules/personales.js';
 import {fichasPendientes} from './services/personales.js';
@@ -102,6 +103,7 @@ const vistas = [
   'vistaSalud',
   'vistaRetos',
   'vistaTesoreria',
+  'vistaPagina',
 ];
 
 let perfil = null;
@@ -142,6 +144,7 @@ function limpiar() {
   limpiarResultados();
   invalidarCatalogo();
   invalidarCiclo();
+  olvidarPermiso();
   authRevision += 1;
   vistaRevision += 1;
   perfil = null;
@@ -159,6 +162,7 @@ function limpiar() {
   modulos.hojaSalud.reiniciar();
   modulos.retos.reiniciar();
   modulos.tesoreria.reiniciar();
+  modulos.pagina.reiniciar();
   reiniciarEditor();
   limpiarUsuarios();
   ocultarVistas();
@@ -197,6 +201,8 @@ function cuenta() {
   $('panelTesoreria').dataset.restringido = String(!admin());
   $('panelAdministracion').hidden = !admin();
   $('panelAdministracion').dataset.restringido = String(!admin());
+  $('panelPagina').hidden = !permiso.administrador;
+  $('panelPagina').dataset.restringido = String(!permiso.administrador);
   $('sesionRol').textContent = nombreRol(perfil.rol);
   $('saludoNombre').textContent = usuario.nombres;
   $('miPerfil').href = `#perfil/${perfil.id_usuario}`;
@@ -232,7 +238,7 @@ async function renderRuta(forzar = false) {
       cambiandoEstado ||
       !puedeSalir() ||
 
-      !puedeSalirCuotas() || !puedeSalirCalendario() || !puedeSalirOrganizacion() || !puedeSalirCompetencia() || !modulos.solicitudes.puedeSalir() || !modulos.especialidades.puedeSalir() || !modulos.clases.puedeSalir() || !modulos.hojaSalud.puedeSalir() || !modulos.retos.puedeSalir() || !modulos.tesoreria.puedeSalir()
+      !puedeSalirCuotas() || !puedeSalirCalendario() || !puedeSalirOrganizacion() || !puedeSalirCompetencia() || !modulos.solicitudes.puedeSalir() || !modulos.especialidades.puedeSalir() || !modulos.clases.puedeSalir() || !modulos.hojaSalud.puedeSalir() || !modulos.retos.puedeSalir() || !modulos.tesoreria.puedeSalir() || !modulos.pagina.puedeSalir()
     )
   ) {
     history.replaceState(null, '', `#${rutaActual || 'inicio'}`);
@@ -245,7 +251,7 @@ async function renderRuta(forzar = false) {
   if (!admin() && /^(registrar$|editar\/|consultar\/salud$)/.test(ruta)) ruta = 'consultar';
 
   if (
-    !/^(inicio|periodos(?:\/(?:ciclo|\d{4}-\d{2}-\d{2}))?|competencia(?:\/(?:puntaje(?:\/[0-9a-f-]{36})?|resultados(?:\/[0-9a-f-]{36})?|retos|admin|criterios|cortes|bitacora|finanzas))?|administracion(?:\/(?:criterios|cortes|bitacora|finanzas|asignaciones(?:\/(?:sin-unidad|sin-inscripcion|[0-9a-f-]{36}))?|ciclos|solicitudes))?|tesoreria(?:\/(?:cobros(?:\/[0-9a-f-]{36})?|integrantes(?:\/[0-9a-f-]{36})?|parches|gastos|reporte))?|organizacion|especialidades(?:\/(?:cursos|biblioteca|[0-9a-f-]{36}))?|clases(?:\/[0-9a-f-]{36}(?:\/(?:alumnos|tareas))?)?|calendario(?:\/(?:nueva|turnos|\d{4}-\d{2}-\d{2}))?|cuotas|asistencias(?:\/[0-9a-f-]{36})?|consultar(?:\/(?:sin-ficha|salud))?|registrar|perfil\/[0-9a-f-]{36}|editar\/[0-9a-f-]{36})$/.test(ruta)
+    !/^(inicio|periodos(?:\/(?:ciclo|\d{4}-\d{2}-\d{2}))?|competencia(?:\/(?:puntaje(?:\/[0-9a-f-]{36})?|resultados(?:\/[0-9a-f-]{36})?|retos|admin|criterios|cortes|bitacora|finanzas))?|administracion(?:\/(?:criterios|cortes|bitacora|finanzas|asignaciones(?:\/(?:sin-unidad|sin-inscripcion|[0-9a-f-]{36}))?|ciclos|solicitudes))?|tesoreria(?:\/(?:cobros(?:\/[0-9a-f-]{36})?|integrantes(?:\/[0-9a-f-]{36})?|parches|gastos|reporte))?|pagina(?:\/(?:directiva|cuentas|estado|historial))?|organizacion|especialidades(?:\/(?:cursos|biblioteca|[0-9a-f-]{36}))?|clases(?:\/[0-9a-f-]{36}(?:\/(?:alumnos|tareas))?)?|calendario(?:\/(?:nueva|turnos|\d{4}-\d{2}-\d{2}))?|cuotas|asistencias(?:\/[0-9a-f-]{36})?|consultar(?:\/(?:sin-ficha|salud))?|registrar|perfil\/[0-9a-f-]{36}|editar\/[0-9a-f-]{36})$/.test(ruta)
   ) {
     ruta = 'inicio';
   }
@@ -257,6 +263,13 @@ async function renderRuta(forzar = false) {
   if(ruta==='administracion')ruta='administracion/solicitudes';
   if(ruta==='administracion/cortes'||ruta==='administracion/ciclos')ruta='periodos';
   if(/^(administracion|periodos|tesoreria)/.test(ruta) && !admin()){ruta='inicio';motivo='Esa sección es solo para la Directiva.';}
+  // Estas pantallas muestran acciones que dependen de ser administrador de la página.
+  if (admin() && navigator.onLine && /^(pagina|periodos|registrar|editar|perfil|administracion\/asignaciones)/.test(ruta)) {
+    const rev = authRevision, direccion = location.hash;
+    await leerPermiso();
+    if (rev !== authRevision || !perfil || location.hash !== direccion) return;
+  }
+  if(ruta.startsWith('pagina') && navigator.onLine && !permiso.administrador){ruta='inicio';motivo='Esa sección es solo para el administrador de la página.';}
   if (!navigator.onLine && (ruta === 'competencia/retos' || !/^(inicio|competencia|administracion|periodos)/.test(ruta))){ruta='inicio';motivo='Necesitas conexión para abrir esa sección.';}
   // El aviso de Inicio abre el directorio ya filtrado.
   const sinFicha = ruta === 'consultar/sin-ficha' && admin();
@@ -280,6 +293,7 @@ async function renderRuta(forzar = false) {
   modulos.hojaSalud.reiniciar();
   modulos.retos.reiniciar();
   modulos.tesoreria.reiniciar();
+  modulos.pagina.reiniciar();
   reiniciarEditor();
   ocultarVistas();
   aviso(motivo);
@@ -320,6 +334,8 @@ async function renderRuta(forzar = false) {
       await abrirCompetencia(perfil, ruta.split('/')[1] || 'criterios', sesion.user.id);
     } else if (ruta.startsWith('tesoreria')) {
       await abrirModulo('tesoreria','abrirTesoreria','vistaTesoreria',ruta.split('/').slice(1));
+    } else if (ruta.startsWith('pagina')) {
+      await abrirModulo('pagina','abrirPagina','vistaPagina',[perfil,ruta.split('/')[1]]);
     } else if (ruta === 'competencia/retos') {
       await abrirModulo('retos','abrirRetos','vistaRetos',[]);
     } else if (ruta.startsWith('competencia')) {
@@ -390,7 +406,7 @@ async function renderRuta(forzar = false) {
         $('editarPerfil').href = `#editar/${id}`;
 
         $('estadoPerfil').hidden =
-          !admin() || id === perfil.id_usuario;
+          !admin() || id === perfil.id_usuario || (directivo && !permiso.cargos);
 
         $('estadoPerfil').textContent = usuario.es_activo
           ? 'Desactivar'
@@ -463,6 +479,7 @@ async function aplicarSesion(nueva, forzar = false) {
     }
     usuarios = lista;
     cuenta();
+    if(admin()&&!cache)void leerPermiso().then(()=>{if(actual===authRevision&&perfil)cuenta();});
     if(cache?.colores) configurarColores(cache.colores);
 
     $('panelEstadoAcceso').hidden = true;
@@ -543,7 +560,7 @@ $('botonSalir').addEventListener('click', async () => {
     cambiandoEstado ||
     !puedeSalir() ||
 
-    !puedeSalirCuotas() || !puedeSalirCalendario() || !puedeSalirOrganizacion() || !puedeSalirCompetencia() || !modulos.solicitudes.puedeSalir() || !modulos.especialidades.puedeSalir() || !modulos.clases.puedeSalir() || !modulos.hojaSalud.puedeSalir() || !modulos.retos.puedeSalir() || !modulos.tesoreria.puedeSalir()
+    !puedeSalirCuotas() || !puedeSalirCalendario() || !puedeSalirOrganizacion() || !puedeSalirCompetencia() || !modulos.solicitudes.puedeSalir() || !modulos.especialidades.puedeSalir() || !modulos.clases.puedeSalir() || !modulos.hojaSalud.puedeSalir() || !modulos.retos.puedeSalir() || !modulos.tesoreria.puedeSalir() || !modulos.pagina.puedeSalir()
   ) {
     return;
   }
@@ -685,7 +702,7 @@ if (!navigator.onLine && cuentaRecordada()) {
   const id = cuentaRecordada();
   void aplicarSesion({ user: { id }, access_token: 'offline-' + id });
 }
-iniciarActualizaciones(()=>!cerrando&&!cambiandoEstado&&puedeSalir()&&puedeSalirCuotas()&&puedeSalirCalendario()&&puedeSalirOrganizacion()&&puedeSalirCompetencia()&&modulos.solicitudes.puedeSalir()&&modulos.especialidades.puedeSalir()&&modulos.clases.puedeSalir()&&modulos.hojaSalud.puedeSalir()&&modulos.retos.puedeSalir()&&modulos.tesoreria.puedeSalir());
+iniciarActualizaciones(()=>!cerrando&&!cambiandoEstado&&puedeSalir()&&puedeSalirCuotas()&&puedeSalirCalendario()&&puedeSalirOrganizacion()&&puedeSalirCompetencia()&&modulos.solicitudes.puedeSalir()&&modulos.especialidades.puedeSalir()&&modulos.clases.puedeSalir()&&modulos.hojaSalud.puedeSalir()&&modulos.retos.puedeSalir()&&modulos.tesoreria.puedeSalir()&&modulos.pagina.puedeSalir());
 window.addEventListener('online', async () => {
   if (!sesion?.access_token?.startsWith('offline-')) return;
   const { data } = await obtenerSupabase().auth.getSession();

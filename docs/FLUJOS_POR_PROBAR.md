@@ -4,7 +4,7 @@ Lista para probar la página real, en orden. Marca `[x]` si salió bien o anota 
 
 ## Antes de empezar
 
-- [ ] Migraciones 040 a 056 ejecutadas en Supabase y, después, la página publicada.
+- [ ] Migraciones 040 a 057 ejecutadas en Supabase y, después, la página publicada.
 - [ ] Cuatro cuentas de prueba: Directiva, consejero, capitán y conquistador. Cada una con correo distinto.
 - [ ] El capitán y el conquistador en la **misma unidad**, y un integrante más en **otra unidad**.
 - [ ] Datos inventados, sobre todo en salud. No usar los de un menor real.
@@ -258,6 +258,21 @@ Antes: los pasos de «Publicar» de [NOTIFICACIONES.md](NOTIFICACIONES.md). Prob
 - [ ] **24.11** Cambiar algo después de las 21:00: llega a la mañana siguiente, no en la noche.
 - [ ] **24.12** Campana → «Elegir avisos», apagar «Tareas de clase»: la tarea nueva aparece en la campana, pero no llega al celular.
 - [ ] **24.13** Cerrar sesión: ese celular ya no recibe nada. Al entrar otra vez, vuelve a recibir.
+
+## 25. Página: administrador (057)
+
+Antes: ejecutar `database/admin/nombrar_administrador.sql` con tu correo. Usar cuentas de prueba para bloquear y quitar cargos.
+
+- [ ] **25.1** Al entrar aparece «Página» al final del menú y el encabezado sigue diciendo «Directiva». Con otro directivo no aparece; si escribe `#pagina` en la dirección, regresa a Inicio.
+- [ ] **25.2** «Nombrar directivo»: la ventana dice qué unidad y clase deja. Al volver a entrar, esa persona ve Administración y Tesorería.
+- [ ] **25.3** Con otro directivo: en Asignaciones, Registrar y Editar ya no sale «Directiva» como cargo, y en el perfil de un directivo no sale «Desactivar».
+- [ ] **25.4** «Quitar cargo» a la cuenta de prueba: queda como consejero, sin unidad ni clase.
+- [ ] **25.5** «Elegir respaldo»: esa persona ve «Página», sin botones sobre ti ni para cambiar el respaldo. Después, «Cambiar» → «Sin respaldo».
+- [ ] **25.6** Cuentas: los dispositivos y la última entrada coinciden con la realidad. «Cerrar sesiones» saca a la cuenta de prueba (hasta una hora después) y puede volver a entrar.
+- [ ] **25.7** «Bloquear» con la cuenta de prueba abierta en un celular: deja de ver datos en la siguiente acción y no puede volver a entrar. «Desbloquear»: entra con la misma contraseña y todo sigue igual.
+- [ ] **25.8** Estado: Notificaciones dice «Funcionando», el espacio se parece al que muestra Supabase y la versión dice «Al día».
+- [ ] **25.9** Historial: aparece lo hecho en los pasos anteriores. Cambiar una ficha de salud: sale quién y de quién, sin los datos.
+- [ ] **25.10** Con el año cerrado, otro directivo no ve «Reabrir ciclo»; tú sí.
 
 ## Detalles por corregir
 

@@ -11,4 +11,10 @@ const {resumen}=JSON.parse(readFileSync(new URL('novedades.json',root),'utf8'));
 if(!Array.isArray(resumen)||!resumen.length||resumen.length>4||resumen.some(t=>typeof t!=='string'||!t.trim()||t.length>160))throw new Error('Revisa novedades.json: usa de 1 a 4 textos breves.');
 version.update(JSON.stringify(resumen));
 version.update(readFileSync(new URL('./lib/service-worker.mjs',import.meta.url),'utf8').replaceAll('\r\n','\n'));
-writeFileSync(new URL('sw.js',root),generarWorker({version:version.digest('hex').slice(0,16),assets,resumen}));
+// Última migración que esta versión necesita: «Página → Estado» avisa si falta en Supabase.
+const base=readdirSync(new URL('../database/migrations/',import.meta.url)).filter(f=>f.endsWith('.sql')).sort().at(-1).replace('.sql','');
+version.update(base);
+// La fecha solo avanza cuando cambia el contenido: repetir el build no genera otra versión.
+const id=version.digest('hex').slice(0,16);let anterior='';try{anterior=readFileSync(new URL('sw.js',root),'utf8');}catch{/* Primera vez. */}
+const fecha=anterior.includes('naar-static-'+id)&&anterior.match(/"fecha":"([\d-]+)"/)?.[1]||new Date().toLocaleDateString('en-CA',{timeZone:'America/Mexico_City'});
+writeFileSync(new URL('sw.js',root),generarWorker({version:id,assets,resumen,fecha,base}));

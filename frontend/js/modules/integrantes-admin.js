@@ -1,3 +1,4 @@
+import {permiso} from '../lib/permiso.js';
 import {rutaFoto} from '../lib/foto-estatica.js';
 // frontend/js/modules/integrantes-admin.js
 
@@ -60,6 +61,9 @@ export async function abrirEditor(id, callback) {
     ? 'Editar integrante'
     : 'Registrar integrante';
 
+  // Solo quien puede nombrar directivos ve esa opción.
+  const directiva = campo('rol').querySelector('[value=directiva]');
+  directiva.hidden = directiva.disabled = !permiso.cargos;
   $('adminEstado').textContent = 'Cargando…';
   $('adminCampos').disabled = true;
   $('adminGuardar').disabled = true;

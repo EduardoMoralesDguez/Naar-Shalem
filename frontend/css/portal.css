@@ -857,3 +857,42 @@ dialog form .te-deuda { display:grid; grid-template-columns:minmax(0,1fr) 122px;
   #avAparato:not([hidden]) { margin-inline:-18px; padding-inline:18px; }
   .av-pie:not([hidden]) { margin:6px -18px -20px; padding:14px 18px; }
 }
+
+/* Página: solo el administrador */
+.pa-fila { display:flex; align-items:center; gap:10px 16px; min-height:68px; padding:11px 0; border-bottom:1px solid var(--linea); }
+.pa-fila:last-child { border-bottom:0; }
+.pa-fila > :first-child { flex:1; min-width:0; overflow-wrap:anywhere; }
+.pa-fila small { display:block; color:var(--suave); font-weight:400; }
+.pa-fila .boton-volver { flex:none; padding:6px 14px; }
+.pa-fila > .te-marca { flex:none; }
+.pa-persona { display:flex; align-items:center; gap:12px; }
+.pa-persona > i { display:grid; flex:none; place-items:center; width:42px; height:42px; border-radius:50%; background:var(--azul); color:#fff; font-style:normal; font-weight:700; font-size:.92rem; }
+.pa-persona > div { min-width:0; }
+.pa-persona .te-marca { margin-left:8px; }
+.pa-nadie > i { background:var(--oro-suave); color:var(--oro-texto); }
+#paEstado:not(:empty) { margin:0 0 14px; }
+#vistaPagina .te-filtros:first-child { margin-top:0; }
+.pa-efecto p,#paginaVentana .ventana-campos > p { margin:0; }
+#vistaPagina .te-caja > h2 { margin:0 0 6px; color:var(--azul-fuerte); font-size:1.08rem; }
+#vistaPagina .te-caja > input[type=search] { width:100%; }
+.pa-estado { display:grid; grid-template-columns:1fr 1fr; gap:16px; }
+.pa-estado > .te-caja { margin:0; }
+.pa-estado .te-acciones { margin-top:14px; }
+.pa-datos { display:grid; grid-template-columns:1fr auto; gap:9px 12px; margin:14px 0 0; }
+.pa-datos dt { color:var(--suave); }
+.pa-datos dd { margin:0; color:var(--azul-fuerte); font-weight:700; text-align:right; overflow-wrap:anywhere; }
+.pa-hecho { display:grid; grid-template-columns:150px minmax(0,1fr) 190px; }
+.pa-hecho time,.pa-hecho span { color:var(--suave); }
+@media (max-width:700px) {
+  #vistaPagina .pestanas > * { padding-inline:11px; }
+  .pa-cuenta { flex-wrap:wrap; }
+  .pa-cuenta > .te-acciones { flex:1 0 100%; }
+  .pa-cuenta > .te-acciones .boton-volver { flex:1; }
+  .pa-estado { grid-template-columns:minmax(0,1fr); }
+  .pa-estado .te-cabecera { flex-wrap:nowrap; }
+  .pa-estado .te-cabecera > div { min-width:0; }
+  .pa-hecho { grid-template-columns:minmax(0,1fr) auto; }
+  .pa-hecho time { grid-area:1/2; }
+  .pa-hecho strong { grid-area:1/1; }
+  .pa-hecho span { grid-column:1/-1; }
+}

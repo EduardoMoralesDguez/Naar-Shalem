@@ -1,8 +1,8 @@
-export function generarWorker({version,assets,resumen}){
+export function generarWorker({version,assets,resumen,fecha,base}){
  return `// Generado automáticamente. Solo archivos estáticos; nunca datos de Supabase.
 const CACHE=${JSON.stringify('naar-static-'+version)};
 const ASSETS=${JSON.stringify(assets)};
-const VERSION=${JSON.stringify({version,resumen})};
+const VERSION=${JSON.stringify({version,resumen,fecha,base})};
 const urls=ASSETS.map(p=>new URL(p,self.registration.scope).href);
 self.addEventListener('install',event=>event.waitUntil(caches.open(CACHE).then(cache=>cache.addAll(urls.map(url=>new Request(url,{cache:'reload'}))))));
 self.addEventListener('activate',event=>event.waitUntil((async()=>{

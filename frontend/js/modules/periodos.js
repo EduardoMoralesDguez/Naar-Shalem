@@ -1,3 +1,4 @@
+import {permiso} from '../lib/permiso.js';
 import {guardarOrganizacion} from '../services/organizacion.js';
 import {estadoCompetenciaLocal} from '../services/competencia-local.js';
 import {crearNodo as node} from '../lib/dom.js';
@@ -61,7 +62,7 @@ export function crearGestionPeriodos({obtenerPanel,cambiarCiclo,mutar,boton,tabl
   $('peNuevo').hidden=!!panel.ciclo_finalizado||!panel.id_ciclo||!panel.vigente;
   $('peMesesCrear').hidden=$('peNuevo').hidden||!hayMesesLibres(panel);
   $('peNuevoCiclo').hidden=!aniosDisponibles(panel).length;
-  $('cpFinalizarCiclo').hidden=!panel.id_ciclo||!panel.vigente;
+  $('cpFinalizarCiclo').hidden=!panel.id_ciclo||!panel.vigente||Boolean(panel.ciclo_finalizado)&&!permiso.cargos;
   $('peEstadoAnual').closest('section').hidden=!panel.id_ciclo;
   const destino=$('cpCortesLista');destino.replaceChildren();
   $('peNuevo').closest('.barra-seccion').hidden=!panel.id_ciclo;

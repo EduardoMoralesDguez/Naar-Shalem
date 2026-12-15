@@ -3,6 +3,7 @@
 -- Conserva únicamente el perfil, contactos, salud y vínculo de Ezequiel.
 -- NO elimina tablas, funciones, cuentas auth.users ni archivos Storage.
 -- Las otras cuentas Auth quedan sin vínculo y no pueden entrar al portal.
+-- Al terminar, nombrar otra vez al administrador con database/admin/nombrar_administrador.sql.
 BEGIN;
 SET LOCAL lock_timeout='5s';
 SELECT pg_advisory_xact_lock(728401);
@@ -17,7 +18,7 @@ DO $$ BEGIN
  IF (SELECT count(*) FROM conservar_usuario)<>1 THEN
  RAISE EXCEPTION 'Se necesita exactamente un Ezequiel activo, Directiva y vinculado a Auth. No se borró nada.';
  END IF;
- IF NOT EXISTS(SELECT 1 FROM privado.migraciones WHERE version='056_notificaciones') THEN RAISE EXCEPTION 'Aplica primero 056.';END IF;
+ IF NOT EXISTS(SELECT 1 FROM privado.migraciones WHERE version='057_pagina') THEN RAISE EXCEPTION 'Aplica primero 057.';END IF;
 END $$;
 CREATE TEMP TABLE conservar_contacto ON COMMIT DROP AS SELECT * FROM privado.usuarios_contacto WHERE id_usuario IN(SELECT id_usuario FROM conservar_usuario);
 CREATE TEMP TABLE conservar_salud ON COMMIT DROP AS SELECT * FROM privado.usuarios_salud WHERE id_usuario IN(SELECT id_usuario FROM conservar_usuario);
@@ -26,6 +27,7 @@ CREATE TEMP TABLE conservar_publico ON COMMIT DROP AS SELECT * FROM privado.dire
 UPDATE conservar_usuario SET id_ciclo=NULL,id_unidad=NULL,id_clase=NULL,version_perfil=version_perfil+1;
 -- Lista explícita: RESTRICT evita alcanzar tablas ajenas a este reinicio.
 TRUNCATE TABLE
+ privado.administradores,privado.cuentas_bloqueadas,privado.pagina_bitacora,
  public.asistencias,public.ciclos,public.clases,public.conquistador_especialidades,
  public.cuotas,public.especialidades,public.solicitudes_ingreso,public.unidades,public.usuarios,
  privado.asistencia_operaciones,privado.avisos,privado.avisos_destinos,privado.avisos_dispositivos,privado.avisos_envios,privado.avisos_preferencias,privado.bitacora_reuniones,privado.cobros_revision,privado.competencia_config,
