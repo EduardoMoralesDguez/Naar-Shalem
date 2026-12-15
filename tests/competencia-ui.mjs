@@ -115,7 +115,7 @@ assert.equal(await evaluate("document.querySelectorAll('#inicio a[href=\"#cuotas
 assert.equal(await evaluate("document.getElementById('inicioPuntos').getAttribute('href')"),'#competencia/puntaje');
 assert.equal(await evaluate("document.getElementById('inicioPuntosTexto').textContent"),'Asignar puntos');
 await evaluate("location.hash='competencia/puntaje'");await waitFor("document.getElementById('cpGuardar')&&!document.getElementById('cpCampos').disabled");
-assert.equal(await evaluate("document.querySelectorAll('#vistaCompetencia > .cp-menu .cp-tarjeta').length===2"),true);
+assert.equal(await evaluate("document.querySelectorAll('#vistaCompetencia > .cp-menu .cp-tarjeta').length===3"),true);
 await evaluate("fixture.sinPeriodo=true;window.dispatchEvent(new Event('online'))");await waitFor("document.getElementById('cpFaltaPeriodo')&&!document.getElementById('cpCampos').disabled");
 assert.equal(await evaluate("document.getElementById('cpGuardar')"),null);
 assert.equal(await evaluate("document.querySelector('#cpFaltaPeriodo a').getAttribute('href')"),'#periodos/'+await evaluate('fixture.captura.fecha'));

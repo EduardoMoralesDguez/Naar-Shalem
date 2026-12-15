@@ -4,7 +4,7 @@ Lista para probar la página real, en orden. Marca `[x]` si salió bien o anota 
 
 ## Antes de empezar
 
-- [ ] Migraciones 040 a 053 ejecutadas en Supabase y, después, la página publicada.
+- [ ] Migraciones 040 a 054 ejecutadas en Supabase y, después, la página publicada.
 - [ ] Cuatro cuentas de prueba: Directiva, consejero, capitán y conquistador. Cada una con correo distinto.
 - [ ] El capitán y el conquistador en la **misma unidad**, y un integrante más en **otra unidad**.
 - [ ] Datos inventados, sobre todo en salud. No usar los de un menor real.
@@ -210,6 +210,19 @@ Con Directiva, en Administración → Solicitudes → «Directiva en la página 
 - [ ] **21.6** Guardar como PDF desde un celular Android y un iPhone: se lee completo. El iPhone puede sacarlo vertical.
 - [ ] **21.7** Consejero, capitán y conquistador: no ven el botón y, al escribir `#consultar/salud`, llegan a Integrantes.
 - [ ] **21.8** Cerrar sesión con la hoja abierta: no queda nada en pantalla.
+
+## 22. Retos (054)
+
+- [ ] **22.1** Directiva, Competencia → Retos: crear uno por unidad, con puntos. La meta de cada unidad es la meta por integrante × sus conquistadores y capitanes.
+- [ ] **22.2** Consejero: «Anotar avance» solo muestra a su unidad. La barra sube al guardar.
+- [ ] **22.3** Abrir «Avances anotados» y quitar uno: la barra baja.
+- [ ] **22.4** Conquistador y capitán: ven las barras de todas las unidades, con la suya marcada, y solo su propio avance. Sin botones.
+- [ ] **22.5** Reto por integrante con asistencias: cuenta al cerrar la reunión, no antes.
+- [ ] **22.6** Terminar un reto con puntos: elegir la reunión. Los puntos aparecen ahí como extra «Reto: …» y en la clasificación de Directiva.
+- [ ] **22.7** Volver a guardar esa reunión: el premio sigue ahí.
+- [ ] **22.8** «Reabrir» el reto: los puntos se quitan. Con el periodo ya cerrado, no deja y lo explica.
+- [ ] **22.9** Reto con otro premio, como un parche: se termina sin pedir reunión y sin mover puntos.
+- [ ] **22.10** Dos personas a la vez: si el avance cambió antes de confirmar, no se entrega nada y se ve lo nuevo.
 
 ## Detalles por corregir
 

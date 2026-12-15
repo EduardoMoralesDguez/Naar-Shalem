@@ -5,7 +5,7 @@
 #directorio,#editor,#vistaSalud { --tono:var(--turquesa-fuerte); --foto:url(../img/publica/galeria-02.webp); --pos:50% 28%; }
 #vistaOrganizacion { --tono:var(--vino-fuerte); --foto:url(../img/publica/galeria-08.webp); --pos:50% 62%; }
 .vista:has(#calNueva) { --foto:url(../img/login/portada.webp); --pos:50% 30%; }
-#vistaCompetencia { --tono:var(--vino-fuerte); --foto:url(../img/publica/galeria-03.webp); --pos:50% 14%; }
+#vistaCompetencia,#vistaRetos { --tono:var(--vino-fuerte); --foto:url(../img/publica/galeria-03.webp); --pos:50% 14%; }
 #vistaClases { --tono:var(--turquesa-fuerte); --foto:url(../img/publica/galeria-04.webp); --pos:50% 38%; }
 #vistaEspecialidades { --foto:url(../img/publica/galeria-07.webp); --pos:50% 24%; }
 

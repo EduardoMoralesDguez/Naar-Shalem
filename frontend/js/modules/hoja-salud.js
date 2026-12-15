@@ -5,6 +5,7 @@ import {crearVentana,campo} from '../lib/ventana.js';
 import {elegirIntegrantes} from '../lib/elegir-integrantes.js';
 import {telefonoLegible} from '../lib/campos.js';
 import {vacio} from '../lib/vacio.js';
+import {rangoFechas,fechaTexto} from '../lib/fechas.js';
 import {mensajeError} from '../lib/errores.js';
 import {obtenerUsuarios} from '../services/catalogo.js';
 import {listarActividades} from '../services/calendario.js';
@@ -13,8 +14,7 @@ const DATOS=[['alergias','Alergias','Ninguna'],['padecimientos','Padecimientos',
 let vista,ventana,imprimir,avisos,cuerpo,revision=0;
 // Solo a quiénes se eligió, para volver después de completar una ficha. Los datos de salud no se conservan.
 let seleccion=null;
-const dia=f=>new Date(f+'T12:00:00'),larga=f=>dia(f).toLocaleDateString('es-MX',{day:'numeric',month:'long'}),conAnio=f=>dia(f).toLocaleDateString('es-MX',{day:'numeric',month:'long',year:'numeric'});
-const fechas=a=>!a.fecha_fin||a.fecha_fin===a.fecha?larga(a.fecha):a.fecha.slice(0,7)===a.fecha_fin.slice(0,7)?`${dia(a.fecha).getDate()} al ${larga(a.fecha_fin)}`:`${larga(a.fecha)} al ${larga(a.fecha_fin)}`;
+const fechas=a=>rangoFechas(a.fecha,a.fecha_fin);
 const incompleta=i=>DATOS.some(([c])=>i[c]==null)||!i.contacto_emergencia||!i.emergencia_telefono;
 const cuidados=i=>DATOS.some(([c])=>i[c]);
 const clase=(e,nombre)=>{e.className=nombre;return e;};
@@ -78,7 +78,7 @@ function pintar(hoja){
  cab.append(logo,textos,node('b','CONFIDENCIAL'));papel.append(cab);
  const grupos=new Map();for(const i of lista){if(!grupos.has(i.grupo))grupos.set(i.grupo,[]);grupos.get(i.grupo).push(i);}
  for(const [nombre,gente] of grupos)papel.append(node('h3',`${nombre} · ${gente.length}`),tabla(nombre,gente));
- const pie=clase(node('footer'),'hs-pie');pie.append(node('span',`Generada por ${hoja.generada_por} el ${conAnio(hoja.fecha)}`),node('span','Destruir al terminar la actividad'));papel.append(pie);
+ const pie=clase(node('footer'),'hs-pie');pie.append(node('span',`Generada por ${hoja.generada_por} el ${fechaTexto(hoja.fecha,true)}`),node('span','Destruir al terminar la actividad'));papel.append(pie);
  const marco=clase(node('div'),'hs-marco');marco.append(papel);cuerpo.append(marco);imprimir.hidden=false;
 }
 function tabla(grupo,gente){

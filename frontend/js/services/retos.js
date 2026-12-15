@@ -1,0 +1,10 @@
+import {crearRpc} from '../lib/rpc.js';
+const rpc=crearRpc(15000);
+export const listarRetos=()=>rpc('retos_listar');
+export const guardarReto=(id,version,datos)=>rpc('reto_guardar',{p_id:id,p_version:version,p_datos:datos});
+export const eliminarReto=(id,version)=>rpc('reto_eliminar',{p_id:id,p_version:version});
+export const anotarReto=(operacion,id,fecha,avances)=>rpc('reto_anotar',{p_operacion:operacion,p_reto:id,p_fecha:fecha,p_avances:avances});
+export const movimientosReto=id=>rpc('reto_movimientos',{p_reto:id});
+export const quitarAvance=id=>rpc('reto_quitar_avance',{p_id:id});
+export const terminarReto=(id,version,ganadores,reunion)=>rpc('reto_terminar',{p_id:id,p_version:version,p_ganadores:ganadores,p_reunion:reunion||null});
+export const reabrirReto=(id,version)=>rpc('reto_reabrir',{p_id:id,p_version:version});
