@@ -4,7 +4,7 @@ Lista para probar la página real, en orden. Marca `[x]` si salió bien o anota 
 
 ## Antes de empezar
 
-- [ ] Migraciones 040 a 048 ejecutadas en Supabase y, después, la página publicada.
+- [ ] Migraciones 040 a 049 ejecutadas en Supabase y, después, la página publicada.
 - [ ] Cuatro cuentas de prueba: Directiva, consejero, capitán y conquistador. Cada una con correo distinto.
 - [ ] El capitán y el conquistador en la **misma unidad**, y un integrante más en **otra unidad**.
 - [ ] Datos inventados, sobre todo en salud. No usar los de un menor real.
@@ -164,6 +164,16 @@ Con las mismas cuentas del flujo 14. Para probarlo, marca todo el cuadernillo a 
 - [ ] **17.3** Las fotos de los encabezados se ven bien en el teléfono y el título se lee.
 - [ ] **17.4** Al capturar puntos, la asistencia cambia de color: verde, amarillo o rojo.
 - [ ] **17.5** Abrir una ventana de registro en el teléfono: se ven el título, los campos y los botones.
+
+## 18. Formularios
+
+- [ ] **18.1** Abrir un perfil con teléfono guardado con +52: se ve con la bandera y sin el +52, como 921 123 45 67.
+- [ ] **18.2** Escribir letras en un teléfono: no entran. Escribir 8 números y salir del campo: dice «Faltan 2 dígitos» y no deja guardar.
+- [ ] **18.3** En el celular, el teléfono abre el teclado de números y se separa solo al escribir, pegar y autocompletar.
+- [ ] **18.4** Escribir un número en un nombre: no entra. Escribir un correo sin terminación: avisa.
+- [ ] **18.5** Elegir la fecha de nacimiento: aparece la edad. Con una fecha futura, avisa.
+- [ ] **18.6** Enviar vacía la solicitud de la página pública: marca en rojo lo que falta y lleva al primero.
+- [ ] **18.7** Registrar un abono: solo acepta números y dos decimales.
 
 ## Detalles por corregir
 

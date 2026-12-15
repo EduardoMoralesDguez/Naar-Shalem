@@ -108,3 +108,11 @@ Borra los demás perfiles, solicitudes, ciclos, inscripciones, unidades, clases,
 `npm test`, `npm run check` y `node tests/portada-ui.mjs` cubren las migraciones, aceptación, permisos por unidad/cargo, servidor de invitaciones con Auth simulado, conservación del acceso al reiniciar y pantallas de escritorio/móvil. Las pruebas usan únicamente perfiles ficticios en bases aisladas.
 
 El envío y la entrega de correo requieren probar una invitación real después de configurar y desplegar Supabase; las pruebas locales no verifican SMTP.
+
+## Formularios y teléfonos (049)
+
+- `frontend/js/lib/campos.js` aplica las reglas a todos los formularios según el tipo y el nombre del campo; `frontend/css/campos.css` tiene su aspecto.
+- Teléfono: 10 dígitos, se escribe y se guarda como `921 123 45 67`. Al pegar un número con `+52` o `+52 1` se quita la clave. Lo comprueba también el servidor (`privado.revisar_telefonos`), en solicitudes, datos personales, contacto de emergencia y Directiva pública.
+- Un número anterior que no tenga 10 dígitos se muestra como está y se puede volver a guardar sin cambios. Al corregirlo ya se piden 10.
+- Una solicitud recibida antes de 049 se puede aceptar o ligar con su teléfono original.
+- Nombres: solo letras, acentos, espacio, guion, punto y apóstrofo. Correo: sin espacios y en minúsculas. Nacimiento: sin fechas futuras. Estas reglas están en la pantalla.

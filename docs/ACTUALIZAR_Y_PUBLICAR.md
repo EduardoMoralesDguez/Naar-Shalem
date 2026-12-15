@@ -14,6 +14,8 @@ Prueba real de actualización entre versiones: `node tests/actualizacion-ui.mjs`
 
 ---
 
+> **Actualización 049:** ejecuta `database/migrations/049_telefonos_mexico.sql` después de 048 y **antes** de publicar el frontend. Los teléfonos se guardan con 10 dígitos, como `921 123 45 67`. No modifica los números existentes: uno anterior de otra longitud se conserva mientras nadie lo cambie. Ver [DATOS_Y_CUENTAS.md](DATOS_Y_CUENTAS.md).
+
 > **Actualización 046–048:** ejecuta, en orden, `046_cuadernillos.sql`, `047_tareas_clase.sql` y `048_cierre_clase.sql` **antes** de publicar el frontend. Ver [CLASES.md](CLASES.md).
 
 > **Actualización 042–045:** ejecuta, en orden y **antes** de publicar el frontend, `042_especialidades.sql`, `043_cursos_especialidades.sql`, `044_biblioteca.sql` y `045_biblioteca_enlaces.sql`. Ver [ESPECIALIDADES.md](ESPECIALIDADES.md).

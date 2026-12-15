@@ -47,7 +47,7 @@ try{
  assert.equal((await (await entrar(50),ver(40))).padecimientos,'Asma');
  await falla(guardar(40,2,ficha),'42501');await falla(pendientes(),'42501');await falla(q('select * from privado.usuarios_salud'),'42501');
  // Capitán: solo su unidad, aunque comparta clase, y sin padecimientos ni medicamentos.
- await entrar(54);p=await ver(40);assert.equal(p.alergias,'Penicilina');assert.equal(p.emergencia_telefono,'228 123 4567');assert.ok(!('padecimientos' in p)&&!('medicamentos' in p));await niega(43);await falla(guardar(40,2,ficha),'42501');
+ await entrar(54);p=await ver(40);assert.equal(p.alergias,'Penicilina');assert.equal(p.emergencia_telefono,'228 123 45 67');assert.ok(!('padecimientos' in p)&&!('medicamentos' in p));await niega(43);await falla(guardar(40,2,ficha),'42501');
  // El titular y quien no tiene sesión no acceden.
  await entrar(40);await niega(40);await niega(41);await db.exec('RESET ROLE;SET ROLE anon');await niega(40);
  // Perder el cargo, la clase o la inscripción quita el acceso enseguida.

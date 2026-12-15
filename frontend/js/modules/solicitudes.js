@@ -1,3 +1,4 @@
+import {telefonoLegible} from '../lib/campos.js';
 import {listarSolicitudes,resolverSolicitud,aceptarSolicitud,perfilesSolicitud,ligarSolicitud,directivaEditable,publicarDirectivo} from '../services/publica.js';
 import {obtenerUsuarios} from '../services/catalogo.js';
 import {decidirCuenta,invitarCuenta} from '../services/personales.js';
@@ -25,7 +26,7 @@ async function cargar(){if(!autorizado)return;const rev=revision;if(!$('soLista'
  try{const filas=await listarSolicitudes($('soFiltro').value);if(rev!==revision)return;$('soLista').replaceChildren();$('soEstado').textContent='';
  if(!filas.length)$('soLista').append(vacio('sobre',({Pendiente:'No hay solicitudes pendientes',Aceptada:'Aún no hay solicitudes aceptadas',Rechazada:'No hay solicitudes rechazadas'})[$('soFiltro').value]||'Aún no hay solicitudes',''));
  for(const s of filas){const card=node('article'),cabecera=node('header'),estado=node('span',s.estado);estado.className='so-insignia';estado.dataset.estado=s.estado;cabecera.className='so-fila';cabecera.append(node('h3',s.nombre_menor),estado);card.append(cabecera,node('p','Recibida el '+dia(s.creado_en)+(s.fecha_nacimiento?' · Nació el '+dia(s.fecha_nacimiento+'T12:00:00'):'')),node('p','Tutor: '+s.nombre_tutor));
- const tel=node('a',s.telefono);tel.href='tel:'+s.telefono.replace(/[^+0-9]/g,'');const mail=node('a',s.correo);mail.href='mailto:'+s.correo;card.append(tel,node('span',' · '),mail);const mensaje=node('p',s.mensaje);mensaje.className='so-mensaje';card.append(mensaje);
+ const tel=node('a',telefonoLegible(s.telefono));tel.href='tel:'+s.telefono.replace(/[^+0-9]/g,'');const mail=node('a',s.correo);mail.href='mailto:'+s.correo;card.append(tel,node('span',' · '),mail);const mensaje=node('p',s.mensaje);mensaje.className='so-mensaje';card.append(mensaje);
  const acciones=node('div');acciones.className='so-acciones';
  if(s.estado==='Pendiente'){acciones.append(boton('Revisar',()=>revisar(s)),boton('Rechazar',async()=>{if(ocupado||!confirm('¿Rechazar esta solicitud?'))return;ocupado=true;try{await resolverSolicitud({p_solicitud:s.id,p_accion:'Rechazar'});await cargar();}catch(e){$('soEstado').textContent=mensajeError(e);}finally{ocupado=false;}}));}
  if(s.id_usuario){const a=node('a','Ver perfil');a.href='#perfil/'+s.id_usuario;const asignar=node('a','Asignar unidad y clase');asignar.href='#administracion/asignaciones/'+s.id_usuario;a.className=asignar.className='boton-volver';acciones.append(a,asignar);}card.append(acciones);$('soLista').append(card);}
@@ -35,7 +36,7 @@ const CAMPOS=[['fecha_nacimiento','Fecha de nacimiento'],['correo_personal','Cor
 const COINCIDE={nombre:'nombre',fecha_nacimiento:'fecha de nacimiento',telefono_tutor:'teléfono del tutor',correo_personal:'correo'};
 const deSolicitud=s=>({fecha_nacimiento:s.fecha_nacimiento,correo_personal:s.correo?.toLowerCase(),telefono_personal:s.telefono_personal,nombre_tutor:s.nombre_tutor,telefono_tutor:s.telefono});
 const comparable=(campo,valor)=>campo.startsWith('telefono')?valor.replace(/[^0-9]/g,'').slice(-10):valor.trim().toLowerCase();
-const legible=(campo,valor)=>campo==='fecha_nacimiento'?dia(valor+'T12:00:00'):valor;
+const legible=(campo,valor)=>campo==='fecha_nacimiento'?dia(valor+'T12:00:00'):campo.startsWith('telefono')?telefonoLegible(valor):valor;
 function paso(id,titulo){for(const x of ['soElegir','soAceptar','soLigar','soInvitar'])$(x).hidden=x!==id;$('soTitulo').textContent=titulo;$('soError').textContent='';if($('soDialogo').open){$('soDialogo').scrollTop=0;$('soTitulo').focus();}}
 function bloquear(si){ocupado=si;$('soDialogo').querySelectorAll('button').forEach(b=>b.disabled=si);}
 function revisar(s){seleccion=s;elegido=ligado=null;$('soBuscar').reset();llenarNuevo(s);paso('soElegir','Revisar solicitud');$('soDialogo').showModal();$('soTitulo').focus();void buscarPerfiles();}

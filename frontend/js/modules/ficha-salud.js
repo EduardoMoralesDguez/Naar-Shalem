@@ -1,5 +1,6 @@
 // Ficha de salud del perfil. null = nadie lo ha registrado; '' = la familia confirmó que no hay.
 import {crearNodo as node} from '../lib/dom.js';
+import {telefonoLegible} from '../lib/campos.js';
 import {mensajeError,esConflicto} from '../lib/errores.js';
 import {guardarSalud,leerPersonales} from '../services/personales.js';
 const SANGRE=['A+','A-','B+','B-','AB+','AB-','O+','O-'];
@@ -16,7 +17,7 @@ export function crearFicha(id,datos,admin,vigente){
   for(const [campo,nombre,vacio] of DATOS)if(campo in datos)dato(nombre,datos[campo]==null?'Sin registrar':datos[campo]||vacio,datos[campo]==null?'falta':datos[campo]&&campo==='alergias'?'alerta':'');
   dato('Tipo de sangre',datos.tipo_sangre||'Sin registrar',datos.tipo_sangre?'':'falta');
   const contacto=dato('Contacto de emergencia',datos.contacto_emergencia?[datos.contacto_emergencia,datos.emergencia_parentesco].filter(Boolean).join(', '):'Sin registrar',datos.contacto_emergencia?'':'falta');
-  if(datos.emergencia_telefono){const llamar=node('a','Llamar al '+datos.emergencia_telefono);llamar.href='tel:'+datos.emergencia_telefono.replace(/[^+0-9]/g,'');llamar.className='boton-volver';contacto.append(llamar);}
+  if(datos.emergencia_telefono){const llamar=node('a','Llamar '+telefonoLegible(datos.emergencia_telefono));llamar.href='tel:'+datos.emergencia_telefono.replace(/[^+0-9]/g,'');llamar.className='boton-volver';contacto.append(llamar);}
   const estado=node('p',mensaje);estado.setAttribute('role','status');
   caja.replaceChildren(titulo,grid,estado);
   if(!admin)return;

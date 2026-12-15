@@ -29,7 +29,7 @@ vista.innerHTML = `
  </section>
  <section id="cuAuditoria" class="tarjeta-panel cu-panel" hidden><h2>Bitácora de cambios</h2><div class="tabla-caja cu-scroll"><table class="cu-tabla"><thead><tr><th>Fecha</th><th>Registró</th><th>Movimiento</th><th>Integrante / actividad</th><th>Motivo</th></tr></thead><tbody id="cuBitacora"></tbody></table></div></section>
  <dialog id="cuDialogo" class="cu-dialogo"><form id="cuFormulario"><h2 id="cuTitulo"></h2>
- <label id="cuMontoCampo">Importe recibido ($)<input id="cuMonto" type="number" min="0.01" max="100000" step="0.01" required></label>
+ <label id="cuMontoCampo">Importe recibido<input id="cuMonto" type="number" min="0.01" max="100000" step="0.01" required></label>
  <label id="cuFechaCampo">Fecha de recepción<input id="cuFechaPago" type="date" required></label>
  <fieldset id="cuAplicar"><legend>Aplicar a</legend><div id="cuOpciones"></div></fieldset><p id="cuSobra" role="status" hidden></p>
  <label>Nota / motivo<input id="cuNota" maxlength="500"></label>

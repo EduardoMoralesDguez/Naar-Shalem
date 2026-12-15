@@ -1,0 +1,30 @@
+/* Campos de formulario: bandera, iconos, edad y errores junto al dato. */
+.campo-caja { position:relative; display:block; width:100%; min-width:0; }
+.campo-caja > input { width:100%; }
+.campo-bandera { position:absolute; left:13px; top:50%; width:30px; height:20px; transform:translateY(-50%); border-radius:4px; box-shadow:0 0 0 1px #0D274B26; pointer-events:none; }
+.campo-tel::after { content:""; position:absolute; left:54px; top:11px; bottom:11px; width:1px; background:var(--linea-campo); opacity:.55; pointer-events:none; }
+.campo-tel > input[type=tel] { padding-left:66px; font-variant-numeric:tabular-nums; letter-spacing:.03em; }
+.campo-tel > input::placeholder { color:#8496AE; }
+.campo-dinero > span { position:absolute; left:0; top:0; bottom:0; display:grid; place-items:center; width:44px; border-radius:var(--radio-campo) 0 0 var(--radio-campo); color:var(--azul); font-weight:700; pointer-events:none; }
+.campo-dinero > input[type=number] { padding-left:40px; font-size:1.15rem; font-weight:600; }
+input[type=number] { appearance:textfield; }
+input[type=number]::-webkit-inner-spin-button { display:none; }
+:is(input.campo-correo,input.campo-persona,input.campo-enlace):not([type=checkbox]) { padding-left:46px; background:#fff no-repeat 14px center/20px; }
+input.campo-correo:not([type=checkbox]) { background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23173B70' stroke-width='1.8' stroke-linejoin='round'%3E%3Crect x='3' y='5' width='18' height='14' rx='2.500'/%3E%3Cpath d='m4 7 8 6 8-6'/%3E%3C/svg%3E"); }
+input.campo-persona:not([type=checkbox]) { background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23173B70' stroke-width='1.8' stroke-linecap='round'%3E%3Ccircle cx='12' cy='8' r='4'/%3E%3Cpath d='M4.500 20c.800-4 3.700-6 7.500-6s6.700 2 7.500 6'/%3E%3C/svg%3E"); }
+input.campo-enlace:not([type=checkbox]) { background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23173B70' stroke-width='1.8' stroke-linecap='round'%3E%3Cpath d='M10 14a4 4 0 0 0 5.700 0l3-3A4 4 0 0 0 13 5.300l-1 1M14 10a4 4 0 0 0-5.700 0l-3 3A4 4 0 0 0 11 18.700l1-1'/%3E%3C/svg%3E"); }
+.campo-edad { position:absolute; right:46px; top:50%; transform:translateY(-50%); padding:3px 10px; border-radius:99px; background:var(--turquesa-suave); color:var(--turquesa-fuerte); font-size:.82rem; font-weight:700; pointer-events:none; }
+.campo-opcional { color:var(--suave); font-weight:500; font-size:.84rem; }
+label:has(> .campo-opcional) { grid-template-columns:auto 1fr; column-gap:6px; align-items:baseline; }
+label:has(> .campo-opcional) > :is(input,select,textarea,.campo-caja,.campo-error),#lpSolicitud > label:has(small) > :is(.campo-caja,.campo-error) { grid-column:1/-1; }
+.campo-error { display:flex; align-items:center; gap:6px; color:var(--rojo-texto); font-size:.86rem; font-weight:600; }
+.campo-error::before { content:"!"; flex:none; display:grid; place-items:center; width:17px; height:17px; border-radius:50%; background:var(--rojo-texto); color:#fff; font-size:.72rem; font-weight:800; }
+:is(input:not([type=checkbox],[type=radio],[type=color]),select,textarea)[aria-invalid=true] { border-color:var(--rojo-texto); background-color:#FFF7F6; }
+:is(input:not([type=checkbox],[type=radio],[type=color]),select,textarea)[aria-invalid=true]:focus { box-shadow:0 0 0 1px var(--rojo-texto),0 0 0 5px #FF1A1026; }
+input[type=checkbox][aria-invalid=true] { border-color:var(--rojo-texto); }
+.lp-consentimiento label:has(.campo-error) { flex-wrap:wrap; }
+/* Ficha y datos personales */
+@media(min-width:1180px) { .ficha-grid { grid-template-columns:repeat(5,minmax(0,1fr)); } }
+.ficha-grid [data-tipo=falta] { border:1px dashed var(--linea-campo); background:var(--fondo); }
+@media(min-width:1180px) { #personalesForm > .personales-grid { grid-template-columns:repeat(3,minmax(0,1fr)); } }
+.ficha-grid a { padding-inline:10px; font-size:.88rem; white-space:nowrap; }

@@ -1,5 +1,6 @@
 import {crearNodo as node} from '../lib/dom.js';
 import {crearFicha} from './ficha-salud.js';
+import {telefonoLegible} from '../lib/campos.js';
 import {mensajeError} from '../lib/errores.js';
 import {leerPersonales,guardarPersonales,decidirCuenta,invitarCuenta} from '../services/personales.js';
 export function limpiarPersonales(){document.getElementById('perfilPersonales')?.remove();}
@@ -20,7 +21,7 @@ export async function mostrarPersonales(id,rol,vigente,esDirectivo=false,aviso='
  if(admin){const input=node('input');input.name=nombre;
  input.type=tipo;input.maxLength=tipo==='tel'?20:tipo==='email'?254:150;if(tipo==='date'){input.min='1900-01-01';input.max=new Date().toLocaleDateString('en-CA');}
  input.value=datos[nombre]||'';label.append(input);
- }else label.append(node('strong',datos[nombre]||'Sin registrar'));grid.append(label);}
+ }else label.append(node('strong',(tipo==='tel'?telefonoLegible(datos[nombre]):datos[nombre])||'Sin registrar'));grid.append(label);}
  // Los adultos no llevan tutor. El campo oculto conserva lo que ya estuviera guardado.
  const verTutor=fecha=>{for(const l of tutor)l.hidden=esDirectivo||esAdulto(fecha);};verTutor(datos.fecha_nacimiento);
  if(admin)grid.querySelector('[name=fecha_nacimiento]').onchange=e=>verTutor(e.target.value);

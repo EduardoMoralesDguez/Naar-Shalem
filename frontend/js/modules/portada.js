@@ -1,3 +1,4 @@
+import {telefonoLegible,digitosTelefono} from '../lib/campos.js';
 import {directivaPublicada,enviarSolicitud,fotoPublica} from '../services/publica.js';
 import {crearNodo as node} from '../lib/dom.js';
 // Textos proporcionados por el club.
@@ -44,11 +45,11 @@ async function cargarDirectiva(){try{const lista=await directivaPublicada();$('l
  for(const d of lista){const card=node('article'),foto=fotoPublica(d),avatar=node('div');avatar.className='lp-avatar';avatar.innerHTML='<svg viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="32" cy="22" r="11"/><path d="M10 57v-5a22 22 0 0 1 44 0v5"/></svg>';
  if(foto){const img=node('img');img.src=foto;img.alt=d.nombre;img.loading='lazy';img.width=360;img.height=360;img.onerror=()=>img.replaceWith(avatar);card.append(img);}else card.append(avatar);
  const texto=node('div');texto.append(node('h3',d.nombre),node('p',d.cargo));const contacto=node('div');contacto.append(node('strong',d.nombre),node('small',d.cargo));
- if(d.telefono){const tel='tel:'+d.telefono.replace(/[^+0-9]/g,''),a=node('a',d.telefono),b=node('a',d.telefono);a.href=b.href=tel;texto.append(a);contacto.append(b);}card.append(texto);$('lpDirectivos').append(card);$('lpTelefonos').append(contacto);}
+ if(d.telefono){const tel='tel:'+d.telefono.replace(/[^+0-9]/g,''),a=node('a',telefonoLegible(d.telefono)),b=node('a',telefonoLegible(d.telefono));a.href=b.href=tel;texto.append(a);contacto.append(b);}card.append(texto);$('lpDirectivos').append(card);$('lpTelefonos').append(contacto);}
  }catch{$('lpDirectivos').textContent='No pudimos cargar a la Directiva. Escríbenos en el formulario.';}}
 export function mostrarPortada(ver){const entrando=portada.hidden;portada.hidden=!ver;if(!ver)$('lpPrivacidad').close();if(ver){$('lpMenu').setAttribute('aria-expanded','false');$('lpNavegacion').classList.remove('abierto');if(!cargada||entrando){cargada=true;void cargarDirectiva();}const id=location.hash.slice(1);requestAnimationFrame(()=>{if(!id.startsWith('publica-')||id==='publica-inicio')window.scrollTo(0,0);else $(id)?.scrollIntoView();});}}
 $('lpSolicitud').onsubmit=async e=>{e.preventDefault();const form=e.target,status=$('lpRespuesta'),datos=Object.fromEntries(new FormData(form));if(datos.sitio_web)return;
- for(const k of Object.keys(datos))datos[k]=datos[k].trim();if([datos.telefono,datos.telefono_personal].filter(Boolean).some(t=>!/^\+?[0-9 ()-]{7,20}$/.test(t)||t.replace(/[^0-9]/g,'').length<7||t.replace(/[^0-9]/g,'').length>15)){status.textContent='Revisa el número de teléfono.';return;}if(!form.elements.privacidad_aceptada.checked){status.textContent='Acepta el aviso de privacidad para enviar tu solicitud.';return;}datos.privacidad_aceptada=true;datos.privacidad_version=PRIVACIDAD_VERSION;
+ for(const k of Object.keys(datos))datos[k]=datos[k].trim();if([datos.telefono,datos.telefono_personal].filter(Boolean).some(t=>digitosTelefono(t).length!==10)){status.textContent='El teléfono debe tener 10 dígitos.';return;}if(!form.elements.privacidad_aceptada.checked){status.textContent='Acepta el aviso de privacidad para enviar tu solicitud.';return;}datos.privacidad_aceptada=true;datos.privacidad_version=PRIVACIDAD_VERSION;
  const boton=form.querySelector('button[type=submit]');boton.disabled=true;status.textContent='Enviando…';
  try{await enviarSolicitud(datos);form.reset();status.textContent='¡Gracias! Pronto nos pondremos en contacto contigo.';}catch(error){status.textContent=error?.code==='PT429'?'Ya recibimos varias solicitudes. Inténtalo más tarde o llama a la Directiva.':'No se pudo enviar. Revisa tu conexión e inténtalo de nuevo.';}finally{boton.disabled=false;}};
 
