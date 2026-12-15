@@ -1,6 +1,7 @@
 import {crearNodo as node} from '../lib/dom.js';
 import {icono} from '../lib/iconos.js';
 import {vacio} from '../lib/vacio.js';
+import {obtenerMiTurno} from '../services/turnos.js';
 import {mensajeError} from '../lib/errores.js';
 import {obtenerNotificacionesResultados,marcarResultado,obtenerResultadoPublicado} from '../services/periodos.js';
 const $=id=>document.getElementById(id);
@@ -14,6 +15,13 @@ anuncio.innerHTML='<div class="pe-dialogo-cabecera"><h2 id="reAnuncioTitulo"></h
 $('aplicacion').append(avisos,anuncio);
 avisos.querySelector('button').onclick=()=>avisos.close();anuncio.querySelector('button').onclick=()=>anuncio.close();$('reDespues').onclick=()=>anuncio.close();
 let usuario=null,enInicio=false,datos=[],revision=0,timer=null,anuncioId=null,cargando=false;
+// El turno de la unidad cambia poco: se consulta al entrar y cada 10 minutos. Lo leído se recuerda en el dispositivo.
+let turno=null,turnoEn=0;
+const claveTurno=()=>`naar-turno-${usuario}`,turnoLeido=()=>{try{return localStorage.getItem(claveTurno())===turno.id+turno.fecha;}catch{return false;}};
+async function cargarTurno(){
+ if(!usuario||!navigator.onLine||Date.now()-turnoEn<600000)return;const de=usuario;turnoEn=Date.now();
+ try{const t=await obtenerMiTurno();if(usuario===de){turno=t;pintar();}}catch{if(usuario===de)turnoEn=0;}
+}
 function reconocimientos(p){
  const grid=node('div');grid.className='re-reconocimientos';
  for(const [clave,titulo,insignia] of [['unidades','Unidad del mes','unidad'],['conquistadores','Conquistador del mes','estrella'],['consejeros','Consejero del mes','persona']]){
@@ -51,9 +59,10 @@ export async function mostrarPublicaciones(destino,seleccion=null,alTerminar=()=
  }catch(e){if(bloque.isConnected)bloque.replaceChildren(node('p',mensajeError(e,'No se pudieron cargar los resultados.')));return true;}
 }
 function pintar(){
- const noLeidas=datos.filter(p=>!p.leida).length;$('reNoLeidas').hidden=!noLeidas;$('reNoLeidas').textContent=noLeidas;campana.setAttribute('aria-label',noLeidas?`Notificaciones: ${noLeidas} sin leer`:'Notificaciones');
+ const noLeidas=datos.filter(p=>!p.leida).length+(turno&&!turnoLeido()?1:0);$('reNoLeidas').hidden=!noLeidas;$('reNoLeidas').textContent=noLeidas;campana.setAttribute('aria-label',noLeidas?`Notificaciones: ${noLeidas} sin leer`:'Notificaciones');
  const lista=$('reLista');lista.replaceChildren();
- if(!datos.length)lista.append(vacio('campana','Aún no hay notificaciones'));
+ if(turno){const item=node('article'),fecha=node('time',new Date(turno.fecha+'T12:00:00').toLocaleDateString('es-MX',{weekday:'long',day:'numeric',month:'long'})+', '+turno.hora),enlace=node('a','Ver turnos');item.className='re-notificacion';item.dataset.leida=String(turnoLeido());fecha.dateTime=turno.fecha;enlace.href='#calendario/turnos';enlace.onclick=()=>avisos.close();item.append(node('h3',`${turno.unidad} dirige el programa`),fecha,enlace);lista.append(item);}
+ if(!datos.length&&!turno)lista.append(vacio('campana','Aún no hay notificaciones'));
  for(const p of datos){
   const item=node('article');item.className='re-notificacion';item.dataset.leida=String(p.leida);item.append(node('h3',p.nombre));if(!vigente(p))item.append(node('p',p.retirada?'Resultados en corrección':'Publicación terminada'));
   const fecha=node('time',new Date(p.creado_en).toLocaleDateString('es-MX',{timeZone:'America/Mexico_City',day:'numeric',month:'short',year:'numeric'}));fecha.dateTime=p.creado_en;item.append(fecha);
@@ -66,7 +75,7 @@ function pintar(){
  if(anuncio.open&&!datos.some(p=>p.id===anuncioId&&vigente(p)))anuncio.close();
 }
 campana.onclick=async()=>{
- if(!usuario)return;avisos.showModal();const rev=revision;const pendientes=datos.filter(p=>!p.leida);
+ if(!usuario)return;avisos.showModal();const rev=revision;if(turno)try{localStorage.setItem(claveTurno(),turno.id+turno.fecha);}catch{/* Sin almacenamiento se muestra otra vez. */}const pendientes=datos.filter(p=>!p.leida);
  await Promise.allSettled(pendientes.map(async p=>{await marcarResultado(p.id,'notificacion');if(rev===revision)p.leida=true;}));if(rev===revision)pintar();
 };
 async function cargar(){
@@ -80,9 +89,9 @@ async function cargar(){
 }
 function programar(){clearTimeout(timer);if(!usuario)return;const restantes=datos.filter(p=>vigente(p)&&!p.anual).map(p=>new Date(p.publicado_hasta)-Date.now());timer=setTimeout(()=>{pintar();void cargar();},Math.max(100,Math.min(60000,...restantes)));}
 export function actualizarResultados(id,inicio){
- revision++;cargando=false;clearTimeout(timer);if(usuario!==id){datos=[];avisos.close();anuncio.close();}usuario=id;enInicio=inicio;if(!inicio)anuncio.close();if(id){pintar();void cargar();}
+ revision++;cargando=false;clearTimeout(timer);if(usuario!==id){datos=[];turno=null;turnoEn=0;avisos.close();anuncio.close();}usuario=id;enInicio=inicio;if(!inicio)anuncio.close();if(id){pintar();void cargar();void cargarTurno();}
 }
-export function limpiarResultados(){revision++;usuario=null;datos=[];clearTimeout(timer);cargando=false;anuncio.close();avisos.close();$('inicioPublicacion').replaceChildren();$('reNoLeidas').hidden=true;}
-window.addEventListener('focus',()=>{if(usuario){pintar();void cargar();}});
-window.addEventListener('online',()=>{if(usuario)void cargar();});
+export function limpiarResultados(){revision++;usuario=null;datos=[];turno=null;turnoEn=0;clearTimeout(timer);cargando=false;anuncio.close();avisos.close();$('inicioPublicacion').replaceChildren();$('reNoLeidas').hidden=true;}
+window.addEventListener('focus',()=>{if(usuario){pintar();void cargar();void cargarTurno();}});
+window.addEventListener('online',()=>{if(usuario){void cargar();void cargarTurno();}});
 window.addEventListener('resultados-publicados',()=>{if(usuario)void cargar();});

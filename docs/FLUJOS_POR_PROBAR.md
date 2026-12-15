@@ -4,7 +4,7 @@ Lista para probar la página real, en orden. Marca `[x]` si salió bien o anota 
 
 ## Antes de empezar
 
-- [ ] Migraciones 040 a 051 ejecutadas en Supabase y, después, la página publicada.
+- [ ] Migraciones 040 a 052 ejecutadas en Supabase y, después, la página publicada.
 - [ ] Cuatro cuentas de prueba: Directiva, consejero, capitán y conquistador. Cada una con correo distinto.
 - [ ] El capitán y el conquistador en la **misma unidad**, y un integrante más en **otra unidad**.
 - [ ] Datos inventados, sobre todo en salud. No usar los de un menor real.
@@ -187,6 +187,18 @@ Con Directiva, en Administración → Solicitudes → «Directiva en la página 
 - [ ] **19.6** Un directivo con teléfono en su perfil y sin teléfono público: la lista dice «Teléfono sin publicar»; con el lápiz, el campo ya lo trae y el botón dice «Publicar». En la página pública todavía no aparece.
 - [ ] **19.7** Cambiarlo por el número del club y publicarlo: la página muestra ese y su perfil conserva el personal.
 - [ ] **19.8** Dejarlo vacío y guardar: no aparece en la página y el campo sigue vacío al volver.
+
+## 20. Turnos de programa (052)
+
+- [ ] **20.1** Directiva, Calendario → Turnos: cada reunión regular por venir tiene su unidad. Las prácticas, reuniones parciales y eventos no salen.
+- [ ] **20.2** Arrastrar una unidad en «Orden de las unidades»: los próximos programas se reparten de nuevo.
+- [ ] **20.3** Con el lápiz, cambiar un turno: la ventana muestra las dos fechas antes de intercambiar y solo cambian esas dos.
+- [ ] **20.4** En la agenda, cancelar una reunión regular: se ve a qué fecha pasa cada unidad. Al confirmar, la cancelada queda marcada y las demás se recorren.
+- [ ] **20.5** Agregar una reunión entre dos fechas: toma el turno que tocaba y las siguientes se recorren.
+- [ ] **20.6** Eliminar una reunión o cambiarla de fecha: los turnos se acomodan al nuevo calendario.
+- [ ] **20.7** Alguien de la unidad que dirige en los próximos 7 días: lo ve en Inicio y en la campana. Otra unidad no recibe nada.
+- [ ] **20.8** Consejero, capitán y conquistador: ven los turnos, con «Tu unidad» marcada, sin lápiz, sin arrastrar y sin el motivo de las canceladas.
+- [ ] **20.9** Desactivar una unidad: sale de los turnos por venir. Crear una: entra al final del orden.
 
 ## Detalles por corregir
 

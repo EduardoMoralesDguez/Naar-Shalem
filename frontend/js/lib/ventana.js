@@ -11,10 +11,10 @@ export function crearVentana(contenedor,id){
   cerrar,
   puedeSalir:()=>{if(!dialogo.open)return true;if(!puedeCerrar())return false;cerrar();return true;},
   // guardar() lanza un Error para seguir en la ventana; alConflicto renueva lo que está detrás.
-  abrir({titulo,campos,accion='Guardar',guardar,alConflicto}){
+  abrir({titulo,campos,accion='Guardar',salir='Cancelar',peligro=false,guardar,alConflicto}){
    sucio=ocupado=false;
-   const form=node('form'),h=node('h2',titulo),error=node('p'),acciones=node('div'),cancelar=node('button','Cancelar'),enviar=node('button',accion);
-   h.id=id+'Titulo';h.tabIndex=-1;error.setAttribute('role','alert');acciones.className='acciones';cancelar.type='button';cancelar.className='boton-volver';enviar.className='boton-principal';
+   const form=node('form'),h=node('h2',titulo),error=node('p'),acciones=node('div'),cancelar=node('button',salir),enviar=node('button',accion);
+   h.id=id+'Titulo';h.tabIndex=-1;error.setAttribute('role','alert');acciones.className='acciones';cancelar.type='button';cancelar.className='boton-volver';enviar.className=peligro?'boton-peligro':'boton-principal';
    cancelar.onclick=()=>{if(puedeCerrar())cerrar();};
    const bloque=node('fieldset');bloque.className='ventana-campos';bloque.append(...campos);acciones.append(cancelar,enviar);form.append(h,bloque,error,acciones);
    form.oninput=()=>{sucio=true;error.textContent='';};

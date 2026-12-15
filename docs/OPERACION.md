@@ -25,7 +25,7 @@ Semana domingo–sábado; fechas y límites diarios en `America/Mexico_City`.
 | Parcial | Una unidad o clase | No | No |
 | Evento | Club, rango inclusivo | No | No |
 
-Pueden existir varias reuniones/cobros el mismo día. Los cobros anteriores compartidos se conservan como legado; no se convierten retroactivamente en deudas independientes. Directiva crea/edita/cancela/elimina; los demás consultan destinatarios autorizados. No están implementados turnos de programa ni su desplazamiento automático.
+Pueden existir varias reuniones/cobros el mismo día. Los cobros anteriores compartidos se conservan como legado; no se convierten retroactivamente en deudas independientes. Directiva crea/edita/cancela/elimina; los demás consultan destinatarios autorizados. Los turnos de programa están en [TURNOS.md](TURNOS.md) (052).
 
 Desde 017, altas y reactivaciones entran en reuniones pendientes elegibles: no pierden los cobros futuros ya programados. Se respetan cierres, fecha de inscripción y exenciones; no se reescriben reuniones cerradas. Las convocatorias y puntos conservan la unidad que correspondía al registro; asignar unidad después no traslada puntos anteriores sin unidad.
 

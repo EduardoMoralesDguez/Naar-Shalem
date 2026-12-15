@@ -4,6 +4,7 @@ import { obtenerCobrosPorRevisar } from '../services/cuotas.js';
 import { fichasPendientes } from '../services/personales.js';
 import { cursosPorConfirmar } from '../services/especialidades.js';
 import { misTareas, cierresPendientes } from '../services/clases.js';
+import { obtenerMiTurno } from '../services/turnos.js';
 import { obtenerEstadoCiclo } from '../services/ciclo.js';
 import { avisoCiclo } from '../lib/ciclo.js';
 import { crearNodo } from '../lib/dom.js';
@@ -17,9 +18,9 @@ const avisos = new Map();
 // Cada aviso lleva a la pantalla donde se resuelve. Sin nada pendiente no se muestra ninguno.
 function avisar(clave, aviso) {
   if (aviso) avisos.set(clave, aviso); else avisos.delete(clave);
-  $('inicioAvisos').replaceChildren(...[...avisos.values()].map(({ texto, enlace, ruta }) => {
+  $('inicioAvisos').replaceChildren(...[...avisos.values()].map(({ texto, enlace, ruta, dibujo = 'campana' }) => {
     const fila = nodo('a', '', 'inicio-aviso'); fila.href = ruta;
-    fila.append(icono('campana'), nodo('span', texto), nodo('strong', enlace)); return fila;
+    fila.append(icono(dibujo), nodo('span', texto), nodo('strong', enlace)); return fila;
   }));
 }
 export function mostrarPendientes(total) {
@@ -93,6 +94,9 @@ export async function cargarInicio(perfil, vigente, silencioso = false) {
       const dia = proxima && fecha(proxima.entrega).toLocaleDateString('es-MX', { day: 'numeric', month: 'short' });
       avisar('tareas', m?.por_revisar ? { texto: `${m.por_revisar} ${m.por_revisar === 1 ? 'tarea' : 'tareas'} de tu clase por revisar.`, enlace: 'Revisar', ruta }
         : n ? { texto: n === 1 ? `Tarea ${proxima.devuelta ? 'por corregir' : 'pendiente'}: ${proxima.titulo}, para el ${dia}.` : `${n} tareas pendientes. La primera, ${proxima.titulo}, es para el ${dia}.`, enlace: 'Ver', ruta } : null);
+    }),
+    !admin && obtenerMiTurno().then(t => {
+      if (vigente()) avisar('turno', t ? { texto: t.fecha === hoy ? 'Tu unidad dirige el programa hoy.' : `Tu unidad dirige el programa el ${fecha(t.fecha).toLocaleDateString('es-MX', { weekday: 'long', day: 'numeric', month: 'long' }).replace(',', '')}.`, enlace: 'Ver', ruta: '#calendario/turnos', dibujo: 'unidad' } : null);
     }),
     cierresPendientes().then(lista => {
       if (!vigente()) return;

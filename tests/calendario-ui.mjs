@@ -136,6 +136,7 @@ if(await evaluate("fixture.fechaDomingo.slice(0,7)!==fixture.meeting.fecha.slice
 await evaluate("[...document.querySelectorAll('#calAgenda button')].find(b=>b.textContent==='Editar').click();document.getElementById('calHora').value='10:00';document.getElementById('calForm').requestSubmit()");
 await waitFor("fixture.actividades[0].hora==='10:00'&&!document.getElementById('calDialogo').open&&!document.getElementById('calNueva').disabled");
 await evaluate("[...document.querySelectorAll('#calAgenda button')].find(b=>b.textContent==='Cancelar actividad').click()");
+await waitFor("document.getElementById('calVentana').open");await evaluate("document.querySelector('#calVentana form').elements.motivo.value='Motivo de prueba';document.querySelector('#calVentana form').requestSubmit()");
 await waitFor("fixture.actividades[0].estado==='anulada'&&!document.getElementById('calNueva').disabled");
 // Eliminar está disponible incluso para la actividad cancelada.
 await evaluate("[...document.querySelectorAll('#calAgenda button')].find(b=>b.textContent==='Eliminar').click()");

@@ -1,4 +1,4 @@
--- Naar-Shalem: instalación NUEVA, estado final de 001–051.
+-- Naar-Shalem: instalación NUEVA, estado final de 001–052.
 -- Generado desde catálogos PostgreSQL por scripts/consolidar-schema.mjs.
 -- No ejecutar sobre una instalación existente. No incluye personas ni movimientos de prueba.
 -- Supabase proporciona auth.uid(), auth.users, roles anon/authenticated y Storage.
@@ -478,6 +478,19 @@ CREATE TABLE "privado"."solicitudes_envios" (
 CREATE TABLE "privado"."solicitudes_sal" (
   "dia" date NOT NULL,
   "sal" text NOT NULL
+);
+
+CREATE TABLE "privado"."turnos" (
+  "id_ciclo" uuid NOT NULL,
+  "posicion" integer NOT NULL,
+  "toca" uuid NOT NULL,
+  "id_unidad" uuid NOT NULL,
+  "id_reunion" uuid
+);
+
+CREATE TABLE "privado"."turnos_orden" (
+  "id_unidad" uuid NOT NULL,
+  "orden" integer NOT NULL
 );
 
 CREATE TABLE "privado"."unidades_revisadas" (
@@ -2229,6 +2242,65 @@ AS $function$
  FROM (SELECT CASE WHEN d ~ '^(52|521)[0-9]{10}$' THEN right(d,10) ELSE d END n
   FROM (SELECT regexp_replace(coalesce(p_texto,''),'[^0-9]','','g') d) x) y;
 $function$;
+
+CREATE OR REPLACE FUNCTION privado.turno_agregar(p_ciclo uuid, p_reunion uuid)
+ RETURNS uuid
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+DECLARE ultimo integer; sigue uuid; BEGIN
+ SELECT o.orden INTO ultimo FROM privado.turnos t LEFT JOIN privado.turnos_orden o ON o.id_unidad=t.toca WHERE t.id_ciclo=p_ciclo ORDER BY t.posicion DESC LIMIT 1;
+ SELECT o.id_unidad INTO sigue FROM privado.turnos_orden o JOIN public.unidades u USING(id_unidad) WHERE u.id_ciclo=p_ciclo AND u.es_activa
+ ORDER BY (o.orden>coalesce(ultimo,-1)) DESC,o.orden,o.id_unidad LIMIT 1;
+ IF sigue IS NOT NULL THEN
+  INSERT INTO privado.turnos(id_ciclo,posicion,toca,id_unidad,id_reunion) SELECT p_ciclo,coalesce(max(posicion),0)+1,sigue,sigue,p_reunion FROM privado.turnos WHERE id_ciclo=p_ciclo;
+ END IF;
+ RETURN sigue;
+END $function$;
+
+CREATE OR REPLACE FUNCTION privado.turno_pasado(p_reunion uuid)
+ RETURNS boolean
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+ SELECT EXISTS(SELECT 1 FROM privado.reuniones WHERE id=p_reunion AND fecha<(now() AT TIME ZONE 'America/Mexico_City')::date);
+$function$;
+
+CREATE OR REPLACE FUNCTION privado.turnos_al_cambiar()
+ RETURNS trigger
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+BEGIN PERFORM privado.turnos_repartir();RETURN NULL;END $function$;
+
+CREATE OR REPLACE FUNCTION privado.turnos_repartir(p_rehacer boolean DEFAULT false)
+ RETURNS void
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+DECLARE ciclo uuid; rehacer boolean:=p_rehacer; fila integer[]; r record; BEGIN
+ SELECT id_ciclo INTO ciclo FROM public.ciclos WHERE es_activo;
+ IF ciclo IS NULL THEN RETURN;END IF;
+ PERFORM pg_advisory_xact_lock(hashtextextended('turnos',52));
+ DELETE FROM privado.turnos_orden o USING public.unidades u WHERE u.id_unidad=o.id_unidad AND u.id_ciclo=ciclo AND NOT u.es_activa;
+ rehacer:=rehacer OR FOUND;
+ INSERT INTO privado.turnos_orden(id_unidad,orden)
+ SELECT u.id_unidad,(SELECT coalesce(max(orden),0) FROM privado.turnos_orden)+row_number() OVER(ORDER BY u.nombre,u.id_unidad)
+ FROM public.unidades u WHERE u.id_ciclo=ciclo AND u.es_activa AND NOT EXISTS(SELECT 1 FROM privado.turnos_orden o WHERE o.id_unidad=u.id_unidad);
+ rehacer:=rehacer OR FOUND;
+ IF rehacer THEN DELETE FROM privado.turnos WHERE id_ciclo=ciclo AND (id_reunion IS NULL OR NOT privado.turno_pasado(id_reunion));
+ ELSE UPDATE privado.turnos SET id_reunion=NULL WHERE id_ciclo=ciclo AND id_reunion IS NOT NULL AND NOT privado.turno_pasado(id_reunion);END IF;
+ SELECT coalesce(array_agg(posicion ORDER BY posicion),'{}') INTO fila FROM privado.turnos WHERE id_ciclo=ciclo AND id_reunion IS NULL;
+ FOR r IN SELECT m.id,row_number() OVER(ORDER BY m.fecha,m.hora,m.numero) n FROM privado.reuniones m
+  WHERE m.id_ciclo=ciclo AND m.tipo='regular' AND m.estado<>'anulada' AND NOT m.eliminado AND NOT privado.turno_pasado(m.id) ORDER BY n LOOP
+  IF r.n<=cardinality(fila) THEN UPDATE privado.turnos SET id_reunion=r.id WHERE id_ciclo=ciclo AND posicion=fila[r.n];
+  ELSE PERFORM privado.turno_agregar(ciclo,r.id);END IF;
+ END LOOP;
+END $function$;
 
 CREATE OR REPLACE FUNCTION privado.validar_cierre(p_clase uuid, p_usuarios uuid[])
  RETURNS void
@@ -4304,6 +4376,18 @@ AS $function$
   WHERE u.id_usuario = (SELECT privado.mi_id());
 $function$;
 
+CREATE OR REPLACE FUNCTION public.mi_turno()
+ RETURNS jsonb
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+ SELECT jsonb_build_object('id',r.id,'fecha',r.fecha,'hora',to_char(r.hora,'HH24:MI'),'nombre',r.nombre,'unidad',u.nombre)
+ FROM public.usuarios yo JOIN public.unidades u ON u.id_unidad=yo.id_unidad JOIN privado.turnos t ON t.id_unidad=u.id_unidad JOIN privado.reuniones r ON r.id=t.id_reunion JOIN public.ciclos c ON c.id_ciclo=r.id_ciclo AND c.es_activo
+ WHERE yo.id_usuario=privado.mi_id() AND r.estado<>'anulada' AND NOT r.eliminado AND r.tipo='regular'
+ AND r.fecha-(now() AT TIME ZONE 'America/Mexico_City')::date BETWEEN 0 AND 7 ORDER BY r.fecha,r.hora LIMIT 1;
+$function$;
+
 CREATE OR REPLACE FUNCTION public.mis_tareas()
  RETURNS jsonb
  LANGUAGE sql
@@ -5148,6 +5232,71 @@ AS $function$
  FROM privado.reuniones r JOIN public.reuniones_listar() visible ON visible.id=r.id;
 $function$;
 
+CREATE OR REPLACE FUNCTION public.turnos_agenda(p_desde date, p_hasta date)
+ RETURNS jsonb
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+ SELECT coalesce(jsonb_object_agg(r.id,u.nombre),'{}') FROM privado.turnos t JOIN privado.reuniones r ON r.id=t.id_reunion JOIN public.ciclos c ON c.id_ciclo=r.id_ciclo AND c.es_activo JOIN public.unidades u ON u.id_unidad=t.id_unidad
+ WHERE privado.mi_id() IS NOT NULL AND r.fecha BETWEEN p_desde AND p_hasta AND r.tipo='regular' AND r.estado<>'anulada' AND NOT r.eliminado;
+$function$;
+
+CREATE OR REPLACE FUNCTION public.turnos_intercambiar(p_reunion uuid, p_de uuid, p_unidad uuid, p_otra uuid)
+ RETURNS void
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+DECLARE a privado.turnos%ROWTYPE; b privado.turnos%ROWTYPE; BEGIN
+ IF NOT privado.es_directiva() THEN RAISE EXCEPTION 'Solo Directiva organiza los turnos.' USING ERRCODE='42501';END IF;
+ PERFORM pg_advisory_xact_lock(728401);PERFORM pg_advisory_xact_lock(728402);PERFORM pg_advisory_xact_lock(hashtextextended('turnos',52));
+ SELECT t.* INTO a FROM privado.turnos t JOIN public.ciclos c ON c.id_ciclo=t.id_ciclo AND c.es_activo WHERE t.id_reunion=p_reunion AND NOT privado.turno_pasado(p_reunion);
+ IF a.posicion IS NULL OR a.id_unidad IS DISTINCT FROM p_de THEN RAISE EXCEPTION 'Los turnos cambiaron. Revisa la lista.' USING ERRCODE='40001';END IF;
+ IF p_unidad IS NULL OR p_unidad=p_de OR NOT EXISTS(SELECT 1 FROM privado.turnos_orden o JOIN public.unidades u USING(id_unidad) WHERE o.id_unidad=p_unidad AND u.id_ciclo=a.id_ciclo AND u.es_activa) THEN
+  RAISE EXCEPTION 'Elige otra unidad activa.' USING ERRCODE='22023';END IF;
+ WHILE NOT EXISTS(SELECT 1 FROM privado.turnos t WHERE t.id_ciclo=a.id_ciclo AND t.id_unidad=p_unidad AND (t.id_reunion IS NULL OR NOT privado.turno_pasado(t.id_reunion))) LOOP PERFORM privado.turno_agregar(a.id_ciclo,NULL);END LOOP;
+ SELECT t.* INTO b FROM privado.turnos t WHERE t.id_ciclo=a.id_ciclo AND t.id_unidad=p_unidad AND (t.id_reunion IS NULL OR NOT privado.turno_pasado(t.id_reunion))
+ ORDER BY t.id_reunion IS NULL,t.posicion<a.posicion,abs(t.posicion-a.posicion) LIMIT 1;
+ IF b.id_reunion IS DISTINCT FROM p_otra THEN RAISE EXCEPTION 'Los turnos cambiaron. Revisa la lista.' USING ERRCODE='40001';END IF;
+ UPDATE privado.turnos SET id_unidad=CASE WHEN posicion=a.posicion THEN p_unidad ELSE p_de END WHERE id_ciclo=a.id_ciclo AND posicion IN(a.posicion,b.posicion);
+ INSERT INTO privado.historial_calendario(auth_id,accion,datos) VALUES(auth.uid(),'turnos_intercambiar',jsonb_build_object('reunion',p_reunion,'de',p_de,'a',p_unidad,'otra',p_otra));
+END $function$;
+
+CREATE OR REPLACE FUNCTION public.turnos_listar()
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ STABLE SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+BEGIN
+ IF privado.mi_id() IS NULL THEN RAISE EXCEPTION 'No tienes permiso.' USING ERRCODE='42501';END IF;
+ RETURN jsonb_build_object(
+ 'orden',(SELECT coalesce(jsonb_agg(jsonb_build_object('id_unidad',u.id_unidad,'nombre',u.nombre) ORDER BY o.orden,o.id_unidad),'[]') FROM privado.turnos_orden o JOIN public.unidades u USING(id_unidad) JOIN public.ciclos c ON c.id_ciclo=u.id_ciclo AND c.es_activo WHERE u.es_activa),
+ 'turnos',(SELECT coalesce(jsonb_agg(jsonb_build_object('id',r.id,'fecha',r.fecha,'hora',to_char(r.hora,'HH24:MI'),'nombre',r.nombre,'cancelada',r.estado='anulada','id_unidad',u.id_unidad,'unidad',u.nombre,
+  'mia',u.id_unidad IS NOT NULL AND u.id_unidad IS NOT DISTINCT FROM (SELECT yo.id_unidad FROM public.usuarios yo WHERE yo.id_usuario=privado.mi_id()),
+  'motivo',CASE WHEN r.estado='anulada' AND privado.es_directiva() THEN (SELECT b.datos->>'motivo' FROM privado.bitacora_reuniones b WHERE b.reunion=r.id AND b.accion='anular' ORDER BY b.fecha DESC LIMIT 1) END) ORDER BY r.fecha,r.hora,r.numero),'[]')
+  FROM privado.reuniones r JOIN public.ciclos c ON c.id_ciclo=r.id_ciclo AND c.es_activo LEFT JOIN privado.turnos t ON t.id_reunion=r.id LEFT JOIN public.unidades u ON u.id_unidad=t.id_unidad
+  WHERE r.tipo='regular' AND NOT r.eliminado AND NOT privado.turno_pasado(r.id)));
+END $function$;
+
+CREATE OR REPLACE FUNCTION public.turnos_ordenar(p_ids uuid[])
+ RETURNS void
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+DECLARE actuales uuid[]; BEGIN
+ IF NOT privado.es_directiva() THEN RAISE EXCEPTION 'Solo Directiva organiza los turnos.' USING ERRCODE='42501';END IF;
+ PERFORM pg_advisory_xact_lock(728401);PERFORM pg_advisory_xact_lock(728402);
+ SELECT coalesce(array_agg(o.id_unidad ORDER BY o.id_unidad),'{}') INTO actuales FROM privado.turnos_orden o JOIN public.unidades u USING(id_unidad) JOIN public.ciclos c ON c.id_ciclo=u.id_ciclo AND c.es_activo WHERE u.es_activa;
+ IF actuales IS DISTINCT FROM (SELECT coalesce(array_agg(i ORDER BY i),'{}') FROM unnest(p_ids) i) THEN
+  RAISE EXCEPTION 'Las unidades cambiaron. Revisa la lista y vuelve a ordenarla.' USING ERRCODE='40001';END IF;
+ UPDATE privado.turnos_orden o SET orden=n.orden FROM unnest(p_ids) WITH ORDINALITY n(id,orden) WHERE o.id_unidad=n.id;
+ PERFORM privado.turnos_repartir(true);
+ INSERT INTO privado.historial_calendario(auth_id,accion,datos) VALUES(auth.uid(),'turnos_ordenar',jsonb_build_object('orden',p_ids));
+END $function$;
+
 -- Defaults y restricciones. Las FK se agregan después de crear todas las tablas.
 
 ALTER TABLE "privado"."asistencia_operaciones" ALTER COLUMN "creado_en" SET DEFAULT now();
@@ -5572,6 +5721,12 @@ ALTER TABLE "privado"."solicitudes_envios" ADD CONSTRAINT "solicitudes_envios_pk
 
 ALTER TABLE "privado"."solicitudes_sal" ADD CONSTRAINT "solicitudes_sal_pkey" PRIMARY KEY (dia);
 
+ALTER TABLE "privado"."turnos" ADD CONSTRAINT "turnos_id_reunion_key" UNIQUE (id_reunion);
+
+ALTER TABLE "privado"."turnos" ADD CONSTRAINT "turnos_pkey" PRIMARY KEY (id_ciclo, posicion);
+
+ALTER TABLE "privado"."turnos_orden" ADD CONSTRAINT "turnos_orden_pkey" PRIMARY KEY (id_unidad);
+
 ALTER TABLE "privado"."unidades_revisadas" ADD CONSTRAINT "unidades_revisadas_pkey" PRIMARY KEY (reunion, clave);
 
 ALTER TABLE "privado"."usuarios_contacto" ADD CONSTRAINT "correo_personal_formato" CHECK (correo_personal IS NULL OR correo_personal ~ '^[^[:space:]@]+@[^[:space:]@]+\.[^[:space:]@]+$'::text);
@@ -5760,6 +5915,16 @@ ALTER TABLE "privado"."reuniones" ADD CONSTRAINT "reuniones_id_ciclo_fkey" FOREI
 
 ALTER TABLE "privado"."reuniones" ADD CONSTRAINT "reuniones_periodo_cuota_fkey" FOREIGN KEY (periodo_cuota) REFERENCES privado.cuota_periodos(id);
 
+ALTER TABLE "privado"."turnos" ADD CONSTRAINT "turnos_id_ciclo_fkey" FOREIGN KEY (id_ciclo) REFERENCES ciclos(id_ciclo) ON DELETE CASCADE;
+
+ALTER TABLE "privado"."turnos" ADD CONSTRAINT "turnos_id_reunion_fkey" FOREIGN KEY (id_reunion) REFERENCES privado.reuniones(id) ON DELETE CASCADE;
+
+ALTER TABLE "privado"."turnos" ADD CONSTRAINT "turnos_id_unidad_fkey" FOREIGN KEY (id_unidad) REFERENCES unidades(id_unidad) ON DELETE CASCADE;
+
+ALTER TABLE "privado"."turnos" ADD CONSTRAINT "turnos_toca_fkey" FOREIGN KEY (toca) REFERENCES unidades(id_unidad) ON DELETE CASCADE;
+
+ALTER TABLE "privado"."turnos_orden" ADD CONSTRAINT "turnos_orden_id_unidad_fkey" FOREIGN KEY (id_unidad) REFERENCES unidades(id_unidad) ON DELETE CASCADE;
+
 ALTER TABLE "privado"."unidades_revisadas" ADD CONSTRAINT "unidades_revisadas_reunion_fkey" FOREIGN KEY (reunion) REFERENCES privado.reuniones(id);
 
 ALTER TABLE "privado"."usuarios_contacto" ADD CONSTRAINT "usuarios_contacto_id_usuario_fkey" FOREIGN KEY (id_usuario) REFERENCES usuarios(id_usuario) ON DELETE RESTRICT;
@@ -5871,121 +6036,123 @@ INSERT INTO public.especialidades ("id_especialidad","nombre","url_imagen","cate
 
 INSERT INTO privado.competencia_config ("id","version","justificados") VALUES ('true','1','true');
 
-INSERT INTO privado.competencia_criterios ("id","nombre","fuente","valor","activo","solo_conquistadores") VALUES ('98e3f627-5c7e-4094-98ad-c1763ffa2ba8','Biblia','manual','5','true','false');
+INSERT INTO privado.competencia_criterios ("id","nombre","fuente","valor","activo","solo_conquistadores") VALUES ('2170651a-01e0-4445-9866-0b54a6c23042','Biblia','manual','5','true','false');
 
-INSERT INTO privado.competencia_criterios ("id","nombre","fuente","valor","activo","solo_conquistadores") VALUES ('59fe9de6-40ec-468a-81f9-b1a27e643eb0','Puntualidad','manual','5','true','false');
+INSERT INTO privado.competencia_criterios ("id","nombre","fuente","valor","activo","solo_conquistadores") VALUES ('815baf73-8672-4545-bad2-67cdc5394735','Puntualidad','manual','5','true','false');
 
-INSERT INTO privado.competencia_criterios ("id","nombre","fuente","valor","activo","solo_conquistadores") VALUES ('22dfc2b5-2024-43f6-8892-65e28ddb8964','Versículo','manual','5','true','false');
+INSERT INTO privado.competencia_criterios ("id","nombre","fuente","valor","activo","solo_conquistadores") VALUES ('90f68e8e-6a15-47a6-940a-fa04f66d493e','Versículo','manual','5','true','false');
 
-INSERT INTO privado.competencia_criterios ("id","nombre","fuente","valor","activo","solo_conquistadores") VALUES ('daa1dd21-b128-4588-8539-6d7bc8d83560','Limpieza','manual','5','true','false');
+INSERT INTO privado.competencia_criterios ("id","nombre","fuente","valor","activo","solo_conquistadores") VALUES ('c13233a2-052b-4ca0-a2cc-95fd4e232144','Limpieza','manual','5','true','false');
 
-INSERT INTO privado.competencia_criterios ("id","nombre","fuente","valor","activo","solo_conquistadores") VALUES ('522bf2b0-594f-4376-9410-e2bc2a2beb3c','Asistencia','asistencia','5','true','false');
+INSERT INTO privado.competencia_criterios ("id","nombre","fuente","valor","activo","solo_conquistadores") VALUES ('9ced0ba2-83d2-418b-890a-c36f8916a719','Asistencia','asistencia','5','true','false');
 
-INSERT INTO privado.competencia_criterios ("id","nombre","fuente","valor","activo","solo_conquistadores") VALUES ('9e26077e-314e-422c-8a9f-cfbc91d9b4f1','Cuota','cuota','5','true','false');
+INSERT INTO privado.competencia_criterios ("id","nombre","fuente","valor","activo","solo_conquistadores") VALUES ('4cd1b7a1-7823-4485-80e4-899f660b4ad7','Cuota','cuota','5','true','false');
 
-INSERT INTO privado.competencia_criterios ("id","nombre","fuente","valor","activo","solo_conquistadores") VALUES ('11e72a0b-cb89-4448-9f51-cd435040eeb9','Cuadernillo','manual','5','true','true');
+INSERT INTO privado.competencia_criterios ("id","nombre","fuente","valor","activo","solo_conquistadores") VALUES ('43204f49-ec6e-4c00-b172-473f356d4bec','Cuadernillo','manual','5','true','true');
 
-INSERT INTO privado.migraciones ("version","aplicada_en") VALUES ('001_cuentas_y_datos_privados','2026-12-15T13:07:51.869-06:00');
+INSERT INTO privado.migraciones ("version","aplicada_en") VALUES ('001_cuentas_y_datos_privados','2026-12-15T13:59:42.152-06:00');
 
-INSERT INTO privado.migraciones ("version","aplicada_en") VALUES ('002_login_rls','2026-12-15T13:07:51.902-06:00');
+INSERT INTO privado.migraciones ("version","aplicada_en") VALUES ('002_login_rls','2026-12-15T13:59:42.221-06:00');
 
-INSERT INTO privado.migraciones ("version","aplicada_en") VALUES ('003_directorio_compartido','2026-12-15T13:07:51.932-06:00');
+INSERT INTO privado.migraciones ("version","aplicada_en") VALUES ('003_directorio_compartido','2026-12-15T13:59:42.297-06:00');
 
-INSERT INTO privado.migraciones ("version","aplicada_en") VALUES ('004_administrar_integrantes','2026-12-15T13:07:51.937-06:00');
+INSERT INTO privado.migraciones ("version","aplicada_en") VALUES ('004_administrar_integrantes','2026-12-15T13:59:42.31-06:00');
 
-INSERT INTO privado.migraciones ("version","aplicada_en") VALUES ('005_portal_y_fotos','2026-12-15T13:07:51.947-06:00');
+INSERT INTO privado.migraciones ("version","aplicada_en") VALUES ('005_portal_y_fotos','2026-12-15T13:59:42.326-06:00');
 
-INSERT INTO privado.migraciones ("version","aplicada_en") VALUES ('006_asistencias','2026-12-15T13:07:51.952-06:00');
+INSERT INTO privado.migraciones ("version","aplicada_en") VALUES ('006_asistencias','2026-12-15T13:59:42.34-06:00');
 
-INSERT INTO privado.migraciones ("version","aplicada_en") VALUES ('007_reuniones','2026-12-15T13:07:51.959-06:00');
+INSERT INTO privado.migraciones ("version","aplicada_en") VALUES ('007_reuniones','2026-12-15T13:59:42.356-06:00');
 
-INSERT INTO privado.migraciones ("version","aplicada_en") VALUES ('008_matriz_asistencias','2026-12-15T13:07:51.979-06:00');
+INSERT INTO privado.migraciones ("version","aplicada_en") VALUES ('008_matriz_asistencias','2026-12-15T13:59:42.398-06:00');
 
-INSERT INTO privado.migraciones ("version","aplicada_en") VALUES ('009_pases_por_reunion','2026-12-15T13:07:51.984-06:00');
+INSERT INTO privado.migraciones ("version","aplicada_en") VALUES ('009_pases_por_reunion','2026-12-15T13:59:42.405-06:00');
 
-INSERT INTO privado.migraciones ("version","aplicada_en") VALUES ('010_cuotas','2026-12-15T13:07:51.999-06:00');
+INSERT INTO privado.migraciones ("version","aplicada_en") VALUES ('010_cuotas','2026-12-15T13:59:42.439-06:00');
 
-INSERT INTO privado.migraciones ("version","aplicada_en") VALUES ('011_calendario','2026-12-15T13:07:52.02-06:00');
+INSERT INTO privado.migraciones ("version","aplicada_en") VALUES ('011_calendario','2026-12-15T13:59:42.497-06:00');
 
-INSERT INTO privado.migraciones ("version","aplicada_en") VALUES ('012_tipos_actividades','2026-12-15T13:07:52.03-06:00');
+INSERT INTO privado.migraciones ("version","aplicada_en") VALUES ('012_tipos_actividades','2026-12-15T13:59:42.522-06:00');
 
-INSERT INTO privado.migraciones ("version","aplicada_en") VALUES ('013_cierre_cuotas','2026-12-15T13:07:52.047-06:00');
+INSERT INTO privado.migraciones ("version","aplicada_en") VALUES ('013_cierre_cuotas','2026-12-15T13:59:42.58-06:00');
 
-INSERT INTO privado.migraciones ("version","aplicada_en") VALUES ('014_organizacion','2026-12-15T13:07:52.053-06:00');
+INSERT INTO privado.migraciones ("version","aplicada_en") VALUES ('014_organizacion','2026-12-15T13:59:42.599-06:00');
 
-INSERT INTO privado.migraciones ("version","aplicada_en") VALUES ('015_perfiles_unidades','2026-12-15T13:07:52.068-06:00');
+INSERT INTO privado.migraciones ("version","aplicada_en") VALUES ('015_perfiles_unidades','2026-12-15T13:59:42.633-06:00');
 
-INSERT INTO privado.migraciones ("version","aplicada_en") VALUES ('016_asistencias_offline_colores','2026-12-15T13:07:52.071-06:00');
+INSERT INTO privado.migraciones ("version","aplicada_en") VALUES ('016_asistencias_offline_colores','2026-12-15T13:59:42.638-06:00');
 
-INSERT INTO privado.migraciones ("version","aplicada_en") VALUES ('017_altas_reuniones_pendientes','2026-12-15T13:07:52.077-06:00');
+INSERT INTO privado.migraciones ("version","aplicada_en") VALUES ('017_altas_reuniones_pendientes','2026-12-15T13:59:42.652-06:00');
 
-INSERT INTO privado.migraciones ("version","aplicada_en") VALUES ('018_competencia','2026-12-15T13:07:52.083-06:00');
+INSERT INTO privado.migraciones ("version","aplicada_en") VALUES ('018_competencia','2026-12-15T13:59:42.667-06:00');
 
-INSERT INTO privado.migraciones ("version","aplicada_en") VALUES ('019_competencia_resultados','2026-12-15T13:07:52.106-06:00');
+INSERT INTO privado.migraciones ("version","aplicada_en") VALUES ('019_competencia_resultados','2026-12-15T13:59:42.726-06:00');
 
-INSERT INTO privado.migraciones ("version","aplicada_en") VALUES ('020_competencia_integrada','2026-12-15T13:07:52.12-06:00');
+INSERT INTO privado.migraciones ("version","aplicada_en") VALUES ('020_competencia_integrada','2026-12-15T13:59:42.765-06:00');
 
-INSERT INTO privado.migraciones ("version","aplicada_en") VALUES ('021_cierre_puntajes','2026-12-15T13:07:52.13-06:00');
+INSERT INTO privado.migraciones ("version","aplicada_en") VALUES ('021_cierre_puntajes','2026-12-15T13:59:42.799-06:00');
 
-INSERT INTO privado.migraciones ("version","aplicada_en") VALUES ('022_reunion_unificada','2026-12-15T13:07:52.134-06:00');
+INSERT INTO privado.migraciones ("version","aplicada_en") VALUES ('022_reunion_unificada','2026-12-15T13:59:42.814-06:00');
 
-INSERT INTO privado.migraciones ("version","aplicada_en") VALUES ('023_captura_capitan','2026-12-15T13:07:52.137-06:00');
+INSERT INTO privado.migraciones ("version","aplicada_en") VALUES ('023_captura_capitan','2026-12-15T13:59:42.822-06:00');
 
-INSERT INTO privado.migraciones ("version","aplicada_en") VALUES ('024_capitanes_fotos','2026-12-15T13:07:52.139-06:00');
+INSERT INTO privado.migraciones ("version","aplicada_en") VALUES ('024_capitanes_fotos','2026-12-15T13:59:42.828-06:00');
 
-INSERT INTO privado.migraciones ("version","aplicada_en") VALUES ('025_lecturas_por_vista','2026-12-15T13:07:52.143-06:00');
+INSERT INTO privado.migraciones ("version","aplicada_en") VALUES ('025_lecturas_por_vista','2026-12-15T13:59:42.837-06:00');
 
-INSERT INTO privado.migraciones ("version","aplicada_en") VALUES ('026_periodos_inscripciones','2026-12-15T13:07:52.148-06:00');
+INSERT INTO privado.migraciones ("version","aplicada_en") VALUES ('026_periodos_inscripciones','2026-12-15T13:59:42.848-06:00');
 
-INSERT INTO privado.migraciones ("version","aplicada_en") VALUES ('027_resultado_anual_al_cierre','2026-12-15T13:07:52.167-06:00');
+INSERT INTO privado.migraciones ("version","aplicada_en") VALUES ('027_resultado_anual_al_cierre','2026-12-15T13:59:42.885-06:00');
 
-INSERT INTO privado.migraciones ("version","aplicada_en") VALUES ('028_perfiles_independientes','2026-12-15T13:07:52.169-06:00');
+INSERT INTO privado.migraciones ("version","aplicada_en") VALUES ('028_perfiles_independientes','2026-12-15T13:59:42.889-06:00');
 
-INSERT INTO privado.migraciones ("version","aplicada_en") VALUES ('029_periodos_publicaciones','2026-12-15T13:07:52.177-06:00');
+INSERT INTO privado.migraciones ("version","aplicada_en") VALUES ('029_periodos_publicaciones','2026-12-15T13:59:42.901-06:00');
 
-INSERT INTO privado.migraciones ("version","aplicada_en") VALUES ('030_periodos_ciclos','2026-12-15T13:07:52.186-06:00');
+INSERT INTO privado.migraciones ("version","aplicada_en") VALUES ('030_periodos_ciclos','2026-12-15T13:59:42.921-06:00');
 
-INSERT INTO privado.migraciones ("version","aplicada_en") VALUES ('031_portada_solicitudes','2026-12-15T13:07:52.188-06:00');
+INSERT INTO privado.migraciones ("version","aplicada_en") VALUES ('031_portada_solicitudes','2026-12-15T13:59:42.924-06:00');
 
-INSERT INTO privado.migraciones ("version","aplicada_en") VALUES ('032_directiva_privacidad','2026-12-15T13:07:52.198-06:00');
+INSERT INTO privado.migraciones ("version","aplicada_en") VALUES ('032_directiva_privacidad','2026-12-15T13:59:42.945-06:00');
 
-INSERT INTO privado.migraciones ("version","aplicada_en") VALUES ('033_perfiles_sin_ciclo','2026-12-15T13:07:52.202-06:00');
+INSERT INTO privado.migraciones ("version","aplicada_en") VALUES ('033_perfiles_sin_ciclo','2026-12-15T13:59:42.949-06:00');
 
-INSERT INTO privado.migraciones ("version","aplicada_en") VALUES ('034_asignar_directiva','2026-12-15T13:07:52.204-06:00');
+INSERT INTO privado.migraciones ("version","aplicada_en") VALUES ('034_asignar_directiva','2026-12-15T13:59:42.952-06:00');
 
-INSERT INTO privado.migraciones ("version","aplicada_en") VALUES ('035_datos_cuentas','2026-12-15T13:07:52.206-06:00');
+INSERT INTO privado.migraciones ("version","aplicada_en") VALUES ('035_datos_cuentas','2026-12-15T13:59:42.956-06:00');
 
-INSERT INTO privado.migraciones ("version","aplicada_en") VALUES ('036_ciclos_actualizaciones_acotadas','2026-12-15T13:07:52.216-06:00');
+INSERT INTO privado.migraciones ("version","aplicada_en") VALUES ('036_ciclos_actualizaciones_acotadas','2026-12-15T13:59:42.984-06:00');
 
-INSERT INTO privado.migraciones ("version","aplicada_en") VALUES ('037_ciclo_y_competencia_por_periodo','2026-12-15T13:07:52.219-06:00');
+INSERT INTO privado.migraciones ("version","aplicada_en") VALUES ('037_ciclo_y_competencia_por_periodo','2026-12-15T13:59:42.993-06:00');
 
-INSERT INTO privado.migraciones ("version","aplicada_en") VALUES ('038_cobros_capitan_sin_conexion','2026-12-15T13:07:52.223-06:00');
+INSERT INTO privado.migraciones ("version","aplicada_en") VALUES ('038_cobros_capitan_sin_conexion','2026-12-15T13:59:43.001-06:00');
 
-INSERT INTO privado.migraciones ("version","aplicada_en") VALUES ('039_ligar_solicitud_a_perfil','2026-12-15T13:07:52.23-06:00');
+INSERT INTO privado.migraciones ("version","aplicada_en") VALUES ('039_ligar_solicitud_a_perfil','2026-12-15T13:59:43.02-06:00');
 
-INSERT INTO privado.migraciones ("version","aplicada_en") VALUES ('040_limite_solicitudes','2026-12-15T13:07:52.233-06:00');
+INSERT INTO privado.migraciones ("version","aplicada_en") VALUES ('040_limite_solicitudes','2026-12-15T13:59:43.026-06:00');
 
-INSERT INTO privado.migraciones ("version","aplicada_en") VALUES ('041_ficha_salud','2026-12-15T13:07:52.237-06:00');
+INSERT INTO privado.migraciones ("version","aplicada_en") VALUES ('041_ficha_salud','2026-12-15T13:59:43.038-06:00');
 
-INSERT INTO privado.migraciones ("version","aplicada_en") VALUES ('042_especialidades','2026-12-15T13:07:52.243-06:00');
+INSERT INTO privado.migraciones ("version","aplicada_en") VALUES ('042_especialidades','2026-12-15T13:59:43.05-06:00');
 
-INSERT INTO privado.migraciones ("version","aplicada_en") VALUES ('043_cursos_especialidades','2026-12-15T13:07:52.249-06:00');
+INSERT INTO privado.migraciones ("version","aplicada_en") VALUES ('043_cursos_especialidades','2026-12-15T13:59:43.062-06:00');
 
-INSERT INTO privado.migraciones ("version","aplicada_en") VALUES ('044_biblioteca','2026-12-15T13:07:52.258-06:00');
+INSERT INTO privado.migraciones ("version","aplicada_en") VALUES ('044_biblioteca','2026-12-15T13:59:43.074-06:00');
 
-INSERT INTO privado.migraciones ("version","aplicada_en") VALUES ('045_biblioteca_enlaces','2026-12-15T13:07:52.265-06:00');
+INSERT INTO privado.migraciones ("version","aplicada_en") VALUES ('045_biblioteca_enlaces','2026-12-15T13:59:43.089-06:00');
 
-INSERT INTO privado.migraciones ("version","aplicada_en") VALUES ('046_cuadernillos','2026-12-15T13:07:52.27-06:00');
+INSERT INTO privado.migraciones ("version","aplicada_en") VALUES ('046_cuadernillos','2026-12-15T13:59:43.101-06:00');
 
-INSERT INTO privado.migraciones ("version","aplicada_en") VALUES ('047_tareas_clase','2026-12-15T13:07:52.281-06:00');
+INSERT INTO privado.migraciones ("version","aplicada_en") VALUES ('047_tareas_clase','2026-12-15T13:59:43.128-06:00');
 
-INSERT INTO privado.migraciones ("version","aplicada_en") VALUES ('048_cierre_clase','2026-12-15T13:07:52.289-06:00');
+INSERT INTO privado.migraciones ("version","aplicada_en") VALUES ('048_cierre_clase','2026-12-15T13:59:43.161-06:00');
 
-INSERT INTO privado.migraciones ("version","aplicada_en") VALUES ('049_telefonos_mexico','2026-12-15T13:07:52.298-06:00');
+INSERT INTO privado.migraciones ("version","aplicada_en") VALUES ('049_telefonos_mexico','2026-12-15T13:59:43.184-06:00');
 
-INSERT INTO privado.migraciones ("version","aplicada_en") VALUES ('050_orden_directiva','2026-12-15T13:07:52.299-06:00');
+INSERT INTO privado.migraciones ("version","aplicada_en") VALUES ('050_orden_directiva','2026-12-15T13:59:43.188-06:00');
 
-INSERT INTO privado.migraciones ("version","aplicada_en") VALUES ('051_telefono_directiva_perfil','2026-12-15T13:07:52.301-06:00');
+INSERT INTO privado.migraciones ("version","aplicada_en") VALUES ('051_telefono_directiva_perfil','2026-12-15T13:59:43.192-06:00');
+
+INSERT INTO privado.migraciones ("version","aplicada_en") VALUES ('052_turnos_programa','2026-12-15T13:59:43.199-06:00');
 
 INSERT INTO privado.cuota_epoca DEFAULT VALUES;
 
@@ -6017,6 +6184,8 @@ CREATE TRIGGER actividad_fecha_fin BEFORE INSERT ON privado.reuniones FOR EACH R
 
 CREATE TRIGGER competencia_proteger_fecha BEFORE UPDATE ON privado.reuniones FOR EACH ROW EXECUTE FUNCTION privado.competencia_proteger_fecha();
 
+CREATE TRIGGER turnos_reuniones AFTER INSERT OR UPDATE OF fecha, hora, tipo, estado, eliminado ON privado.reuniones FOR EACH STATEMENT EXECUTE FUNCTION privado.turnos_al_cambiar();
+
 CREATE TRIGGER validar_fecha_inscripciones BEFORE UPDATE OF fecha ON privado.reuniones FOR EACH ROW EXECUTE FUNCTION privado.validar_fecha_inscripciones();
 
 CREATE TRIGGER a_revisar_telefonos BEFORE INSERT OR UPDATE OF celular, celular_tutor, emergencia_telefono ON privado.usuarios_contacto FOR EACH ROW EXECUTE FUNCTION privado.revisar_telefonos('celular', 'celular_tutor', 'emergencia_telefono');
@@ -6024,6 +6193,8 @@ CREATE TRIGGER a_revisar_telefonos BEFORE INSERT OR UPDATE OF celular, celular_t
 CREATE TRIGGER a_revisar_telefonos BEFORE INSERT OR UPDATE OF telefono, telefono_personal ON solicitudes_ingreso FOR EACH ROW EXECUTE FUNCTION privado.revisar_telefonos('telefono', 'telefono_personal');
 
 CREATE TRIGGER limitar_solicitudes BEFORE INSERT ON solicitudes_ingreso FOR EACH ROW EXECUTE FUNCTION privado.limitar_solicitudes();
+
+CREATE TRIGGER turnos_unidades AFTER INSERT OR UPDATE OF es_activa, id_ciclo ON unidades FOR EACH STATEMENT EXECUTE FUNCTION privado.turnos_al_cambiar();
 
 CREATE TRIGGER alta_bloquear_reuniones BEFORE INSERT ON usuarios FOR EACH ROW EXECUTE FUNCTION privado.bloquear_alta_reuniones();
 
@@ -6130,6 +6301,10 @@ ALTER TABLE "privado"."reuniones" ENABLE ROW LEVEL SECURITY;
 ALTER TABLE "privado"."solicitudes_envios" ENABLE ROW LEVEL SECURITY;
 
 ALTER TABLE "privado"."solicitudes_sal" ENABLE ROW LEVEL SECURITY;
+
+ALTER TABLE "privado"."turnos" ENABLE ROW LEVEL SECURITY;
+
+ALTER TABLE "privado"."turnos_orden" ENABLE ROW LEVEL SECURITY;
 
 ALTER TABLE "privado"."unidades_revisadas" ENABLE ROW LEVEL SECURITY;
 
@@ -6310,6 +6485,10 @@ REVOKE ALL ON TABLE "privado"."reuniones" FROM PUBLIC,anon,authenticated;
 REVOKE ALL ON TABLE "privado"."solicitudes_envios" FROM PUBLIC,anon,authenticated;
 
 REVOKE ALL ON TABLE "privado"."solicitudes_sal" FROM PUBLIC,anon,authenticated;
+
+REVOKE ALL ON TABLE "privado"."turnos" FROM PUBLIC,anon,authenticated;
+
+REVOKE ALL ON TABLE "privado"."turnos_orden" FROM PUBLIC,anon,authenticated;
 
 REVOKE ALL ON TABLE "privado"."unidades_revisadas" FROM PUBLIC,anon,authenticated;
 
@@ -6518,6 +6697,14 @@ REVOKE ALL ON FUNCTION "privado"."sincronizar_inscripcion"() FROM PUBLIC,anon,au
 REVOKE ALL ON FUNCTION "privado"."telefono_comparable"(p_texto text) FROM PUBLIC,anon,authenticated;
 
 REVOKE ALL ON FUNCTION "privado"."telefono_mexico"(p_texto text) FROM PUBLIC,anon,authenticated;
+
+REVOKE ALL ON FUNCTION "privado"."turno_agregar"(p_ciclo uuid, p_reunion uuid) FROM PUBLIC,anon,authenticated;
+
+REVOKE ALL ON FUNCTION "privado"."turno_pasado"(p_reunion uuid) FROM PUBLIC,anon,authenticated;
+
+REVOKE ALL ON FUNCTION "privado"."turnos_al_cambiar"() FROM PUBLIC,anon,authenticated;
+
+REVOKE ALL ON FUNCTION "privado"."turnos_repartir"(p_rehacer boolean) FROM PUBLIC,anon,authenticated;
 
 REVOKE ALL ON FUNCTION "privado"."validar_cierre"(p_clase uuid, p_usuarios uuid[]) FROM PUBLIC,anon,authenticated;
 
@@ -6869,6 +7056,10 @@ REVOKE ALL ON FUNCTION "public"."mi_perfil"() FROM PUBLIC,anon,authenticated;
 
 GRANT EXECUTE ON FUNCTION "public"."mi_perfil"() TO "authenticated";
 
+REVOKE ALL ON FUNCTION "public"."mi_turno"() FROM PUBLIC,anon,authenticated;
+
+GRANT EXECUTE ON FUNCTION "public"."mi_turno"() TO "authenticated";
+
 REVOKE ALL ON FUNCTION "public"."mis_tareas"() FROM PUBLIC,anon,authenticated;
 
 GRANT EXECUTE ON FUNCTION "public"."mis_tareas"() TO "authenticated";
@@ -6954,6 +7145,22 @@ GRANT EXECUTE ON FUNCTION "public"."reuniones_listar"() TO "authenticated";
 REVOKE ALL ON FUNCTION "public"."reuniones_listar_turnos"() FROM PUBLIC,anon,authenticated;
 
 GRANT EXECUTE ON FUNCTION "public"."reuniones_listar_turnos"() TO "authenticated";
+
+REVOKE ALL ON FUNCTION "public"."turnos_agenda"(p_desde date, p_hasta date) FROM PUBLIC,anon,authenticated;
+
+GRANT EXECUTE ON FUNCTION "public"."turnos_agenda"(p_desde date, p_hasta date) TO "authenticated";
+
+REVOKE ALL ON FUNCTION "public"."turnos_intercambiar"(p_reunion uuid, p_de uuid, p_unidad uuid, p_otra uuid) FROM PUBLIC,anon,authenticated;
+
+GRANT EXECUTE ON FUNCTION "public"."turnos_intercambiar"(p_reunion uuid, p_de uuid, p_unidad uuid, p_otra uuid) TO "authenticated";
+
+REVOKE ALL ON FUNCTION "public"."turnos_listar"() FROM PUBLIC,anon,authenticated;
+
+GRANT EXECUTE ON FUNCTION "public"."turnos_listar"() TO "authenticated";
+
+REVOKE ALL ON FUNCTION "public"."turnos_ordenar"(p_ids uuid[]) FROM PUBLIC,anon,authenticated;
+
+GRANT EXECUTE ON FUNCTION "public"."turnos_ordenar"(p_ids uuid[]) TO "authenticated";
 
 GRANT INSERT ("correo") ON "public"."solicitudes_ingreso" TO "anon";
 

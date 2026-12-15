@@ -14,6 +14,8 @@ Prueba real de actualización entre versiones: `node tests/actualizacion-ui.mjs`
 
 ---
 
+> **Actualización 052:** ejecuta `database/migrations/052_turnos_programa.sql` después de 051 y **antes** de publicar el frontend. Al aplicarla, las reuniones regulares de hoy en adelante reciben su unidad, en orden alfabético; el orden se cambia en Calendario → Turnos. Ver [TURNOS.md](TURNOS.md).
+
 > **Actualización 051:** ejecuta `database/migrations/051_telefono_directiva_perfil.sql` después de 050 y **antes** de publicar el frontend. El contacto público de cada directivo propone el teléfono de su perfil. No publica ningún número por sí sola. Ver [PORTADA_PUBLICA.md](PORTADA_PUBLICA.md).
 
 > **Actualización 050:** ejecuta `database/migrations/050_orden_directiva.sql` después de 049 y **antes** de publicar el frontend. Permite elegir el orden de la Directiva en la página pública; mientras nadie lo cambie, sigue el orden anterior. Ver [PORTADA_PUBLICA.md](PORTADA_PUBLICA.md).
