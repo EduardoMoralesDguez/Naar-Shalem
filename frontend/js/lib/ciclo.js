@@ -10,7 +10,7 @@ export function desvioPorCiclo(ruta,estado,admin){
   if(!admin||!(['calendario','organizacion'].includes(seccion)||ruta.startsWith('administracion/asignaciones')))return null;
   return {ruta:'periodos',texto:`El ciclo ${estado.anio} terminó.`};
  }
- if(!['calendario','organizacion','competencia','administracion'].includes(seccion)||ruta==='administracion/solicitudes')return null;
+ if(!['calendario','organizacion','competencia','administracion','tesoreria'].includes(seccion)||ruta==='administracion/solicitudes')return null;
  // Las solicitudes de ingreso no dependen del ciclo.
  if(admin&&ruta==='administracion')return {ruta:'administracion/solicitudes',texto:''};
  return admin?{ruta:'periodos',texto:`Primero crea el ciclo ${estado.anio_actual}.`}:{ruta:'inicio',texto:`La Directiva aún no ha abierto el ciclo ${estado.anio_actual}.`};

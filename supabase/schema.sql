@@ -1,4 +1,4 @@
--- Naar-Shalem: instalación NUEVA, estado final de 001–054.
+-- Naar-Shalem: instalación NUEVA, estado final de 001–055.
 -- Generado desde catálogos PostgreSQL por scripts/consolidar-schema.mjs.
 -- No ejecutar sobre una instalación existente. No incluye personas ni movimientos de prueba.
 -- Supabase proporciona auth.uid(), auth.users, roles anon/authenticated y Storage.
@@ -522,6 +522,105 @@ CREATE TABLE "privado"."solicitudes_envios" (
 CREATE TABLE "privado"."solicitudes_sal" (
   "dia" date NOT NULL,
   "sal" text NOT NULL
+);
+
+CREATE TABLE "privado"."tesoreria_aplicaciones" (
+  "pago" uuid NOT NULL,
+  "cobro" uuid,
+  "encargo" uuid,
+  "importe" integer NOT NULL
+);
+
+CREATE TABLE "privado"."tesoreria_bitacora" (
+  "id" uuid NOT NULL,
+  "autor" uuid,
+  "accion" text NOT NULL,
+  "datos" jsonb NOT NULL,
+  "creado_en" timestamp with time zone NOT NULL
+);
+
+CREATE TABLE "privado"."tesoreria_cargos" (
+  "cobro" uuid NOT NULL,
+  "id_usuario" uuid NOT NULL,
+  "importe" integer NOT NULL,
+  "motivo" text
+);
+
+CREATE TABLE "privado"."tesoreria_cobros" (
+  "id" uuid NOT NULL,
+  "id_ciclo" uuid NOT NULL,
+  "nombre" text NOT NULL,
+  "importe" integer NOT NULL,
+  "limite" date NOT NULL,
+  "version" bigint NOT NULL,
+  "eliminado" boolean NOT NULL,
+  "creado_por" uuid,
+  "creado_en" timestamp with time zone NOT NULL
+);
+
+CREATE TABLE "privado"."tesoreria_compras" (
+  "id" uuid NOT NULL,
+  "id_ciclo" uuid NOT NULL,
+  "fecha" date NOT NULL,
+  "importe" integer NOT NULL,
+  "anotado_por" uuid,
+  "anotado_en" timestamp with time zone NOT NULL,
+  "deshecho_por" uuid,
+  "deshecho_en" timestamp with time zone
+);
+
+CREATE TABLE "privado"."tesoreria_encargos" (
+  "id" uuid NOT NULL,
+  "id_ciclo" uuid NOT NULL,
+  "id_usuario" uuid NOT NULL,
+  "estado" text NOT NULL,
+  "compra" uuid,
+  "version" bigint NOT NULL,
+  "eliminado" boolean NOT NULL,
+  "creado_por" uuid,
+  "creado_en" timestamp with time zone NOT NULL
+);
+
+CREATE TABLE "privado"."tesoreria_gastos" (
+  "id" uuid NOT NULL,
+  "id_ciclo" uuid NOT NULL,
+  "concepto" text NOT NULL,
+  "importe" integer NOT NULL,
+  "fecha" date NOT NULL,
+  "cobro" uuid,
+  "area" text,
+  "version" bigint NOT NULL,
+  "eliminado" boolean NOT NULL,
+  "anotado_por" uuid,
+  "anotado_en" timestamp with time zone NOT NULL
+);
+
+CREATE TABLE "privado"."tesoreria_pagos" (
+  "id" uuid NOT NULL,
+  "id_ciclo" uuid NOT NULL,
+  "id_usuario" uuid NOT NULL,
+  "fecha" date NOT NULL,
+  "forma" text NOT NULL,
+  "referencia" text,
+  "corrige" uuid,
+  "anotado_por" uuid,
+  "anotado_en" timestamp with time zone NOT NULL,
+  "anulado_por" uuid,
+  "anulado_en" timestamp with time zone
+);
+
+CREATE TABLE "privado"."tesoreria_parches" (
+  "id" uuid NOT NULL,
+  "nombre" text NOT NULL,
+  "precio" integer NOT NULL,
+  "activo" boolean NOT NULL
+);
+
+CREATE TABLE "privado"."tesoreria_piezas" (
+  "encargo" uuid NOT NULL,
+  "parche" uuid NOT NULL,
+  "cantidad" integer NOT NULL,
+  "precio" integer NOT NULL
 );
 
 CREATE TABLE "privado"."turnos" (
@@ -2304,6 +2403,20 @@ DECLARE campo text; valor text; limpio text; digitos text; nuevo jsonb:=to_jsonb
  RETURN NEW;
 END $function$;
 
+CREATE OR REPLACE FUNCTION privado.sin_cuotas(p jsonb)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ STABLE SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+DECLARE ids jsonb; BEGIN
+ IF jsonb_typeof(p->'captura') IS DISTINCT FROM 'object' OR EXISTS(SELECT 1 FROM public.usuarios WHERE id_usuario=privado.mi_id() AND rol IN ('directiva','capitan','subcapitan')) THEN RETURN p;END IF;
+ SELECT coalesce(jsonb_agg(k->'id'),'[]'::jsonb) INTO ids FROM jsonb_array_elements(p->'captura'->'criterios') k WHERE k->>'fuente'='cuota';
+ RETURN jsonb_set(p,'{captura}',(p->'captura')||jsonb_build_object(
+  'criterios',(SELECT coalesce(jsonb_agg(k ORDER BY n),'[]'::jsonb) FROM jsonb_array_elements(p->'captura'->'criterios') WITH ORDINALITY x(k,n) WHERE k->>'fuente'<>'cuota'),
+  'integrantes',(SELECT coalesce(jsonb_agg(u||jsonb_build_object('cobra',false,'automaticos',(SELECT coalesce(jsonb_agg(a),'[]'::jsonb) FROM jsonb_array_elements(u->'automaticos') a WHERE NOT ids @> jsonb_build_array(a))) ORDER BY n),'[]'::jsonb) FROM jsonb_array_elements(p->'captura'->'integrantes') WITH ORDINALITY x(u,n))));
+END $function$;
+
 CREATE OR REPLACE FUNCTION privado.sincronizar_inscripcion()
  RETURNS trigger
  LANGUAGE plpgsql
@@ -2336,6 +2449,67 @@ AS $function$
  SELECT CASE WHEN n ~ '^[0-9]{10}$' THEN substr(n,1,3)||' '||substr(n,4,3)||' '||substr(n,7,2)||' '||substr(n,9,2) END
  FROM (SELECT CASE WHEN d ~ '^(52|521)[0-9]{10}$' THEN right(d,10) ELSE d END n
   FROM (SELECT regexp_replace(coalesce(p_texto,''),'[^0-9]','','g') d) x) y;
+$function$;
+
+CREATE OR REPLACE FUNCTION privado.tesoreria_escribir(p_accion text, p_datos jsonb)
+ RETURNS ciclos
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+DECLARE c public.ciclos%ROWTYPE; BEGIN
+ IF NOT coalesce(privado.es_directiva(),false) THEN RAISE EXCEPTION 'Solo Directiva administra la tesorería.' USING ERRCODE='42501';END IF;
+ PERFORM pg_advisory_xact_lock(728455);
+ SELECT * INTO c FROM public.ciclos WHERE es_activo;
+ IF c.id_ciclo IS NULL THEN RAISE EXCEPTION 'Abre primero un ciclo.' USING ERRCODE='22023';END IF;
+ INSERT INTO privado.tesoreria_bitacora(autor,accion,datos) VALUES(privado.mi_id(),p_accion,p_datos);
+ RETURN c;
+END $function$;
+
+CREATE OR REPLACE FUNCTION privado.tesoreria_fecha_valida(p_fecha date, p_anio integer)
+ RETURNS void
+ LANGUAGE plpgsql
+ STABLE SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+BEGIN
+ IF p_fecha IS NULL OR p_fecha>(now() AT TIME ZONE 'America/Mexico_City')::date OR p_fecha<make_date(p_anio-1,1,1) THEN RAISE EXCEPTION 'Revisa la fecha: no puede ser futura ni tan antigua.' USING ERRCODE='22023';END IF;
+END $function$;
+
+CREATE OR REPLACE FUNCTION privado.tesoreria_inscrito(p_usuario uuid, p_ciclo uuid)
+ RETURNS boolean
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+ SELECT EXISTS(SELECT 1 FROM privado.inscripciones i JOIN public.usuarios u ON u.id_usuario=i.id_usuario AND u.es_activo WHERE i.id_usuario=p_usuario AND i.id_ciclo=p_ciclo AND i.activo AND i.rol<>'directiva');
+$function$;
+
+CREATE OR REPLACE FUNCTION privado.tesoreria_pagado_cobro(p_cobro uuid, p_usuario uuid)
+ RETURNS bigint
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+ SELECT coalesce(sum(a.importe),0) FROM privado.tesoreria_aplicaciones a JOIN privado.tesoreria_pagos p ON p.id=a.pago AND p.anulado_en IS NULL WHERE a.cobro=p_cobro AND p.id_usuario=p_usuario;
+$function$;
+
+CREATE OR REPLACE FUNCTION privado.tesoreria_pagado_encargo(p_encargo uuid)
+ RETURNS bigint
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+ SELECT coalesce(sum(a.importe),0) FROM privado.tesoreria_aplicaciones a JOIN privado.tesoreria_pagos p ON p.id=a.pago AND p.anulado_en IS NULL WHERE a.encargo=p_encargo;
+$function$;
+
+CREATE OR REPLACE FUNCTION privado.tesoreria_total_encargo(p_encargo uuid)
+ RETURNS bigint
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+ SELECT coalesce(sum(z.cantidad*z.precio),0) FROM privado.tesoreria_piezas z WHERE z.encargo=p_encargo;
 $function$;
 
 CREATE OR REPLACE FUNCTION privado.turno_agregar(p_ciclo uuid, p_reunion uuid)
@@ -3802,7 +3976,7 @@ DECLARE p JSONB; h privado.competencia_hojas%ROWTYPE; bloqueado BOOLEAN; BEGIN
  'cerrada',bloqueado OR coalesce(h.cerrado,false),
  'puede_reabrir',privado.es_directiva() AND NOT bloqueado AND coalesce(h.cerrado,false)));
  END IF;
- RETURN p;
+ RETURN privado.sin_cuotas(p);
 END $function$;
 
 CREATE OR REPLACE FUNCTION public.competencia_perfil(p_usuario uuid)
@@ -3860,7 +4034,7 @@ CREATE OR REPLACE FUNCTION public.competencia_vista(p_reunion uuid DEFAULT NULL:
 AS $function$
 DECLARE j jsonb; ciclo uuid; dia date; abierto boolean; hoy date:=(now() AT TIME ZONE 'America/Mexico_City')::date; BEGIN
  j:=privado.competencia_vista_036(p_reunion,p_desde,p_hasta,p_seccion);ciclo:=(j->>'id_ciclo')::uuid;
- IF ciclo IS NULL THEN RETURN j;END IF;
+ IF ciclo IS NULL THEN RETURN privado.sin_cuotas(j);END IF;
  j:=j||jsonb_build_object('periodos_ciclo',coalesce((SELECT jsonb_agg(jsonb_build_object('id',p.id,'nombre',p.nombre,'desde',p.desde,'hasta',p.hasta,'cerrado',p.corte IS NOT NULL) ORDER BY p.desde) FROM privado.competencia_periodos p WHERE p.id_ciclo=ciclo),'[]'));
  -- El teléfono guarda el plazo para permitir el cobro sin conexión. Solo el capitán de la unidad recibe estos datos.
  IF j ? 'capitan_captura' THEN
@@ -3876,7 +4050,7 @@ DECLARE j jsonb; ciclo uuid; dia date; abierto boolean; hoy date:=(now() AT TIME
   j:=j||jsonb_build_object('unidades_compiten',coalesce((SELECT jsonb_agg(u.nombre ORDER BY u.nombre) FROM public.unidades u WHERE u.id_ciclo=ciclo AND u.es_activa),'[]'));
   IF privado.es_directiva() THEN j:=j||jsonb_build_object('resumen_anual',privado.competencia_resumen_anual(ciclo,(j->>'anio')::int));END IF;
  END IF;
- RETURN j;
+ RETURN privado.sin_cuotas(j);
 END $function$;
 
 CREATE OR REPLACE FUNCTION public.cuadernillo_agregar(p_clase uuid, p_seccion text, p_requisitos jsonb)
@@ -4161,7 +4335,7 @@ DECLARE p JSONB; actor public.usuarios%ROWTYPE; fecha DATE; BEGIN
  IF actor.rol='directiva' THEN RETURN p; END IF;
  p:=p||jsonb_build_object('ingresos','[]'::jsonb,'aplicaciones','[]'::jsonb,'bitacora','[]'::jsonb);
  IF actor.rol NOT IN ('capitan','subcapitan') THEN
- RETURN p||jsonb_build_object('integrantes','[]'::jsonb,'cargos','[]'::jsonb,'periodos','[]'::jsonb,'cumplimiento',CASE WHEN actor.rol='conquistador' THEN public.cuotas_resumen(actor.id_usuario)->'porcentaje' ELSE NULL END);
+  RETURN p||jsonb_build_object('integrantes','[]'::jsonb,'cargos','[]'::jsonb,'periodos','[]'::jsonb,'cumplimiento',NULL);
  END IF;
  -- Solo el día de cobro vigente de su unidad; sin importes de reuniones históricas.
  SELECT max((x->>'fecha')::date) INTO fecha FROM jsonb_array_elements(p->'periodos') x
@@ -4178,9 +4352,9 @@ CREATE OR REPLACE FUNCTION public.cuotas_resumen(p_usuario uuid)
  STABLE SECURITY DEFINER
  SET search_path TO ''
 AS $function$
-DECLARE p JSONB; BEGIN
- p:=privado.cuotas_resumen_019(p_usuario);
- RETURN CASE WHEN privado.es_directiva() THEN p ELSE jsonb_build_object('porcentaje',p->'porcentaje') END;
+BEGIN
+ IF NOT coalesce(privado.es_directiva(),false) THEN RAISE EXCEPTION 'Solo Directiva consulta las cuotas.' USING ERRCODE='42501';END IF;
+ RETURN privado.cuotas_resumen_019(p_usuario);
 END $function$;
 
 CREATE OR REPLACE FUNCTION public.curso_avance(p_id uuid, p_version bigint, p_completos uuid[], p_enviar boolean)
@@ -5521,6 +5695,279 @@ AS $function$
  FROM privado.reuniones r JOIN public.reuniones_listar() visible ON visible.id=r.id;
 $function$;
 
+CREATE OR REPLACE FUNCTION public.tesoreria_beca(p_cobro uuid, p_version bigint, p_usuario uuid, p_importe integer, p_motivo text)
+ RETURNS void
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+DECLARE c public.ciclos%ROWTYPE; b privado.tesoreria_cobros%ROWTYPE; m text:=nullif(btrim(p_motivo),''); BEGIN
+ c:=privado.tesoreria_escribir('beca',jsonb_build_object('cobro',p_cobro,'id_usuario',p_usuario,'importe',p_importe,'motivo',m));
+ SELECT * INTO b FROM privado.tesoreria_cobros WHERE id=p_cobro AND NOT eliminado AND id_ciclo=c.id_ciclo;
+ IF b.id IS NULL OR b.version IS DISTINCT FROM p_version THEN RAISE EXCEPTION 'El cobro cambió.' USING ERRCODE='40001';END IF;
+ IF p_importe IS NULL OR p_importe NOT BETWEEN 0 AND b.importe THEN RAISE EXCEPTION 'La beca no puede pasar del monto normal.' USING ERRCODE='22023';END IF;
+ IF p_importe=b.importe THEN m:=NULL;ELSIF m IS NULL OR length(m)>200 THEN RAISE EXCEPTION 'Escribe el motivo de la beca.' USING ERRCODE='22023';END IF;
+ IF privado.tesoreria_pagado_cobro(p_cobro,p_usuario)>p_importe THEN RAISE EXCEPTION 'Ya pagó más que ese monto. Corrige primero su pago.' USING ERRCODE='22023';END IF;
+ UPDATE privado.tesoreria_cargos SET importe=p_importe,motivo=m WHERE cobro=p_cobro AND id_usuario=p_usuario;
+ IF NOT FOUND THEN RAISE EXCEPTION 'Ese integrante no está en el cobro.' USING ERRCODE='22023';END IF;
+ UPDATE privado.tesoreria_cobros SET version=version+1 WHERE id=p_cobro;
+END $function$;
+
+CREATE OR REPLACE FUNCTION public.tesoreria_cobro_eliminar(p_id uuid, p_version bigint)
+ RETURNS void
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+BEGIN
+ PERFORM privado.tesoreria_escribir('cobro_eliminar',jsonb_build_object('id',p_id));
+ IF EXISTS(SELECT 1 FROM privado.tesoreria_aplicaciones a JOIN privado.tesoreria_pagos p ON p.id=a.pago AND p.anulado_en IS NULL WHERE a.cobro=p_id) OR EXISTS(SELECT 1 FROM privado.tesoreria_gastos WHERE cobro=p_id AND NOT eliminado) THEN RAISE EXCEPTION 'Este cobro ya tiene pagos o gastos.' USING ERRCODE='22023';END IF;
+ UPDATE privado.tesoreria_cobros SET eliminado=true,version=version+1 WHERE id=p_id AND version=p_version AND NOT eliminado;
+ IF NOT FOUND THEN RAISE EXCEPTION 'El cobro cambió.' USING ERRCODE='40001';END IF;
+END $function$;
+
+CREATE OR REPLACE FUNCTION public.tesoreria_cobro_guardar(p_id uuid, p_version bigint, p_datos jsonb)
+ RETURNS void
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+DECLARE c public.ciclos%ROWTYPE; b privado.tesoreria_cobros%ROWTYPE; n text:=btrim(p_datos->>'nombre'); monto int:=(p_datos->>'importe')::int; dia date:=(p_datos->>'limite')::date; ids uuid[]; BEGIN
+ c:=privado.tesoreria_escribir('cobro',p_datos||jsonb_build_object('id',p_id));
+ IF coalesce(length(n),0) NOT BETWEEN 1 AND 80 THEN RAISE EXCEPTION 'Escribe el nombre del cobro.' USING ERRCODE='22023';END IF;
+ IF coalesce(monto,0) NOT BETWEEN 1 AND 10000000 THEN RAISE EXCEPTION 'Revisa cuánto paga cada quien.' USING ERRCODE='22023';END IF;
+ IF dia IS NULL OR extract(year FROM dia) NOT BETWEEN c.anio-1 AND c.anio+1 THEN RAISE EXCEPTION 'Revisa la fecha límite.' USING ERRCODE='22023';END IF;
+ IF jsonb_typeof(p_datos->'integrantes') IS DISTINCT FROM 'array' OR p_datos->'integrantes'='[]'::jsonb THEN RAISE EXCEPTION 'Elige al menos a un integrante.' USING ERRCODE='22023';END IF;
+ SELECT array_agg(DISTINCT x::uuid) INTO ids FROM jsonb_array_elements_text(p_datos->'integrantes') x;
+ SELECT * INTO b FROM privado.tesoreria_cobros WHERE id=p_id;
+ -- Repetir el mismo envío no crea otro.
+ IF b.id IS NOT NULL AND p_version IS NULL AND b.creado_por=privado.mi_id() AND b.version=1 AND NOT b.eliminado THEN RETURN;END IF;
+ IF b.id IS NULL AND p_version IS NOT NULL OR b.id IS NOT NULL AND (b.eliminado OR b.id_ciclo<>c.id_ciclo OR b.version IS DISTINCT FROM p_version) THEN RAISE EXCEPTION 'El cobro cambió.' USING ERRCODE='40001';END IF;
+ IF EXISTS(SELECT 1 FROM privado.tesoreria_cobros x WHERE x.id_ciclo=c.id_ciclo AND x.id<>p_id AND NOT x.eliminado AND lower(btrim(x.nombre))=lower(n)) THEN RAISE EXCEPTION 'Ya hay un cobro con ese nombre este año.' USING ERRCODE='22023';END IF;
+ IF EXISTS(SELECT 1 FROM unnest(ids) x WHERE NOT privado.tesoreria_inscrito(x,c.id_ciclo) AND NOT EXISTS(SELECT 1 FROM privado.tesoreria_cargos g WHERE g.cobro=p_id AND g.id_usuario=x)) THEN RAISE EXCEPTION 'Alguien de la lista ya no está inscrito este año.' USING ERRCODE='22023';END IF;
+ IF EXISTS(SELECT 1 FROM privado.tesoreria_cargos g WHERE g.cobro=p_id AND NOT g.id_usuario=ANY(ids) AND privado.tesoreria_pagado_cobro(p_id,g.id_usuario)>0) THEN RAISE EXCEPTION 'No puedes quitar a alguien que ya pagó. Anula primero su pago.' USING ERRCODE='22023';END IF;
+ IF EXISTS(SELECT 1 FROM privado.tesoreria_cargos g WHERE g.cobro=p_id AND g.id_usuario=ANY(ids) AND (g.motivo IS NULL AND privado.tesoreria_pagado_cobro(p_id,g.id_usuario)>monto OR g.motivo IS NOT NULL AND g.importe>=monto)) THEN RAISE EXCEPTION 'Alguien ya pagó más que ese monto o tiene una beca mayor. Corrígelo primero.' USING ERRCODE='22023';END IF;
+ INSERT INTO privado.tesoreria_cobros(id,id_ciclo,nombre,importe,limite,creado_por) VALUES(p_id,c.id_ciclo,n,monto,dia,privado.mi_id())
+ ON CONFLICT(id) DO UPDATE SET nombre=n,importe=monto,limite=dia,version=tesoreria_cobros.version+1;
+ DELETE FROM privado.tesoreria_cargos g WHERE g.cobro=p_id AND NOT g.id_usuario=ANY(ids);
+ UPDATE privado.tesoreria_cargos SET importe=monto WHERE cobro=p_id AND motivo IS NULL;
+ INSERT INTO privado.tesoreria_cargos(cobro,id_usuario,importe) SELECT p_id,x,monto FROM unnest(ids) x ON CONFLICT DO NOTHING;
+END $function$;
+
+CREATE OR REPLACE FUNCTION public.tesoreria_compra_deshacer(p_id uuid)
+ RETURNS void
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+DECLARE c public.ciclos%ROWTYPE; BEGIN
+ c:=privado.tesoreria_escribir('compra_deshacer',jsonb_build_object('id',p_id));
+ IF EXISTS(SELECT 1 FROM privado.tesoreria_encargos WHERE compra=p_id AND estado='entregado') THEN RAISE EXCEPTION 'Ya se entregó parte de esa compra.' USING ERRCODE='22023';END IF;
+ UPDATE privado.tesoreria_compras SET deshecho_por=privado.mi_id(),deshecho_en=now() WHERE id=p_id AND id_ciclo=c.id_ciclo AND deshecho_en IS NULL;
+ IF NOT FOUND THEN RAISE EXCEPTION 'La compra cambió.' USING ERRCODE='40001';END IF;
+ UPDATE privado.tesoreria_encargos SET estado='encargado',compra=NULL,version=version+1 WHERE compra=p_id;
+END $function$;
+
+CREATE OR REPLACE FUNCTION public.tesoreria_comprar(p_id uuid, p_fecha date, p_importe integer, p_encargos jsonb)
+ RETURNS void
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+DECLARE c public.ciclos%ROWTYPE; n int; BEGIN
+ c:=privado.tesoreria_escribir('compra',jsonb_build_object('id',p_id,'fecha',p_fecha,'importe',p_importe,'encargos',p_encargos));
+ IF EXISTS(SELECT 1 FROM privado.tesoreria_compras WHERE id=p_id AND anotado_por=privado.mi_id()) THEN RETURN;END IF;
+ PERFORM privado.tesoreria_fecha_valida(p_fecha,c.anio);
+ IF coalesce(p_importe,0) NOT BETWEEN 1 AND 10000000 THEN RAISE EXCEPTION 'Escribe cuánto costó la compra.' USING ERRCODE='22023';END IF;
+ IF jsonb_typeof(p_encargos) IS DISTINCT FROM 'object' OR p_encargos='{}'::jsonb THEN RAISE EXCEPTION 'No hay encargos por comprar.' USING ERRCODE='22023';END IF;
+ INSERT INTO privado.tesoreria_compras(id,id_ciclo,fecha,importe,anotado_por) VALUES(p_id,c.id_ciclo,p_fecha,p_importe,privado.mi_id());
+ UPDATE privado.tesoreria_encargos e SET estado='comprado',compra=p_id,version=e.version+1 FROM jsonb_each_text(p_encargos) x WHERE e.id=x.key::uuid AND e.version=x.value::bigint AND e.estado='encargado' AND NOT e.eliminado AND e.id_ciclo=c.id_ciclo;
+ GET DIAGNOSTICS n=ROW_COUNT;
+ IF n<>(SELECT count(*) FROM jsonb_object_keys(p_encargos)) THEN RAISE EXCEPTION 'Los encargos cambiaron.' USING ERRCODE='40001';END IF;
+END $function$;
+
+CREATE OR REPLACE FUNCTION public.tesoreria_encargo_eliminar(p_id uuid, p_version bigint)
+ RETURNS void
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+BEGIN
+ PERFORM privado.tesoreria_escribir('encargo_eliminar',jsonb_build_object('id',p_id));
+ IF privado.tesoreria_pagado_encargo(p_id)>0 THEN RAISE EXCEPTION 'Este encargo ya tiene un pago. Anúlalo primero.' USING ERRCODE='22023';END IF;
+ UPDATE privado.tesoreria_encargos SET eliminado=true,version=version+1 WHERE id=p_id AND version=p_version AND NOT eliminado AND estado='encargado';
+ IF NOT FOUND THEN RAISE EXCEPTION 'El encargo cambió.' USING ERRCODE='40001';END IF;
+END $function$;
+
+CREATE OR REPLACE FUNCTION public.tesoreria_encargo_guardar(p_id uuid, p_version bigint, p_datos jsonb)
+ RETURNS void
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+DECLARE c public.ciclos%ROWTYPE; e privado.tesoreria_encargos%ROWTYPE; quien uuid:=(p_datos->>'id_usuario')::uuid; BEGIN
+ c:=privado.tesoreria_escribir('encargo',p_datos||jsonb_build_object('id',p_id));
+ SELECT * INTO e FROM privado.tesoreria_encargos WHERE id=p_id;
+ IF e.id IS NOT NULL AND p_version IS NULL AND e.creado_por=privado.mi_id() AND e.version=1 AND NOT e.eliminado THEN RETURN;END IF;
+ IF e.id IS NULL AND p_version IS NOT NULL OR e.id IS NOT NULL AND (e.eliminado OR e.id_ciclo<>c.id_ciclo OR e.version IS DISTINCT FROM p_version) THEN RAISE EXCEPTION 'El encargo cambió.' USING ERRCODE='40001';END IF;
+ IF e.estado<>'encargado' THEN RAISE EXCEPTION 'Ese encargo ya se compró.' USING ERRCODE='22023';END IF;
+ IF e.id IS NULL AND NOT coalesce(privado.tesoreria_inscrito(quien,c.id_ciclo),false) THEN RAISE EXCEPTION 'Elige a un integrante inscrito este año.' USING ERRCODE='22023';END IF;
+ IF jsonb_typeof(p_datos->'piezas') IS DISTINCT FROM 'array' OR p_datos->'piezas'='[]'::jsonb THEN RAISE EXCEPTION 'Escribe cuántos parches encarga.' USING ERRCODE='22023';END IF;
+ IF EXISTS(SELECT 1 FROM jsonb_to_recordset(p_datos->'piezas') x(parche uuid,cantidad integer) WHERE x.parche IS NULL OR coalesce(x.cantidad,0) NOT BETWEEN 1 AND 100) OR EXISTS(SELECT 1 FROM jsonb_to_recordset(p_datos->'piezas') x(parche uuid) GROUP BY x.parche HAVING count(*)>1) THEN RAISE EXCEPTION 'Revisa las cantidades.' USING ERRCODE='22023';END IF;
+ IF EXISTS(SELECT 1 FROM jsonb_to_recordset(p_datos->'piezas') x(parche uuid,nombre text,precio integer) WHERE NOT EXISTS(SELECT 1 FROM privado.tesoreria_parches p WHERE p.id=x.parche)
+  AND (coalesce(length(btrim(x.nombre)),0) NOT BETWEEN 1 AND 60 OR coalesce(x.precio,0) NOT BETWEEN 1 AND 1000000)) THEN RAISE EXCEPTION 'Cada parche necesita nombre y precio.' USING ERRCODE='22023';END IF;
+ IF EXISTS(SELECT 1 FROM jsonb_to_recordset(p_datos->'piezas') x(parche uuid,nombre text) JOIN privado.tesoreria_parches p ON p.activo AND p.id<>x.parche AND lower(btrim(p.nombre))=lower(btrim(x.nombre)) WHERE NOT EXISTS(SELECT 1 FROM privado.tesoreria_parches o WHERE o.id=x.parche)) THEN RAISE EXCEPTION 'Ese parche ya está en la lista.' USING ERRCODE='22023';END IF;
+ INSERT INTO privado.tesoreria_parches(id,nombre,precio) SELECT x.parche,btrim(x.nombre),x.precio FROM jsonb_to_recordset(p_datos->'piezas') x(parche uuid,nombre text,precio integer) WHERE NOT EXISTS(SELECT 1 FROM privado.tesoreria_parches p WHERE p.id=x.parche);
+ INSERT INTO privado.tesoreria_encargos(id,id_ciclo,id_usuario,creado_por) VALUES(p_id,c.id_ciclo,coalesce(e.id_usuario,quien),privado.mi_id()) ON CONFLICT(id) DO UPDATE SET version=tesoreria_encargos.version+1;
+ DELETE FROM privado.tesoreria_piezas z WHERE z.encargo=p_id AND NOT EXISTS(SELECT 1 FROM jsonb_to_recordset(p_datos->'piezas') x(parche uuid) WHERE x.parche=z.parche);
+ INSERT INTO privado.tesoreria_piezas(encargo,parche,cantidad,precio) SELECT p_id,x.parche,x.cantidad,p.precio FROM jsonb_to_recordset(p_datos->'piezas') x(parche uuid,cantidad integer) JOIN privado.tesoreria_parches p ON p.id=x.parche
+ ON CONFLICT(encargo,parche) DO UPDATE SET cantidad=excluded.cantidad;
+ IF privado.tesoreria_pagado_encargo(p_id)>privado.tesoreria_total_encargo(p_id) THEN RAISE EXCEPTION 'Ya pagó más que ese total. Corrige primero su pago.' USING ERRCODE='22023';END IF;
+END $function$;
+
+CREATE OR REPLACE FUNCTION public.tesoreria_entregar(p_id uuid, p_version bigint, p_entregado boolean)
+ RETURNS void
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+BEGIN
+ PERFORM privado.tesoreria_escribir('entregar',jsonb_build_object('id',p_id,'entregado',p_entregado));
+ UPDATE privado.tesoreria_encargos SET estado=CASE WHEN p_entregado THEN 'entregado' ELSE 'comprado' END,version=version+1 WHERE id=p_id AND version=p_version AND NOT eliminado AND estado=CASE WHEN p_entregado THEN 'comprado' ELSE 'entregado' END;
+ IF NOT FOUND THEN RAISE EXCEPTION 'El encargo cambió.' USING ERRCODE='40001';END IF;
+END $function$;
+
+CREATE OR REPLACE FUNCTION public.tesoreria_gasto_eliminar(p_id uuid, p_version bigint)
+ RETURNS void
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+BEGIN
+ PERFORM privado.tesoreria_escribir('gasto_eliminar',jsonb_build_object('id',p_id));
+ UPDATE privado.tesoreria_gastos SET eliminado=true,version=version+1 WHERE id=p_id AND version=p_version AND NOT eliminado;
+ IF NOT FOUND THEN RAISE EXCEPTION 'El gasto cambió.' USING ERRCODE='40001';END IF;
+END $function$;
+
+CREATE OR REPLACE FUNCTION public.tesoreria_gasto_guardar(p_id uuid, p_version bigint, p_datos jsonb)
+ RETURNS void
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+DECLARE c public.ciclos%ROWTYPE; g privado.tesoreria_gastos%ROWTYPE; n text:=btrim(p_datos->>'concepto'); monto int:=(p_datos->>'importe')::int; dia date:=(p_datos->>'fecha')::date; de uuid:=(p_datos->>'cobro')::uuid; a text:=p_datos->>'area'; BEGIN
+ c:=privado.tesoreria_escribir('gasto',p_datos||jsonb_build_object('id',p_id));
+ IF coalesce(length(n),0) NOT BETWEEN 1 AND 100 THEN RAISE EXCEPTION 'Escribe en qué se gastó.' USING ERRCODE='22023';END IF;
+ IF coalesce(monto,0) NOT BETWEEN 1 AND 10000000 THEN RAISE EXCEPTION 'Escribe cuánto se gastó.' USING ERRCODE='22023';END IF;
+ PERFORM privado.tesoreria_fecha_valida(dia,c.anio);
+ IF de IS NOT NULL THEN a:=NULL;
+  IF NOT EXISTS(SELECT 1 FROM privado.tesoreria_cobros WHERE id=de AND id_ciclo=c.id_ciclo AND NOT eliminado) THEN RAISE EXCEPTION 'Ese cobro ya no está disponible.' USING ERRCODE='22023';END IF;
+ ELSIF coalesce(a,'') NOT IN ('reuniones','general') THEN RAISE EXCEPTION 'Elige de qué es el gasto.' USING ERRCODE='22023';END IF;
+ SELECT * INTO g FROM privado.tesoreria_gastos WHERE id=p_id;
+ IF g.id IS NOT NULL AND p_version IS NULL AND g.anotado_por=privado.mi_id() AND g.version=1 AND NOT g.eliminado THEN RETURN;END IF;
+ IF g.id IS NULL AND p_version IS NOT NULL OR g.id IS NOT NULL AND (g.eliminado OR g.id_ciclo<>c.id_ciclo OR g.version IS DISTINCT FROM p_version) THEN RAISE EXCEPTION 'El gasto cambió.' USING ERRCODE='40001';END IF;
+ INSERT INTO privado.tesoreria_gastos(id,id_ciclo,concepto,importe,fecha,cobro,area,anotado_por) VALUES(p_id,c.id_ciclo,n,monto,dia,de,a,privado.mi_id())
+ ON CONFLICT(id) DO UPDATE SET concepto=n,importe=monto,fecha=dia,cobro=de,area=a,version=tesoreria_gastos.version+1;
+END $function$;
+
+CREATE OR REPLACE FUNCTION public.tesoreria_pago(p_id uuid, p_datos jsonb, p_corrige uuid DEFAULT NULL::uuid)
+ RETURNS void
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+DECLARE c public.ciclos%ROWTYPE; quien uuid:=(p_datos->>'id_usuario')::uuid; dia date:=(p_datos->>'fecha')::date; ref text:=nullif(btrim(p_datos->>'referencia'),''); a record; falta bigint; titulo text; BEGIN
+ c:=privado.tesoreria_escribir('pago',(p_datos-'referencia')||jsonb_build_object('id',p_id,'corrige',p_corrige));
+ IF EXISTS(SELECT 1 FROM privado.tesoreria_pagos WHERE id=p_id) THEN
+  IF EXISTS(SELECT 1 FROM privado.tesoreria_pagos WHERE id=p_id AND anotado_por=privado.mi_id() AND id_usuario=quien) THEN RETURN;END IF;
+  RAISE EXCEPTION 'Operación reutilizada.' USING ERRCODE='22023';
+ END IF;
+ PERFORM privado.tesoreria_fecha_valida(dia,c.anio);
+ IF coalesce(p_datos->>'forma','') NOT IN ('transferencia','efectivo') THEN RAISE EXCEPTION 'Elige cómo pagó.' USING ERRCODE='22023';END IF;
+ IF length(ref)>40 THEN RAISE EXCEPTION 'La referencia es muy larga.' USING ERRCODE='22023';END IF;
+ -- Tarjetas (15 y 16 dígitos) y CLABE (18): no se guardan datos bancarios.
+ IF regexp_replace(ref,'[ -]','','g') ~ '^([0-9]{15,16}|[0-9]{18})$' THEN RAISE EXCEPTION 'No guardes números de tarjeta ni de cuenta. Escribe solo la referencia.' USING ERRCODE='22023';END IF;
+ IF jsonb_typeof(p_datos->'aplica') IS DISTINCT FROM 'array' OR p_datos->'aplica'='[]'::jsonb THEN RAISE EXCEPTION 'Escribe cuánto pagó.' USING ERRCODE='22023';END IF;
+ IF p_corrige IS NOT NULL THEN
+  UPDATE privado.tesoreria_pagos SET anulado_por=privado.mi_id(),anulado_en=now() WHERE id=p_corrige AND id_ciclo=c.id_ciclo AND anulado_en IS NULL;
+  IF NOT FOUND THEN RAISE EXCEPTION 'El pago cambió.' USING ERRCODE='40001';END IF;
+ END IF;
+ INSERT INTO privado.tesoreria_pagos(id,id_ciclo,id_usuario,fecha,forma,referencia,corrige,anotado_por) VALUES(p_id,c.id_ciclo,quien,dia,p_datos->>'forma',ref,p_corrige,privado.mi_id());
+ FOR a IN SELECT x.cobro,x.encargo,x.importe FROM jsonb_to_recordset(p_datos->'aplica') x(cobro uuid,encargo uuid,importe integer) LOOP
+  IF coalesce(a.importe,0)<1 OR (a.cobro IS NULL)=(a.encargo IS NULL) THEN RAISE EXCEPTION 'Revisa cómo se reparte el pago.' USING ERRCODE='22023';END IF;
+  falta:=NULL;
+  IF a.cobro IS NOT NULL THEN
+   SELECT g.importe-privado.tesoreria_pagado_cobro(b.id,quien),b.nombre INTO falta,titulo FROM privado.tesoreria_cobros b JOIN privado.tesoreria_cargos g ON g.cobro=b.id AND g.id_usuario=quien WHERE b.id=a.cobro AND b.id_ciclo=c.id_ciclo AND NOT b.eliminado;
+  ELSE
+   SELECT privado.tesoreria_total_encargo(e.id)-privado.tesoreria_pagado_encargo(e.id),'Parches' INTO falta,titulo FROM privado.tesoreria_encargos e WHERE e.id=a.encargo AND e.id_usuario=quien AND e.id_ciclo=c.id_ciclo AND NOT e.eliminado;
+  END IF;
+  IF falta IS NULL THEN RAISE EXCEPTION 'Lo que debe cambió.' USING ERRCODE='40001';END IF;
+  IF a.importe>falta THEN RAISE EXCEPTION 'En % solo debe $%.',titulo,to_char(falta/100.0,'FM999,990.00') USING ERRCODE='22023';END IF;
+  INSERT INTO privado.tesoreria_aplicaciones(pago,cobro,encargo,importe) VALUES(p_id,a.cobro,a.encargo,a.importe);
+ END LOOP;
+END $function$;
+
+CREATE OR REPLACE FUNCTION public.tesoreria_pago_anular(p_id uuid)
+ RETURNS void
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+DECLARE c public.ciclos%ROWTYPE; BEGIN
+ c:=privado.tesoreria_escribir('pago_anular',jsonb_build_object('id',p_id));
+ IF NOT EXISTS(SELECT 1 FROM privado.tesoreria_pagos WHERE id=p_id AND id_ciclo=c.id_ciclo) THEN RAISE EXCEPTION 'El pago no está disponible.' USING ERRCODE='22023';END IF;
+ UPDATE privado.tesoreria_pagos SET anulado_por=privado.mi_id(),anulado_en=now() WHERE id=p_id AND anulado_en IS NULL;
+END $function$;
+
+CREATE OR REPLACE FUNCTION public.tesoreria_panel()
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ STABLE SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+DECLARE c public.ciclos%ROWTYPE; BEGIN
+ IF NOT coalesce(privado.es_directiva(),false) THEN RAISE EXCEPTION 'Solo Directiva consulta la tesorería.' USING ERRCODE='42501';END IF;
+ SELECT * INTO c FROM public.ciclos WHERE es_activo;
+ RETURN jsonb_build_object('hoy',(now() AT TIME ZONE 'America/Mexico_City')::date,'anio',c.anio,
+ 'integrantes',(SELECT coalesce(jsonb_agg(to_jsonb(x) ORDER BY x.nombres,x.apellido,x.id_usuario),'[]'::jsonb) FROM (
+  SELECT u.id_usuario,u.nombres,u.apellido,un.nombre unidad,cl.nombre clase,i.rol,privado.tesoreria_inscrito(u.id_usuario,c.id_ciclo) inscrito,k.nombre_tutor tutor,k.celular_tutor telefono
+  FROM public.usuarios u LEFT JOIN privado.inscripciones i ON i.id_usuario=u.id_usuario AND i.id_ciclo=c.id_ciclo
+  LEFT JOIN public.unidades un ON un.id_unidad=i.id_unidad LEFT JOIN public.clases cl ON cl.id_clase=i.id_clase LEFT JOIN privado.usuarios_contacto k ON k.id_usuario=u.id_usuario
+  WHERE privado.tesoreria_inscrito(u.id_usuario,c.id_ciclo)
+  OR EXISTS(SELECT 1 FROM privado.tesoreria_cargos g JOIN privado.tesoreria_cobros b ON b.id=g.cobro AND b.id_ciclo=c.id_ciclo AND NOT b.eliminado WHERE g.id_usuario=u.id_usuario)
+  OR EXISTS(SELECT 1 FROM privado.tesoreria_encargos e WHERE e.id_usuario=u.id_usuario AND e.id_ciclo=c.id_ciclo AND NOT e.eliminado)
+  OR EXISTS(SELECT 1 FROM privado.tesoreria_pagos p WHERE p.id_usuario=u.id_usuario AND p.id_ciclo=c.id_ciclo)) x),
+ 'cobros',(SELECT coalesce(jsonb_agg(jsonb_build_object('id',b.id,'version',b.version,'nombre',b.nombre,'importe',b.importe,'limite',b.limite,
+  'cargos',(SELECT coalesce(jsonb_agg(jsonb_build_object('id_usuario',g.id_usuario,'importe',g.importe,'motivo',g.motivo,'pagado',privado.tesoreria_pagado_cobro(b.id,g.id_usuario))),'[]'::jsonb) FROM privado.tesoreria_cargos g WHERE g.cobro=b.id)
+  ) ORDER BY b.limite,b.nombre),'[]'::jsonb) FROM privado.tesoreria_cobros b WHERE b.id_ciclo=c.id_ciclo AND NOT b.eliminado),
+ 'parches',(SELECT coalesce(jsonb_agg(jsonb_build_object('id',p.id,'nombre',p.nombre,'precio',p.precio) ORDER BY p.nombre),'[]'::jsonb) FROM privado.tesoreria_parches p WHERE p.activo),
+ 'encargos',(SELECT coalesce(jsonb_agg(jsonb_build_object('id',e.id,'version',e.version,'id_usuario',e.id_usuario,'estado',e.estado,'fecha',(e.creado_en AT TIME ZONE 'America/Mexico_City')::date,'importe',privado.tesoreria_total_encargo(e.id),'pagado',privado.tesoreria_pagado_encargo(e.id),
+  'piezas',(SELECT jsonb_agg(jsonb_build_object('parche',z.parche,'nombre',p.nombre,'cantidad',z.cantidad,'precio',z.precio) ORDER BY p.nombre) FROM privado.tesoreria_piezas z JOIN privado.tesoreria_parches p ON p.id=z.parche WHERE z.encargo=e.id)
+  ) ORDER BY e.creado_en,e.id),'[]'::jsonb) FROM privado.tesoreria_encargos e WHERE e.id_ciclo=c.id_ciclo AND NOT e.eliminado),
+ 'compras',(SELECT coalesce(jsonb_agg(jsonb_build_object('id',k.id,'fecha',k.fecha,'importe',k.importe,'autor',privado.nombre_de(k.anotado_por),'entregados',(SELECT count(*) FROM privado.tesoreria_encargos e WHERE e.compra=k.id AND e.estado='entregado')) ORDER BY k.fecha DESC,k.anotado_en DESC),'[]'::jsonb) FROM privado.tesoreria_compras k WHERE k.id_ciclo=c.id_ciclo AND k.deshecho_en IS NULL),
+ 'pagos',(SELECT coalesce(jsonb_agg(jsonb_build_object('id',p.id,'id_usuario',p.id_usuario,'fecha',p.fecha,'forma',p.forma,'referencia',p.referencia,'autor',privado.nombre_de(p.anotado_por),'anulado',p.anulado_en IS NOT NULL,'anulo',privado.nombre_de(p.anulado_por),
+  'aplica',(SELECT coalesce(jsonb_agg(jsonb_build_object('cobro',a.cobro,'encargo',a.encargo,'importe',a.importe)),'[]'::jsonb) FROM privado.tesoreria_aplicaciones a WHERE a.pago=p.id)
+  ) ORDER BY p.fecha DESC,p.anotado_en DESC),'[]'::jsonb) FROM privado.tesoreria_pagos p WHERE p.id_ciclo=c.id_ciclo),
+ 'gastos',(SELECT coalesce(jsonb_agg(jsonb_build_object('id',g.id,'version',g.version,'concepto',g.concepto,'importe',g.importe,'fecha',g.fecha,'cobro',g.cobro,'area',g.area,'autor',privado.nombre_de(g.anotado_por)) ORDER BY g.fecha DESC,g.anotado_en DESC),'[]'::jsonb) FROM privado.tesoreria_gastos g WHERE g.id_ciclo=c.id_ciclo AND NOT g.eliminado),
+ 'cuotas',(SELECT coalesce(jsonb_agg(to_jsonb(x) ORDER BY x.mes),'[]'::jsonb) FROM (SELECT to_char(i.fecha,'YYYY-MM') mes,sum(i.importe) importe FROM privado.cuota_ingresos i WHERE i.id_ciclo=c.id_ciclo AND NOT i.anulado GROUP BY 1) x));
+END $function$;
+
+CREATE OR REPLACE FUNCTION public.tesoreria_parches_guardar(p_parches jsonb)
+ RETURNS void
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+BEGIN
+ PERFORM privado.tesoreria_escribir('parches',p_parches);
+ IF jsonb_typeof(p_parches) IS DISTINCT FROM 'array' THEN RAISE EXCEPTION 'Revisa los parches.' USING ERRCODE='22023';END IF;
+ IF EXISTS(SELECT 1 FROM jsonb_to_recordset(p_parches) x(id uuid,nombre text,precio integer) WHERE x.id IS NULL OR coalesce(length(btrim(x.nombre)),0) NOT BETWEEN 1 AND 60 OR coalesce(x.precio,0) NOT BETWEEN 1 AND 1000000) THEN RAISE EXCEPTION 'Cada parche necesita nombre y precio.' USING ERRCODE='22023';END IF;
+ IF EXISTS(SELECT 1 FROM jsonb_to_recordset(p_parches) x(nombre text) GROUP BY lower(btrim(x.nombre)) HAVING count(*)>1) THEN RAISE EXCEPTION 'Hay un parche repetido.' USING ERRCODE='22023';END IF;
+ UPDATE privado.tesoreria_parches SET activo=false WHERE activo;
+ INSERT INTO privado.tesoreria_parches(id,nombre,precio) SELECT x.id,btrim(x.nombre),x.precio FROM jsonb_to_recordset(p_parches) x(id uuid,nombre text,precio integer)
+ ON CONFLICT(id) DO UPDATE SET nombre=excluded.nombre,precio=excluded.precio,activo=true;
+END $function$;
+
 CREATE OR REPLACE FUNCTION public.turnos_agenda(p_desde date, p_hasta date)
  RETURNS jsonb
  LANGUAGE sql
@@ -5798,6 +6245,36 @@ ALTER TABLE "privado"."solicitudes_envios" ALTER COLUMN "id" SET DEFAULT gen_ran
 
 ALTER TABLE "privado"."solicitudes_envios" ALTER COLUMN "creado_en" SET DEFAULT now();
 
+ALTER TABLE "privado"."tesoreria_bitacora" ALTER COLUMN "id" SET DEFAULT gen_random_uuid();
+
+ALTER TABLE "privado"."tesoreria_bitacora" ALTER COLUMN "creado_en" SET DEFAULT now();
+
+ALTER TABLE "privado"."tesoreria_cobros" ALTER COLUMN "version" SET DEFAULT 1;
+
+ALTER TABLE "privado"."tesoreria_cobros" ALTER COLUMN "eliminado" SET DEFAULT false;
+
+ALTER TABLE "privado"."tesoreria_cobros" ALTER COLUMN "creado_en" SET DEFAULT now();
+
+ALTER TABLE "privado"."tesoreria_compras" ALTER COLUMN "anotado_en" SET DEFAULT now();
+
+ALTER TABLE "privado"."tesoreria_encargos" ALTER COLUMN "estado" SET DEFAULT 'encargado'::text;
+
+ALTER TABLE "privado"."tesoreria_encargos" ALTER COLUMN "version" SET DEFAULT 1;
+
+ALTER TABLE "privado"."tesoreria_encargos" ALTER COLUMN "eliminado" SET DEFAULT false;
+
+ALTER TABLE "privado"."tesoreria_encargos" ALTER COLUMN "creado_en" SET DEFAULT now();
+
+ALTER TABLE "privado"."tesoreria_gastos" ALTER COLUMN "version" SET DEFAULT 1;
+
+ALTER TABLE "privado"."tesoreria_gastos" ALTER COLUMN "eliminado" SET DEFAULT false;
+
+ALTER TABLE "privado"."tesoreria_gastos" ALTER COLUMN "anotado_en" SET DEFAULT now();
+
+ALTER TABLE "privado"."tesoreria_pagos" ALTER COLUMN "anotado_en" SET DEFAULT now();
+
+ALTER TABLE "privado"."tesoreria_parches" ALTER COLUMN "activo" SET DEFAULT true;
+
 ALTER TABLE "privado"."unidades_revisadas" ALTER COLUMN "revisada" SET DEFAULT false;
 
 ALTER TABLE "privado"."usuarios_salud" ALTER COLUMN "version" SET DEFAULT 0;
@@ -6054,6 +6531,66 @@ ALTER TABLE "privado"."solicitudes_envios" ADD CONSTRAINT "solicitudes_envios_pk
 
 ALTER TABLE "privado"."solicitudes_sal" ADD CONSTRAINT "solicitudes_sal_pkey" PRIMARY KEY (dia);
 
+ALTER TABLE "privado"."tesoreria_aplicaciones" ADD CONSTRAINT "tesoreria_aplicaciones_check" CHECK ((cobro IS NULL) <> (encargo IS NULL));
+
+ALTER TABLE "privado"."tesoreria_aplicaciones" ADD CONSTRAINT "tesoreria_aplicaciones_importe_check" CHECK (importe > 0);
+
+ALTER TABLE "privado"."tesoreria_aplicaciones" ADD CONSTRAINT "tesoreria_aplicaciones_pago_cobro_key" UNIQUE (pago, cobro);
+
+ALTER TABLE "privado"."tesoreria_aplicaciones" ADD CONSTRAINT "tesoreria_aplicaciones_pago_encargo_key" UNIQUE (pago, encargo);
+
+ALTER TABLE "privado"."tesoreria_bitacora" ADD CONSTRAINT "tesoreria_bitacora_pkey" PRIMARY KEY (id);
+
+ALTER TABLE "privado"."tesoreria_cargos" ADD CONSTRAINT "tesoreria_cargos_importe_check" CHECK (importe >= 0 AND importe <= 10000000);
+
+ALTER TABLE "privado"."tesoreria_cargos" ADD CONSTRAINT "tesoreria_cargos_motivo_check" CHECK (length(btrim(motivo)) >= 1 AND length(btrim(motivo)) <= 200);
+
+ALTER TABLE "privado"."tesoreria_cargos" ADD CONSTRAINT "tesoreria_cargos_pkey" PRIMARY KEY (cobro, id_usuario);
+
+ALTER TABLE "privado"."tesoreria_cobros" ADD CONSTRAINT "tesoreria_cobros_importe_check" CHECK (importe >= 1 AND importe <= 10000000);
+
+ALTER TABLE "privado"."tesoreria_cobros" ADD CONSTRAINT "tesoreria_cobros_nombre_check" CHECK (length(btrim(nombre)) >= 1 AND length(btrim(nombre)) <= 80);
+
+ALTER TABLE "privado"."tesoreria_cobros" ADD CONSTRAINT "tesoreria_cobros_pkey" PRIMARY KEY (id);
+
+ALTER TABLE "privado"."tesoreria_compras" ADD CONSTRAINT "tesoreria_compras_importe_check" CHECK (importe >= 1 AND importe <= 10000000);
+
+ALTER TABLE "privado"."tesoreria_compras" ADD CONSTRAINT "tesoreria_compras_pkey" PRIMARY KEY (id);
+
+ALTER TABLE "privado"."tesoreria_encargos" ADD CONSTRAINT "tesoreria_encargos_check" CHECK ((estado = 'encargado'::text) = (compra IS NULL));
+
+ALTER TABLE "privado"."tesoreria_encargos" ADD CONSTRAINT "tesoreria_encargos_estado_check" CHECK (estado = ANY (ARRAY['encargado'::text, 'comprado'::text, 'entregado'::text]));
+
+ALTER TABLE "privado"."tesoreria_encargos" ADD CONSTRAINT "tesoreria_encargos_pkey" PRIMARY KEY (id);
+
+ALTER TABLE "privado"."tesoreria_gastos" ADD CONSTRAINT "tesoreria_gastos_area_check" CHECK (area = ANY (ARRAY['reuniones'::text, 'general'::text]));
+
+ALTER TABLE "privado"."tesoreria_gastos" ADD CONSTRAINT "tesoreria_gastos_check" CHECK ((cobro IS NULL) <> (area IS NULL));
+
+ALTER TABLE "privado"."tesoreria_gastos" ADD CONSTRAINT "tesoreria_gastos_concepto_check" CHECK (length(btrim(concepto)) >= 1 AND length(btrim(concepto)) <= 100);
+
+ALTER TABLE "privado"."tesoreria_gastos" ADD CONSTRAINT "tesoreria_gastos_importe_check" CHECK (importe >= 1 AND importe <= 10000000);
+
+ALTER TABLE "privado"."tesoreria_gastos" ADD CONSTRAINT "tesoreria_gastos_pkey" PRIMARY KEY (id);
+
+ALTER TABLE "privado"."tesoreria_pagos" ADD CONSTRAINT "tesoreria_pagos_forma_check" CHECK (forma = ANY (ARRAY['transferencia'::text, 'efectivo'::text]));
+
+ALTER TABLE "privado"."tesoreria_pagos" ADD CONSTRAINT "tesoreria_pagos_pkey" PRIMARY KEY (id);
+
+ALTER TABLE "privado"."tesoreria_pagos" ADD CONSTRAINT "tesoreria_pagos_referencia_check" CHECK (length(referencia) >= 1 AND length(referencia) <= 40);
+
+ALTER TABLE "privado"."tesoreria_parches" ADD CONSTRAINT "tesoreria_parches_nombre_check" CHECK (length(btrim(nombre)) >= 1 AND length(btrim(nombre)) <= 60);
+
+ALTER TABLE "privado"."tesoreria_parches" ADD CONSTRAINT "tesoreria_parches_pkey" PRIMARY KEY (id);
+
+ALTER TABLE "privado"."tesoreria_parches" ADD CONSTRAINT "tesoreria_parches_precio_check" CHECK (precio >= 1 AND precio <= 1000000);
+
+ALTER TABLE "privado"."tesoreria_piezas" ADD CONSTRAINT "tesoreria_piezas_cantidad_check" CHECK (cantidad >= 1 AND cantidad <= 100);
+
+ALTER TABLE "privado"."tesoreria_piezas" ADD CONSTRAINT "tesoreria_piezas_pkey" PRIMARY KEY (encargo, parche);
+
+ALTER TABLE "privado"."tesoreria_piezas" ADD CONSTRAINT "tesoreria_piezas_precio_check" CHECK (precio >= 1 AND precio <= 1000000);
+
 ALTER TABLE "privado"."turnos" ADD CONSTRAINT "turnos_id_reunion_key" UNIQUE (id_reunion);
 
 ALTER TABLE "privado"."turnos" ADD CONSTRAINT "turnos_pkey" PRIMARY KEY (id_ciclo, posicion);
@@ -6254,6 +6791,40 @@ ALTER TABLE "privado"."reuniones" ADD CONSTRAINT "reuniones_id_ciclo_fkey" FOREI
 
 ALTER TABLE "privado"."reuniones" ADD CONSTRAINT "reuniones_periodo_cuota_fkey" FOREIGN KEY (periodo_cuota) REFERENCES privado.cuota_periodos(id);
 
+ALTER TABLE "privado"."tesoreria_aplicaciones" ADD CONSTRAINT "tesoreria_aplicaciones_cobro_fkey" FOREIGN KEY (cobro) REFERENCES privado.tesoreria_cobros(id);
+
+ALTER TABLE "privado"."tesoreria_aplicaciones" ADD CONSTRAINT "tesoreria_aplicaciones_encargo_fkey" FOREIGN KEY (encargo) REFERENCES privado.tesoreria_encargos(id);
+
+ALTER TABLE "privado"."tesoreria_aplicaciones" ADD CONSTRAINT "tesoreria_aplicaciones_pago_fkey" FOREIGN KEY (pago) REFERENCES privado.tesoreria_pagos(id);
+
+ALTER TABLE "privado"."tesoreria_cargos" ADD CONSTRAINT "tesoreria_cargos_cobro_fkey" FOREIGN KEY (cobro) REFERENCES privado.tesoreria_cobros(id);
+
+ALTER TABLE "privado"."tesoreria_cargos" ADD CONSTRAINT "tesoreria_cargos_id_usuario_fkey" FOREIGN KEY (id_usuario) REFERENCES usuarios(id_usuario);
+
+ALTER TABLE "privado"."tesoreria_cobros" ADD CONSTRAINT "tesoreria_cobros_id_ciclo_fkey" FOREIGN KEY (id_ciclo) REFERENCES ciclos(id_ciclo);
+
+ALTER TABLE "privado"."tesoreria_compras" ADD CONSTRAINT "tesoreria_compras_id_ciclo_fkey" FOREIGN KEY (id_ciclo) REFERENCES ciclos(id_ciclo);
+
+ALTER TABLE "privado"."tesoreria_encargos" ADD CONSTRAINT "tesoreria_encargos_compra_fkey" FOREIGN KEY (compra) REFERENCES privado.tesoreria_compras(id);
+
+ALTER TABLE "privado"."tesoreria_encargos" ADD CONSTRAINT "tesoreria_encargos_id_ciclo_fkey" FOREIGN KEY (id_ciclo) REFERENCES ciclos(id_ciclo);
+
+ALTER TABLE "privado"."tesoreria_encargos" ADD CONSTRAINT "tesoreria_encargos_id_usuario_fkey" FOREIGN KEY (id_usuario) REFERENCES usuarios(id_usuario);
+
+ALTER TABLE "privado"."tesoreria_gastos" ADD CONSTRAINT "tesoreria_gastos_cobro_fkey" FOREIGN KEY (cobro) REFERENCES privado.tesoreria_cobros(id);
+
+ALTER TABLE "privado"."tesoreria_gastos" ADD CONSTRAINT "tesoreria_gastos_id_ciclo_fkey" FOREIGN KEY (id_ciclo) REFERENCES ciclos(id_ciclo);
+
+ALTER TABLE "privado"."tesoreria_pagos" ADD CONSTRAINT "tesoreria_pagos_corrige_fkey" FOREIGN KEY (corrige) REFERENCES privado.tesoreria_pagos(id);
+
+ALTER TABLE "privado"."tesoreria_pagos" ADD CONSTRAINT "tesoreria_pagos_id_ciclo_fkey" FOREIGN KEY (id_ciclo) REFERENCES ciclos(id_ciclo);
+
+ALTER TABLE "privado"."tesoreria_pagos" ADD CONSTRAINT "tesoreria_pagos_id_usuario_fkey" FOREIGN KEY (id_usuario) REFERENCES usuarios(id_usuario);
+
+ALTER TABLE "privado"."tesoreria_piezas" ADD CONSTRAINT "tesoreria_piezas_encargo_fkey" FOREIGN KEY (encargo) REFERENCES privado.tesoreria_encargos(id);
+
+ALTER TABLE "privado"."tesoreria_piezas" ADD CONSTRAINT "tesoreria_piezas_parche_fkey" FOREIGN KEY (parche) REFERENCES privado.tesoreria_parches(id);
+
 ALTER TABLE "privado"."turnos" ADD CONSTRAINT "turnos_id_ciclo_fkey" FOREIGN KEY (id_ciclo) REFERENCES ciclos(id_ciclo) ON DELETE CASCADE;
 
 ALTER TABLE "privado"."turnos" ADD CONSTRAINT "turnos_id_reunion_fkey" FOREIGN KEY (id_reunion) REFERENCES privado.reuniones(id) ON DELETE CASCADE;
@@ -6342,6 +6913,16 @@ CREATE UNIQUE INDEX reunion_numero_dia ON privado.reuniones USING btree (id_cicl
 
 CREATE INDEX solicitudes_envios_clave ON privado.solicitudes_envios USING btree (clave, creado_en);
 
+CREATE INDEX tesoreria_aplicaciones_cobro ON privado.tesoreria_aplicaciones USING btree (cobro);
+
+CREATE INDEX tesoreria_aplicaciones_encargo ON privado.tesoreria_aplicaciones USING btree (encargo);
+
+CREATE UNIQUE INDEX tesoreria_cobros_nombre ON privado.tesoreria_cobros USING btree (id_ciclo, lower(btrim(nombre))) WHERE (NOT eliminado);
+
+CREATE INDEX tesoreria_pagos_ciclo ON privado.tesoreria_pagos USING btree (id_ciclo, id_usuario);
+
+CREATE UNIQUE INDEX tesoreria_parches_nombre ON privado.tesoreria_parches USING btree (lower(btrim(nombre))) WHERE activo;
+
 CREATE UNIQUE INDEX asistencia_por_reunion ON public.asistencias USING btree (id_reunion, id_usuario);
 
 CREATE UNIQUE INDEX un_ciclo_activo ON public.ciclos USING btree (es_activo) WHERE es_activo;
@@ -6379,127 +6960,129 @@ INSERT INTO public.especialidades ("id_especialidad","nombre","url_imagen","cate
 
 INSERT INTO privado.competencia_config ("id","version","justificados") VALUES ('true','1','true');
 
-INSERT INTO privado.competencia_criterios ("id","nombre","fuente","valor","activo","solo_conquistadores") VALUES ('165b1cb4-694b-4948-98e9-3aeb4019ebe2','Biblia','manual','5','true','false');
+INSERT INTO privado.competencia_criterios ("id","nombre","fuente","valor","activo","solo_conquistadores") VALUES ('756ef562-aebd-448f-8f42-b39ffaba3b03','Biblia','manual','5','true','false');
 
-INSERT INTO privado.competencia_criterios ("id","nombre","fuente","valor","activo","solo_conquistadores") VALUES ('d9a1e2b9-154e-40a4-8435-370a7b1f2071','Puntualidad','manual','5','true','false');
+INSERT INTO privado.competencia_criterios ("id","nombre","fuente","valor","activo","solo_conquistadores") VALUES ('794b7b8c-4d41-4e2d-8ba1-e37808ec84f9','Puntualidad','manual','5','true','false');
 
-INSERT INTO privado.competencia_criterios ("id","nombre","fuente","valor","activo","solo_conquistadores") VALUES ('b6b7884c-e3cc-426c-a935-90332f9f6183','Versículo','manual','5','true','false');
+INSERT INTO privado.competencia_criterios ("id","nombre","fuente","valor","activo","solo_conquistadores") VALUES ('9809bca1-39e3-4f18-843c-72751b9720c0','Versículo','manual','5','true','false');
 
-INSERT INTO privado.competencia_criterios ("id","nombre","fuente","valor","activo","solo_conquistadores") VALUES ('64bbc844-0042-4301-8567-2d83606c0c23','Limpieza','manual','5','true','false');
+INSERT INTO privado.competencia_criterios ("id","nombre","fuente","valor","activo","solo_conquistadores") VALUES ('a2de6805-2e23-464c-908b-3f8dd64f4a7a','Limpieza','manual','5','true','false');
 
-INSERT INTO privado.competencia_criterios ("id","nombre","fuente","valor","activo","solo_conquistadores") VALUES ('452216c0-7bae-4abd-a8f5-cd70da9a0841','Asistencia','asistencia','5','true','false');
+INSERT INTO privado.competencia_criterios ("id","nombre","fuente","valor","activo","solo_conquistadores") VALUES ('424bba27-7218-4b9e-aa31-a74a91986517','Asistencia','asistencia','5','true','false');
 
-INSERT INTO privado.competencia_criterios ("id","nombre","fuente","valor","activo","solo_conquistadores") VALUES ('584ddec2-0f7d-4203-b51e-76625eea98f8','Cuota','cuota','5','true','false');
+INSERT INTO privado.competencia_criterios ("id","nombre","fuente","valor","activo","solo_conquistadores") VALUES ('6c6b8488-8944-478f-827b-f8b4de04addf','Cuota','cuota','5','true','false');
 
-INSERT INTO privado.competencia_criterios ("id","nombre","fuente","valor","activo","solo_conquistadores") VALUES ('0f51417d-bfc6-4cc4-a382-1d9d1dce3b87','Cuadernillo','manual','5','true','true');
+INSERT INTO privado.competencia_criterios ("id","nombre","fuente","valor","activo","solo_conquistadores") VALUES ('6882e1c6-fcfc-436a-8a44-2b219d689982','Cuadernillo','manual','5','true','true');
 
-INSERT INTO privado.migraciones ("version","aplicada_en") VALUES ('001_cuentas_y_datos_privados','2026-12-15T15:16:56.517-06:00');
+INSERT INTO privado.migraciones ("version","aplicada_en") VALUES ('001_cuentas_y_datos_privados','2026-12-15T16:02:49.635-06:00');
 
-INSERT INTO privado.migraciones ("version","aplicada_en") VALUES ('002_login_rls','2026-12-15T15:16:56.569-06:00');
+INSERT INTO privado.migraciones ("version","aplicada_en") VALUES ('002_login_rls','2026-12-15T16:02:49.682-06:00');
 
-INSERT INTO privado.migraciones ("version","aplicada_en") VALUES ('003_directorio_compartido','2026-12-15T15:16:56.628-06:00');
+INSERT INTO privado.migraciones ("version","aplicada_en") VALUES ('003_directorio_compartido','2026-12-15T16:02:49.747-06:00');
 
-INSERT INTO privado.migraciones ("version","aplicada_en") VALUES ('004_administrar_integrantes','2026-12-15T15:16:56.633-06:00');
+INSERT INTO privado.migraciones ("version","aplicada_en") VALUES ('004_administrar_integrantes','2026-12-15T16:02:49.752-06:00');
 
-INSERT INTO privado.migraciones ("version","aplicada_en") VALUES ('005_portal_y_fotos','2026-12-15T15:16:56.644-06:00');
+INSERT INTO privado.migraciones ("version","aplicada_en") VALUES ('005_portal_y_fotos','2026-12-15T16:02:49.762-06:00');
 
-INSERT INTO privado.migraciones ("version","aplicada_en") VALUES ('006_asistencias','2026-12-15T15:16:56.652-06:00');
+INSERT INTO privado.migraciones ("version","aplicada_en") VALUES ('006_asistencias','2026-12-15T16:02:49.77-06:00');
 
-INSERT INTO privado.migraciones ("version","aplicada_en") VALUES ('007_reuniones','2026-12-15T15:16:56.669-06:00');
+INSERT INTO privado.migraciones ("version","aplicada_en") VALUES ('007_reuniones','2026-12-15T16:02:49.78-06:00');
 
-INSERT INTO privado.migraciones ("version","aplicada_en") VALUES ('008_matriz_asistencias','2026-12-15T15:16:56.714-06:00');
+INSERT INTO privado.migraciones ("version","aplicada_en") VALUES ('008_matriz_asistencias','2026-12-15T16:02:49.805-06:00');
 
-INSERT INTO privado.migraciones ("version","aplicada_en") VALUES ('009_pases_por_reunion','2026-12-15T15:16:56.726-06:00');
+INSERT INTO privado.migraciones ("version","aplicada_en") VALUES ('009_pases_por_reunion','2026-12-15T16:02:49.815-06:00');
 
-INSERT INTO privado.migraciones ("version","aplicada_en") VALUES ('010_cuotas','2026-12-15T15:16:56.76-06:00');
+INSERT INTO privado.migraciones ("version","aplicada_en") VALUES ('010_cuotas','2026-12-15T16:02:49.834-06:00');
 
-INSERT INTO privado.migraciones ("version","aplicada_en") VALUES ('011_calendario','2026-12-15T15:16:56.81-06:00');
+INSERT INTO privado.migraciones ("version","aplicada_en") VALUES ('011_calendario','2026-12-15T16:02:49.863-06:00');
 
-INSERT INTO privado.migraciones ("version","aplicada_en") VALUES ('012_tipos_actividades','2026-12-15T15:16:56.83-06:00');
+INSERT INTO privado.migraciones ("version","aplicada_en") VALUES ('012_tipos_actividades','2026-12-15T16:02:49.875-06:00');
 
-INSERT INTO privado.migraciones ("version","aplicada_en") VALUES ('013_cierre_cuotas','2026-12-15T15:16:56.864-06:00');
+INSERT INTO privado.migraciones ("version","aplicada_en") VALUES ('013_cierre_cuotas','2026-12-15T16:02:49.9-06:00');
 
-INSERT INTO privado.migraciones ("version","aplicada_en") VALUES ('014_organizacion','2026-12-15T15:16:56.879-06:00');
+INSERT INTO privado.migraciones ("version","aplicada_en") VALUES ('014_organizacion','2026-12-15T16:02:49.908-06:00');
 
-INSERT INTO privado.migraciones ("version","aplicada_en") VALUES ('015_perfiles_unidades','2026-12-15T15:16:56.914-06:00');
+INSERT INTO privado.migraciones ("version","aplicada_en") VALUES ('015_perfiles_unidades','2026-12-15T16:02:49.931-06:00');
 
-INSERT INTO privado.migraciones ("version","aplicada_en") VALUES ('016_asistencias_offline_colores','2026-12-15T15:16:56.917-06:00');
+INSERT INTO privado.migraciones ("version","aplicada_en") VALUES ('016_asistencias_offline_colores','2026-12-15T16:02:49.934-06:00');
 
-INSERT INTO privado.migraciones ("version","aplicada_en") VALUES ('017_altas_reuniones_pendientes','2026-12-15T15:16:56.929-06:00');
+INSERT INTO privado.migraciones ("version","aplicada_en") VALUES ('017_altas_reuniones_pendientes','2026-12-15T16:02:49.945-06:00');
 
-INSERT INTO privado.migraciones ("version","aplicada_en") VALUES ('018_competencia','2026-12-15T15:16:56.94-06:00');
+INSERT INTO privado.migraciones ("version","aplicada_en") VALUES ('018_competencia','2026-12-15T16:02:49.952-06:00');
 
-INSERT INTO privado.migraciones ("version","aplicada_en") VALUES ('019_competencia_resultados','2026-12-15T15:16:56.986-06:00');
+INSERT INTO privado.migraciones ("version","aplicada_en") VALUES ('019_competencia_resultados','2026-12-15T16:02:49.977-06:00');
 
-INSERT INTO privado.migraciones ("version","aplicada_en") VALUES ('020_competencia_integrada','2026-12-15T15:16:57.016-06:00');
+INSERT INTO privado.migraciones ("version","aplicada_en") VALUES ('020_competencia_integrada','2026-12-15T16:02:49.994-06:00');
 
-INSERT INTO privado.migraciones ("version","aplicada_en") VALUES ('021_cierre_puntajes','2026-12-15T15:16:57.036-06:00');
+INSERT INTO privado.migraciones ("version","aplicada_en") VALUES ('021_cierre_puntajes','2026-12-15T16:02:50.006-06:00');
 
-INSERT INTO privado.migraciones ("version","aplicada_en") VALUES ('022_reunion_unificada','2026-12-15T15:16:57.045-06:00');
+INSERT INTO privado.migraciones ("version","aplicada_en") VALUES ('022_reunion_unificada','2026-12-15T16:02:50.012-06:00');
 
-INSERT INTO privado.migraciones ("version","aplicada_en") VALUES ('023_captura_capitan','2026-12-15T15:16:57.05-06:00');
+INSERT INTO privado.migraciones ("version","aplicada_en") VALUES ('023_captura_capitan','2026-12-15T16:02:50.017-06:00');
 
-INSERT INTO privado.migraciones ("version","aplicada_en") VALUES ('024_capitanes_fotos','2026-12-15T15:16:57.054-06:00');
+INSERT INTO privado.migraciones ("version","aplicada_en") VALUES ('024_capitanes_fotos','2026-12-15T16:02:50.021-06:00');
 
-INSERT INTO privado.migraciones ("version","aplicada_en") VALUES ('025_lecturas_por_vista','2026-12-15T15:16:57.061-06:00');
+INSERT INTO privado.migraciones ("version","aplicada_en") VALUES ('025_lecturas_por_vista','2026-12-15T16:02:50.027-06:00');
 
-INSERT INTO privado.migraciones ("version","aplicada_en") VALUES ('026_periodos_inscripciones','2026-12-15T15:16:57.07-06:00');
+INSERT INTO privado.migraciones ("version","aplicada_en") VALUES ('026_periodos_inscripciones','2026-12-15T16:02:50.033-06:00');
 
-INSERT INTO privado.migraciones ("version","aplicada_en") VALUES ('027_resultado_anual_al_cierre','2026-12-15T15:16:57.104-06:00');
+INSERT INTO privado.migraciones ("version","aplicada_en") VALUES ('027_resultado_anual_al_cierre','2026-12-15T16:02:50.058-06:00');
 
-INSERT INTO privado.migraciones ("version","aplicada_en") VALUES ('028_perfiles_independientes','2026-12-15T15:16:57.107-06:00');
+INSERT INTO privado.migraciones ("version","aplicada_en") VALUES ('028_perfiles_independientes','2026-12-15T16:02:50.062-06:00');
 
-INSERT INTO privado.migraciones ("version","aplicada_en") VALUES ('029_periodos_publicaciones','2026-12-15T15:16:57.118-06:00');
+INSERT INTO privado.migraciones ("version","aplicada_en") VALUES ('029_periodos_publicaciones','2026-12-15T16:02:50.071-06:00');
 
-INSERT INTO privado.migraciones ("version","aplicada_en") VALUES ('030_periodos_ciclos','2026-12-15T15:16:57.137-06:00');
+INSERT INTO privado.migraciones ("version","aplicada_en") VALUES ('030_periodos_ciclos','2026-12-15T16:02:50.087-06:00');
 
-INSERT INTO privado.migraciones ("version","aplicada_en") VALUES ('031_portada_solicitudes','2026-12-15T15:16:57.141-06:00');
+INSERT INTO privado.migraciones ("version","aplicada_en") VALUES ('031_portada_solicitudes','2026-12-15T16:02:50.089-06:00');
 
-INSERT INTO privado.migraciones ("version","aplicada_en") VALUES ('032_directiva_privacidad','2026-12-15T15:16:57.16-06:00');
+INSERT INTO privado.migraciones ("version","aplicada_en") VALUES ('032_directiva_privacidad','2026-12-15T16:02:50.1-06:00');
 
-INSERT INTO privado.migraciones ("version","aplicada_en") VALUES ('033_perfiles_sin_ciclo','2026-12-15T15:16:57.165-06:00');
+INSERT INTO privado.migraciones ("version","aplicada_en") VALUES ('033_perfiles_sin_ciclo','2026-12-15T16:02:50.106-06:00');
 
-INSERT INTO privado.migraciones ("version","aplicada_en") VALUES ('034_asignar_directiva','2026-12-15T15:16:57.167-06:00');
+INSERT INTO privado.migraciones ("version","aplicada_en") VALUES ('034_asignar_directiva','2026-12-15T16:02:50.108-06:00');
 
-INSERT INTO privado.migraciones ("version","aplicada_en") VALUES ('035_datos_cuentas','2026-12-15T15:16:57.171-06:00');
+INSERT INTO privado.migraciones ("version","aplicada_en") VALUES ('035_datos_cuentas','2026-12-15T16:02:50.111-06:00');
 
-INSERT INTO privado.migraciones ("version","aplicada_en") VALUES ('036_ciclos_actualizaciones_acotadas','2026-12-15T15:16:57.192-06:00');
+INSERT INTO privado.migraciones ("version","aplicada_en") VALUES ('036_ciclos_actualizaciones_acotadas','2026-12-15T16:02:50.124-06:00');
 
-INSERT INTO privado.migraciones ("version","aplicada_en") VALUES ('037_ciclo_y_competencia_por_periodo','2026-12-15T15:16:57.195-06:00');
+INSERT INTO privado.migraciones ("version","aplicada_en") VALUES ('037_ciclo_y_competencia_por_periodo','2026-12-15T16:02:50.128-06:00');
 
-INSERT INTO privado.migraciones ("version","aplicada_en") VALUES ('038_cobros_capitan_sin_conexion','2026-12-15T15:16:57.201-06:00');
+INSERT INTO privado.migraciones ("version","aplicada_en") VALUES ('038_cobros_capitan_sin_conexion','2026-12-15T16:02:50.132-06:00');
 
-INSERT INTO privado.migraciones ("version","aplicada_en") VALUES ('039_ligar_solicitud_a_perfil','2026-12-15T15:16:57.213-06:00');
+INSERT INTO privado.migraciones ("version","aplicada_en") VALUES ('039_ligar_solicitud_a_perfil','2026-12-15T16:02:50.144-06:00');
 
-INSERT INTO privado.migraciones ("version","aplicada_en") VALUES ('040_limite_solicitudes','2026-12-15T15:16:57.219-06:00');
+INSERT INTO privado.migraciones ("version","aplicada_en") VALUES ('040_limite_solicitudes','2026-12-15T16:02:50.15-06:00');
 
-INSERT INTO privado.migraciones ("version","aplicada_en") VALUES ('041_ficha_salud','2026-12-15T15:16:57.228-06:00');
+INSERT INTO privado.migraciones ("version","aplicada_en") VALUES ('041_ficha_salud','2026-12-15T16:02:50.161-06:00');
 
-INSERT INTO privado.migraciones ("version","aplicada_en") VALUES ('042_especialidades','2026-12-15T15:16:57.236-06:00');
+INSERT INTO privado.migraciones ("version","aplicada_en") VALUES ('042_especialidades','2026-12-15T16:02:50.166-06:00');
 
-INSERT INTO privado.migraciones ("version","aplicada_en") VALUES ('043_cursos_especialidades','2026-12-15T15:16:57.247-06:00');
+INSERT INTO privado.migraciones ("version","aplicada_en") VALUES ('043_cursos_especialidades','2026-12-15T16:02:50.173-06:00');
 
-INSERT INTO privado.migraciones ("version","aplicada_en") VALUES ('044_biblioteca','2026-12-15T15:16:57.261-06:00');
+INSERT INTO privado.migraciones ("version","aplicada_en") VALUES ('044_biblioteca','2026-12-15T16:02:50.186-06:00');
 
-INSERT INTO privado.migraciones ("version","aplicada_en") VALUES ('045_biblioteca_enlaces','2026-12-15T15:16:57.273-06:00');
+INSERT INTO privado.migraciones ("version","aplicada_en") VALUES ('045_biblioteca_enlaces','2026-12-15T16:02:50.195-06:00');
 
-INSERT INTO privado.migraciones ("version","aplicada_en") VALUES ('046_cuadernillos','2026-12-15T15:16:57.282-06:00');
+INSERT INTO privado.migraciones ("version","aplicada_en") VALUES ('046_cuadernillos','2026-12-15T16:02:50.204-06:00');
 
-INSERT INTO privado.migraciones ("version","aplicada_en") VALUES ('047_tareas_clase','2026-12-15T15:16:57.3-06:00');
+INSERT INTO privado.migraciones ("version","aplicada_en") VALUES ('047_tareas_clase','2026-12-15T16:02:50.219-06:00');
 
-INSERT INTO privado.migraciones ("version","aplicada_en") VALUES ('048_cierre_clase','2026-12-15T15:16:57.318-06:00');
+INSERT INTO privado.migraciones ("version","aplicada_en") VALUES ('048_cierre_clase','2026-12-15T16:02:50.233-06:00');
 
-INSERT INTO privado.migraciones ("version","aplicada_en") VALUES ('049_telefonos_mexico','2026-12-15T15:16:57.333-06:00');
+INSERT INTO privado.migraciones ("version","aplicada_en") VALUES ('049_telefonos_mexico','2026-12-15T16:02:50.243-06:00');
 
-INSERT INTO privado.migraciones ("version","aplicada_en") VALUES ('050_orden_directiva','2026-12-15T15:16:57.337-06:00');
+INSERT INTO privado.migraciones ("version","aplicada_en") VALUES ('050_orden_directiva','2026-12-15T16:02:50.246-06:00');
 
-INSERT INTO privado.migraciones ("version","aplicada_en") VALUES ('051_telefono_directiva_perfil','2026-12-15T15:16:57.34-06:00');
+INSERT INTO privado.migraciones ("version","aplicada_en") VALUES ('051_telefono_directiva_perfil','2026-12-15T16:02:50.248-06:00');
 
-INSERT INTO privado.migraciones ("version","aplicada_en") VALUES ('052_turnos_programa','2026-12-15T15:16:57.343-06:00');
+INSERT INTO privado.migraciones ("version","aplicada_en") VALUES ('052_turnos_programa','2026-12-15T16:02:50.251-06:00');
 
-INSERT INTO privado.migraciones ("version","aplicada_en") VALUES ('053_hoja_salud','2026-12-15T15:16:57.362-06:00');
+INSERT INTO privado.migraciones ("version","aplicada_en") VALUES ('053_hoja_salud','2026-12-15T16:02:50.265-06:00');
 
-INSERT INTO privado.migraciones ("version","aplicada_en") VALUES ('054_retos','2026-12-15T15:16:57.367-06:00');
+INSERT INTO privado.migraciones ("version","aplicada_en") VALUES ('054_retos','2026-12-15T16:02:50.269-06:00');
+
+INSERT INTO privado.migraciones ("version","aplicada_en") VALUES ('055_tesoreria','2026-12-15T16:02:50.28-06:00');
 
 INSERT INTO privado.cuota_epoca DEFAULT VALUES;
 
@@ -6654,6 +7237,26 @@ ALTER TABLE "privado"."reuniones" ENABLE ROW LEVEL SECURITY;
 ALTER TABLE "privado"."solicitudes_envios" ENABLE ROW LEVEL SECURITY;
 
 ALTER TABLE "privado"."solicitudes_sal" ENABLE ROW LEVEL SECURITY;
+
+ALTER TABLE "privado"."tesoreria_aplicaciones" ENABLE ROW LEVEL SECURITY;
+
+ALTER TABLE "privado"."tesoreria_bitacora" ENABLE ROW LEVEL SECURITY;
+
+ALTER TABLE "privado"."tesoreria_cargos" ENABLE ROW LEVEL SECURITY;
+
+ALTER TABLE "privado"."tesoreria_cobros" ENABLE ROW LEVEL SECURITY;
+
+ALTER TABLE "privado"."tesoreria_compras" ENABLE ROW LEVEL SECURITY;
+
+ALTER TABLE "privado"."tesoreria_encargos" ENABLE ROW LEVEL SECURITY;
+
+ALTER TABLE "privado"."tesoreria_gastos" ENABLE ROW LEVEL SECURITY;
+
+ALTER TABLE "privado"."tesoreria_pagos" ENABLE ROW LEVEL SECURITY;
+
+ALTER TABLE "privado"."tesoreria_parches" ENABLE ROW LEVEL SECURITY;
+
+ALTER TABLE "privado"."tesoreria_piezas" ENABLE ROW LEVEL SECURITY;
 
 ALTER TABLE "privado"."turnos" ENABLE ROW LEVEL SECURITY;
 
@@ -6844,6 +7447,26 @@ REVOKE ALL ON TABLE "privado"."reuniones" FROM PUBLIC,anon,authenticated;
 REVOKE ALL ON TABLE "privado"."solicitudes_envios" FROM PUBLIC,anon,authenticated;
 
 REVOKE ALL ON TABLE "privado"."solicitudes_sal" FROM PUBLIC,anon,authenticated;
+
+REVOKE ALL ON TABLE "privado"."tesoreria_aplicaciones" FROM PUBLIC,anon,authenticated;
+
+REVOKE ALL ON TABLE "privado"."tesoreria_bitacora" FROM PUBLIC,anon,authenticated;
+
+REVOKE ALL ON TABLE "privado"."tesoreria_cargos" FROM PUBLIC,anon,authenticated;
+
+REVOKE ALL ON TABLE "privado"."tesoreria_cobros" FROM PUBLIC,anon,authenticated;
+
+REVOKE ALL ON TABLE "privado"."tesoreria_compras" FROM PUBLIC,anon,authenticated;
+
+REVOKE ALL ON TABLE "privado"."tesoreria_encargos" FROM PUBLIC,anon,authenticated;
+
+REVOKE ALL ON TABLE "privado"."tesoreria_gastos" FROM PUBLIC,anon,authenticated;
+
+REVOKE ALL ON TABLE "privado"."tesoreria_pagos" FROM PUBLIC,anon,authenticated;
+
+REVOKE ALL ON TABLE "privado"."tesoreria_parches" FROM PUBLIC,anon,authenticated;
+
+REVOKE ALL ON TABLE "privado"."tesoreria_piezas" FROM PUBLIC,anon,authenticated;
 
 REVOKE ALL ON TABLE "privado"."turnos" FROM PUBLIC,anon,authenticated;
 
@@ -7059,11 +7682,25 @@ REVOKE ALL ON FUNCTION "privado"."reuniones_unidad_visibles"(p_puntajes boolean)
 
 REVOKE ALL ON FUNCTION "privado"."revisar_telefonos"() FROM PUBLIC,anon,authenticated;
 
+REVOKE ALL ON FUNCTION "privado"."sin_cuotas"(p jsonb) FROM PUBLIC,anon,authenticated;
+
 REVOKE ALL ON FUNCTION "privado"."sincronizar_inscripcion"() FROM PUBLIC,anon,authenticated;
 
 REVOKE ALL ON FUNCTION "privado"."telefono_comparable"(p_texto text) FROM PUBLIC,anon,authenticated;
 
 REVOKE ALL ON FUNCTION "privado"."telefono_mexico"(p_texto text) FROM PUBLIC,anon,authenticated;
+
+REVOKE ALL ON FUNCTION "privado"."tesoreria_escribir"(p_accion text, p_datos jsonb) FROM PUBLIC,anon,authenticated;
+
+REVOKE ALL ON FUNCTION "privado"."tesoreria_fecha_valida"(p_fecha date, p_anio integer) FROM PUBLIC,anon,authenticated;
+
+REVOKE ALL ON FUNCTION "privado"."tesoreria_inscrito"(p_usuario uuid, p_ciclo uuid) FROM PUBLIC,anon,authenticated;
+
+REVOKE ALL ON FUNCTION "privado"."tesoreria_pagado_cobro"(p_cobro uuid, p_usuario uuid) FROM PUBLIC,anon,authenticated;
+
+REVOKE ALL ON FUNCTION "privado"."tesoreria_pagado_encargo"(p_encargo uuid) FROM PUBLIC,anon,authenticated;
+
+REVOKE ALL ON FUNCTION "privado"."tesoreria_total_encargo"(p_encargo uuid) FROM PUBLIC,anon,authenticated;
 
 REVOKE ALL ON FUNCTION "privado"."turno_agregar"(p_ciclo uuid, p_reunion uuid) FROM PUBLIC,anon,authenticated;
 
@@ -7548,6 +8185,62 @@ GRANT EXECUTE ON FUNCTION "public"."reuniones_listar"() TO "authenticated";
 REVOKE ALL ON FUNCTION "public"."reuniones_listar_turnos"() FROM PUBLIC,anon,authenticated;
 
 GRANT EXECUTE ON FUNCTION "public"."reuniones_listar_turnos"() TO "authenticated";
+
+REVOKE ALL ON FUNCTION "public"."tesoreria_beca"(p_cobro uuid, p_version bigint, p_usuario uuid, p_importe integer, p_motivo text) FROM PUBLIC,anon,authenticated;
+
+GRANT EXECUTE ON FUNCTION "public"."tesoreria_beca"(p_cobro uuid, p_version bigint, p_usuario uuid, p_importe integer, p_motivo text) TO "authenticated";
+
+REVOKE ALL ON FUNCTION "public"."tesoreria_cobro_eliminar"(p_id uuid, p_version bigint) FROM PUBLIC,anon,authenticated;
+
+GRANT EXECUTE ON FUNCTION "public"."tesoreria_cobro_eliminar"(p_id uuid, p_version bigint) TO "authenticated";
+
+REVOKE ALL ON FUNCTION "public"."tesoreria_cobro_guardar"(p_id uuid, p_version bigint, p_datos jsonb) FROM PUBLIC,anon,authenticated;
+
+GRANT EXECUTE ON FUNCTION "public"."tesoreria_cobro_guardar"(p_id uuid, p_version bigint, p_datos jsonb) TO "authenticated";
+
+REVOKE ALL ON FUNCTION "public"."tesoreria_compra_deshacer"(p_id uuid) FROM PUBLIC,anon,authenticated;
+
+GRANT EXECUTE ON FUNCTION "public"."tesoreria_compra_deshacer"(p_id uuid) TO "authenticated";
+
+REVOKE ALL ON FUNCTION "public"."tesoreria_comprar"(p_id uuid, p_fecha date, p_importe integer, p_encargos jsonb) FROM PUBLIC,anon,authenticated;
+
+GRANT EXECUTE ON FUNCTION "public"."tesoreria_comprar"(p_id uuid, p_fecha date, p_importe integer, p_encargos jsonb) TO "authenticated";
+
+REVOKE ALL ON FUNCTION "public"."tesoreria_encargo_eliminar"(p_id uuid, p_version bigint) FROM PUBLIC,anon,authenticated;
+
+GRANT EXECUTE ON FUNCTION "public"."tesoreria_encargo_eliminar"(p_id uuid, p_version bigint) TO "authenticated";
+
+REVOKE ALL ON FUNCTION "public"."tesoreria_encargo_guardar"(p_id uuid, p_version bigint, p_datos jsonb) FROM PUBLIC,anon,authenticated;
+
+GRANT EXECUTE ON FUNCTION "public"."tesoreria_encargo_guardar"(p_id uuid, p_version bigint, p_datos jsonb) TO "authenticated";
+
+REVOKE ALL ON FUNCTION "public"."tesoreria_entregar"(p_id uuid, p_version bigint, p_entregado boolean) FROM PUBLIC,anon,authenticated;
+
+GRANT EXECUTE ON FUNCTION "public"."tesoreria_entregar"(p_id uuid, p_version bigint, p_entregado boolean) TO "authenticated";
+
+REVOKE ALL ON FUNCTION "public"."tesoreria_gasto_eliminar"(p_id uuid, p_version bigint) FROM PUBLIC,anon,authenticated;
+
+GRANT EXECUTE ON FUNCTION "public"."tesoreria_gasto_eliminar"(p_id uuid, p_version bigint) TO "authenticated";
+
+REVOKE ALL ON FUNCTION "public"."tesoreria_gasto_guardar"(p_id uuid, p_version bigint, p_datos jsonb) FROM PUBLIC,anon,authenticated;
+
+GRANT EXECUTE ON FUNCTION "public"."tesoreria_gasto_guardar"(p_id uuid, p_version bigint, p_datos jsonb) TO "authenticated";
+
+REVOKE ALL ON FUNCTION "public"."tesoreria_pago"(p_id uuid, p_datos jsonb, p_corrige uuid) FROM PUBLIC,anon,authenticated;
+
+GRANT EXECUTE ON FUNCTION "public"."tesoreria_pago"(p_id uuid, p_datos jsonb, p_corrige uuid) TO "authenticated";
+
+REVOKE ALL ON FUNCTION "public"."tesoreria_pago_anular"(p_id uuid) FROM PUBLIC,anon,authenticated;
+
+GRANT EXECUTE ON FUNCTION "public"."tesoreria_pago_anular"(p_id uuid) TO "authenticated";
+
+REVOKE ALL ON FUNCTION "public"."tesoreria_panel"() FROM PUBLIC,anon,authenticated;
+
+GRANT EXECUTE ON FUNCTION "public"."tesoreria_panel"() TO "authenticated";
+
+REVOKE ALL ON FUNCTION "public"."tesoreria_parches_guardar"(p_parches jsonb) FROM PUBLIC,anon,authenticated;
+
+GRANT EXECUTE ON FUNCTION "public"."tesoreria_parches_guardar"(p_parches jsonb) TO "authenticated";
 
 REVOKE ALL ON FUNCTION "public"."turnos_agenda"(p_desde date, p_hasta date) FROM PUBLIC,anon,authenticated;
 

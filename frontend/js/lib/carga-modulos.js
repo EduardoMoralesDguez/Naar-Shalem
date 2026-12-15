@@ -20,4 +20,5 @@ export const clases=modulo(()=>import('../modules/clases.js'),'reiniciarClases',
 export const especialidades=modulo(()=>import('../modules/especialidades-club.js'),'reiniciarEspecialidadesClub','puedeSalirEspecialidades');
 export const hojaSalud=modulo(()=>import('../modules/hoja-salud.js'),'reiniciarHojaSalud','puedeSalirHojaSalud');
 export const retos=modulo(()=>import('../modules/retos.js'),'reiniciarRetos','puedeSalirRetos');
+export const tesoreria=modulo(()=>import('../modules/tesoreria.js'),'reiniciarTesoreria','puedeSalirTesoreria');
 export const solicitudes=modulo(()=>import('../modules/solicitudes.js'),'reiniciarSolicitudes','puedeSalirSolicitudes');

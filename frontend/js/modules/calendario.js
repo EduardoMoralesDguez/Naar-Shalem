@@ -84,14 +84,14 @@ function pintar() {
     if (!dia || (a.fecha_fin && a.fecha_fin !== a.fecha)) {
       datos.append(n('small', a.fecha_fin && a.fecha_fin !== a.fecha ? `Del ${corta(a.fecha)} al ${corta(a.fecha_fin)}` : corta(a.fecha)));
     }
-    if (a.estado !== 'anulada') datos.append(n('small', tipos[tipo] + (a.cobra_cuota ? ' · Cobra cuota' : '')));
+    if (a.estado !== 'anulada') datos.append(n('small', tipos[tipo] + (a.cobra_cuota && ['directiva','capitan','subcapitan'].includes(perfil?.rol) ? ' · Cobra cuota' : '')));
     else datos.append(n('small', 'Cancelada'));
     if (a.estado !== 'anulada' && dirige[a.id]) { const quien = n('span', ''); quien.className = 'cal-dirige'; quien.append(icono('unidad'), `Dirige ${dirige[a.id]}`); datos.append(quien); }
     const acciones = document.createElement('div'); acciones.className = 'acciones';
     if (a.estado !== 'anulada') {
       if (tipo === 'regular') {
         const link = n('a', 'Abrir reunión'); link.href = `#competencia/puntaje/${a.id}`; link.className = 'boton-volver'; acciones.append(link);
-        // El historial de cuotas es de Directiva; los demás ven su cuota al abrir la reunión.
+        // El historial de cuotas es de Directiva.
         if (a.cobra_cuota && admin()) { const q = n('a', 'Ver cuotas'); q.href = '#administracion/finanzas'; q.className = 'boton-volver'; acciones.append(q); }
       }
       if (admin()) acciones.append(boton('Editar', () => abrirEditor(a)), boton('Cancelar actividad', () => void cancelar(a)));

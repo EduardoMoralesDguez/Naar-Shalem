@@ -28,10 +28,10 @@ export function reiniciarProgreso() {
   dashboardError.textContent = '';
 }
 
-function pintarProgreso({ asistencia, cuotas }, cobraCuotas,admin) {
+function pintarProgreso({ asistencia, cuotas }, cobraCuotas) {
   dashboardMetricas.classList.toggle('solo-asistencia', !cobraCuotas);
   cuotasPorcentaje.closest('.metrica').hidden = !cobraCuotas;
-  totalPagado.closest('.total-pagado').hidden = !cobraCuotas||!admin;
+  totalPagado.closest('.total-pagado').hidden = !cobraCuotas;
   const hayAsistencia = asistencia.total_registros > 0;
   asistenciaPorcentaje.textContent = hayAsistencia ? `${asistencia.porcentaje}%` : '';
   asistenciaBarra.style.width = `${asistencia.porcentaje}%`;
@@ -52,20 +52,19 @@ function pintarProgreso({ asistencia, cuotas }, cobraCuotas,admin) {
     hayCuotas && cuotas.porcentaje < META_CUOTAS
   );
 
-  cuotasDetalle.hidden = !admin && hayCuotas;
-  cuotasDetalle.textContent = !hayCuotas ? 'Aún no hay cuotas.' : !admin ? '' :
+  cuotasDetalle.textContent = !hayCuotas ? 'Aún no hay cuotas.' :
     `${cuotas.semanas_pagadas} de ${cuotas.semanas_registradas} cuotas pagadas`;
 
-  totalPagado.textContent = admin?formatoMoneda.format(cuotas.total_pagado):'';
+  totalPagado.textContent = formatoMoneda.format(cuotas.total_pagado);
 }
 
-export async function cargarProgreso(idUsuario, sigueVigente, cobraCuotas = true,admin=false) {
+export async function cargarProgreso(idUsuario, sigueVigente, cobraCuotas = true) {
   try {
     const progreso = await obtenerProgreso(idUsuario, cobraCuotas);
 
     if (!sigueVigente()) return;
 
-    pintarProgreso(progreso, cobraCuotas,admin);
+    pintarProgreso(progreso, cobraCuotas);
     dashboardError.hidden = true;
     dashboardMetricas.hidden = false;
     dashboard.hidden = false;

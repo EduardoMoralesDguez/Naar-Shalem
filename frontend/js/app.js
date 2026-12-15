@@ -100,6 +100,7 @@ const vistas = [
   'vistaClases',
   'vistaSalud',
   'vistaRetos',
+  'vistaTesoreria',
 ];
 
 let perfil = null;
@@ -156,6 +157,7 @@ function limpiar() {
   modulos.clases.reiniciar();
   modulos.hojaSalud.reiniciar();
   modulos.retos.reiniciar();
+  modulos.tesoreria.reiniciar();
   reiniciarEditor();
   limpiarUsuarios();
   ocultarVistas();
@@ -190,6 +192,8 @@ function cuenta() {
 
   $('panelPeriodos').hidden = !admin();
   $('panelPeriodos').dataset.restringido = String(!admin());
+  $('panelTesoreria').hidden = !admin();
+  $('panelTesoreria').dataset.restringido = String(!admin());
   $('panelAdministracion').hidden = !admin();
   $('panelAdministracion').dataset.restringido = String(!admin());
   $('sesionRol').textContent = nombreRol(perfil.rol);
@@ -227,7 +231,7 @@ async function renderRuta(forzar = false) {
       cambiandoEstado ||
       !puedeSalir() ||
 
-      !puedeSalirCuotas() || !puedeSalirCalendario() || !puedeSalirOrganizacion() || !puedeSalirCompetencia() || !modulos.solicitudes.puedeSalir() || !modulos.especialidades.puedeSalir() || !modulos.clases.puedeSalir() || !modulos.hojaSalud.puedeSalir() || !modulos.retos.puedeSalir()
+      !puedeSalirCuotas() || !puedeSalirCalendario() || !puedeSalirOrganizacion() || !puedeSalirCompetencia() || !modulos.solicitudes.puedeSalir() || !modulos.especialidades.puedeSalir() || !modulos.clases.puedeSalir() || !modulos.hojaSalud.puedeSalir() || !modulos.retos.puedeSalir() || !modulos.tesoreria.puedeSalir()
     )
   ) {
     history.replaceState(null, '', `#${rutaActual || 'inicio'}`);
@@ -240,18 +244,18 @@ async function renderRuta(forzar = false) {
   if (!admin() && /^(registrar$|editar\/|consultar\/salud$)/.test(ruta)) ruta = 'consultar';
 
   if (
-    !/^(inicio|periodos(?:\/(?:ciclo|\d{4}-\d{2}-\d{2}))?|competencia(?:\/(?:puntaje(?:\/[0-9a-f-]{36})?|resultados(?:\/[0-9a-f-]{36})?|retos|admin|criterios|cortes|bitacora|finanzas))?|administracion(?:\/(?:criterios|cortes|bitacora|finanzas|asignaciones(?:\/(?:sin-unidad|sin-inscripcion|[0-9a-f-]{36}))?|ciclos|solicitudes))?|organizacion|especialidades(?:\/(?:cursos|biblioteca|[0-9a-f-]{36}))?|clases(?:\/[0-9a-f-]{36}(?:\/(?:alumnos|tareas))?)?|calendario(?:\/(?:nueva|turnos|\d{4}-\d{2}-\d{2}))?|cuotas|asistencias(?:\/[0-9a-f-]{36})?|consultar(?:\/(?:sin-ficha|salud))?|registrar|perfil\/[0-9a-f-]{36}|editar\/[0-9a-f-]{36})$/.test(ruta)
+    !/^(inicio|periodos(?:\/(?:ciclo|\d{4}-\d{2}-\d{2}))?|competencia(?:\/(?:puntaje(?:\/[0-9a-f-]{36})?|resultados(?:\/[0-9a-f-]{36})?|retos|admin|criterios|cortes|bitacora|finanzas))?|administracion(?:\/(?:criterios|cortes|bitacora|finanzas|asignaciones(?:\/(?:sin-unidad|sin-inscripcion|[0-9a-f-]{36}))?|ciclos|solicitudes))?|tesoreria(?:\/(?:cobros(?:\/[0-9a-f-]{36})?|integrantes(?:\/[0-9a-f-]{36})?|parches|gastos|reporte))?|organizacion|especialidades(?:\/(?:cursos|biblioteca|[0-9a-f-]{36}))?|clases(?:\/[0-9a-f-]{36}(?:\/(?:alumnos|tareas))?)?|calendario(?:\/(?:nueva|turnos|\d{4}-\d{2}-\d{2}))?|cuotas|asistencias(?:\/[0-9a-f-]{36})?|consultar(?:\/(?:sin-ficha|salud))?|registrar|perfil\/[0-9a-f-]{36}|editar\/[0-9a-f-]{36})$/.test(ruta)
   ) {
     ruta = 'inicio';
   }
 
   if(ruta.startsWith('asistencias'))ruta='competencia/puntaje'+(ruta.split('/')[1]?'/'+ruta.split('/')[1]:'');
-  // Cada cuenta tiene sus cuotas en un lugar: Directiva en el historial, el capitán al cobrar y los demás en su perfil.
-  if(ruta==='cuotas')ruta=admin()?'administracion/finanzas':['capitan','subcapitan'].includes(perfil.rol)?'competencia/puntaje':'perfil/'+perfil.id_usuario;
+  // Cada cuenta tiene sus cuotas en un lugar: Directiva en el historial, el capitán al cobrar. Los demás no ven dinero.
+  if(ruta==='cuotas')ruta=admin()?'administracion/finanzas':['capitan','subcapitan'].includes(perfil.rol)?'competencia/puntaje':'inicio';
   if (/^competencia\/(admin|criterios|cortes|bitacora|finanzas)$/.test(ruta)) ruta='administracion/'+(ruta.split('/')[1]==='admin'?'criterios':ruta.split('/')[1]);
   if(ruta==='administracion')ruta='administracion/solicitudes';
   if(ruta==='administracion/cortes'||ruta==='administracion/ciclos')ruta='periodos';
-  if(/^(administracion|periodos)/.test(ruta) && !admin()){ruta='inicio';motivo='Esa sección es solo para la Directiva.';}
+  if(/^(administracion|periodos|tesoreria)/.test(ruta) && !admin()){ruta='inicio';motivo='Esa sección es solo para la Directiva.';}
   if (!navigator.onLine && (ruta === 'competencia/retos' || !/^(inicio|competencia|administracion|periodos)/.test(ruta))){ruta='inicio';motivo='Necesitas conexión para abrir esa sección.';}
   // El aviso de Inicio abre el directorio ya filtrado.
   const sinFicha = ruta === 'consultar/sin-ficha' && admin();
@@ -274,6 +278,7 @@ async function renderRuta(forzar = false) {
   modulos.clases.reiniciar();
   modulos.hojaSalud.reiniciar();
   modulos.retos.reiniciar();
+  modulos.tesoreria.reiniciar();
   reiniciarEditor();
   ocultarVistas();
   aviso(motivo);
@@ -312,6 +317,8 @@ async function renderRuta(forzar = false) {
       if (actual === vistaRevision) { rutaActual = 'periodos'; if (mismaDireccion()) history.replaceState(null, '', '#periodos'); }
     } else if (ruta.startsWith('administracion') && !ruta.startsWith('administracion/asignaciones')) {
       await abrirCompetencia(perfil, ruta.split('/')[1] || 'criterios', sesion.user.id);
+    } else if (ruta.startsWith('tesoreria')) {
+      await abrirModulo('tesoreria','abrirTesoreria','vistaTesoreria',ruta.split('/').slice(1));
     } else if (ruta === 'competencia/retos') {
       await abrirModulo('retos','abrirRetos','vistaRetos',[]);
     } else if (ruta.startsWith('competencia')) {
@@ -391,11 +398,11 @@ async function renderRuta(forzar = false) {
         const vigente = () =>
           actual === vistaRevision && Boolean(perfil);
 
-        // El dashboard incluye cuotas y conserva sus permisos.
+        // Las cuotas solo las ve Directiva: las cuentas son de menores.
         // Al abrir el perfil consulta nuevamente los registros guardados.
         if(!usuario.es_directiva&&usuario.rol!=='directiva'){
           void obtenerPuntajePerfil(id).then(p=>{if(!vigente()||!p)return;const titulo=document.createElement('h3');titulo.textContent=p.nombre;const valor=document.createElement('strong');valor.textContent=`${p.puntos} puntos`;const fechas=document.createElement('small');fechas.textContent=`${fechaCorta(p.desde)} – ${fechaCorta(p.hasta)}`;$('perfilPuntaje').replaceChildren(titulo,valor,fechas);$('perfilPuntaje').hidden=false;}).catch(error=>console.error('Puntaje:',error));
-          if(admin()||id===perfil.id_usuario)void cargarProgreso(id, vigente, ['conquistador', 'capitan', 'subcapitan'].includes(usuario.rol),admin());
+          if(admin()||id===perfil.id_usuario)void cargarProgreso(id, vigente, admin() && ['conquistador', 'capitan', 'subcapitan'].includes(usuario.rol));
         }
 
         void cargarCuadernilloPerfil(id, vigente);
@@ -534,7 +541,7 @@ $('botonSalir').addEventListener('click', async () => {
     cambiandoEstado ||
     !puedeSalir() ||
 
-    !puedeSalirCuotas() || !puedeSalirCalendario() || !puedeSalirOrganizacion() || !puedeSalirCompetencia() || !modulos.solicitudes.puedeSalir() || !modulos.especialidades.puedeSalir() || !modulos.clases.puedeSalir() || !modulos.hojaSalud.puedeSalir() || !modulos.retos.puedeSalir()
+    !puedeSalirCuotas() || !puedeSalirCalendario() || !puedeSalirOrganizacion() || !puedeSalirCompetencia() || !modulos.solicitudes.puedeSalir() || !modulos.especialidades.puedeSalir() || !modulos.clases.puedeSalir() || !modulos.hojaSalud.puedeSalir() || !modulos.retos.puedeSalir() || !modulos.tesoreria.puedeSalir()
   ) {
     return;
   }
@@ -675,7 +682,7 @@ if (!navigator.onLine && cuentaRecordada()) {
   const id = cuentaRecordada();
   void aplicarSesion({ user: { id }, access_token: 'offline-' + id });
 }
-iniciarActualizaciones(()=>!cerrando&&!cambiandoEstado&&puedeSalir()&&puedeSalirCuotas()&&puedeSalirCalendario()&&puedeSalirOrganizacion()&&puedeSalirCompetencia()&&modulos.solicitudes.puedeSalir()&&modulos.especialidades.puedeSalir()&&modulos.clases.puedeSalir()&&modulos.hojaSalud.puedeSalir()&&modulos.retos.puedeSalir());
+iniciarActualizaciones(()=>!cerrando&&!cambiandoEstado&&puedeSalir()&&puedeSalirCuotas()&&puedeSalirCalendario()&&puedeSalirOrganizacion()&&puedeSalirCompetencia()&&modulos.solicitudes.puedeSalir()&&modulos.especialidades.puedeSalir()&&modulos.clases.puedeSalir()&&modulos.hojaSalud.puedeSalir()&&modulos.retos.puedeSalir()&&modulos.tesoreria.puedeSalir());
 window.addEventListener('online', async () => {
   if (!sesion?.access_token?.startsWith('offline-')) return;
   const { data } = await obtenerSupabase().auth.getSession();

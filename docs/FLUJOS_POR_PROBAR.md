@@ -4,7 +4,7 @@ Lista para probar la página real, en orden. Marca `[x]` si salió bien o anota 
 
 ## Antes de empezar
 
-- [ ] Migraciones 040 a 054 ejecutadas en Supabase y, después, la página publicada.
+- [ ] Migraciones 040 a 055 ejecutadas en Supabase y, después, la página publicada.
 - [ ] Cuatro cuentas de prueba: Directiva, consejero, capitán y conquistador. Cada una con correo distinto.
 - [ ] El capitán y el conquistador en la **misma unidad**, y un integrante más en **otra unidad**.
 - [ ] Datos inventados, sobre todo en salud. No usar los de un menor real.
@@ -223,6 +223,23 @@ Con Directiva, en Administración → Solicitudes → «Directiva en la página 
 - [ ] **22.8** «Reabrir» el reto: los puntos se quitan. Con el periodo ya cerrado, no deja y lo explica.
 - [ ] **22.9** Reto con otro premio, como un parche: se termina sin pedir reunión y sin mover puntos.
 - [ ] **22.10** Dos personas a la vez: si el avance cambió antes de confirmar, no se entrega nada y se ve lo nuevo.
+
+## 23. Tesorería (055)
+
+- [ ] **23.1** Directiva, menú → Tesorería → «Nuevo cobro» para conquistadores y capitanes: el total coincide con integrantes × importe.
+- [ ] **23.2** Otro cobro con «Elegir integrantes»: solo les aparece a ellos.
+- [ ] **23.3** «Registrar pago» de alguien con dos deudas: se reparte primero en la que vence antes. Cambiar el reparto y guardar.
+- [ ] **23.4** Escribir más de lo que debe: avisa y no guarda.
+- [ ] **23.5** Quitar el internet y guardar un pago: avisa y lo escrito sigue ahí. Al volver la señal, se guarda una sola vez.
+- [ ] **23.6** Repetir una referencia: pregunta antes de guardar.
+- [ ] **23.7** «Corregir» un pago desde la cuenta del integrante: el anterior queda como «Anulado», con quién lo hizo.
+- [ ] **23.8** «Dar beca» a alguien: baja lo que le toca y sale la marca «Beca». «Quitar beca» lo regresa.
+- [ ] **23.9** Parches: poner precios, registrar dos encargos (uno sin pagar) y ver la lista de compras sumada. «Ya los compré» y después «Entregar».
+- [ ] **23.10** Anotar un gasto de un cobro y otro de reuniones.
+- [ ] **23.11** Reporte por año, mes y cobro: «Queda» es lo que entró menos lo gastado, los $10 de las reuniones ya están y los parches van aparte.
+- [ ] **23.12** «Descargar para Excel» en la computadora y en el celular: abre con cinco hojas y los importes se pueden sumar.
+- [ ] **23.13** Conquistador y consejero: sin Tesorería en el menú y sin cuotas en su perfil, el calendario ni los puntos de la reunión.
+- [ ] **23.14** Capitán: sin Tesorería, pero sigue marcando «Recibí $10» a su unidad, también sin internet.
 
 ## Detalles por corregir
 

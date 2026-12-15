@@ -1,0 +1,16 @@
+import {crearRpc} from '../lib/rpc.js';
+const rpc=crearRpc(15000);
+export const leerTesoreria=()=>rpc('tesoreria_panel');
+export const guardarCobro=(id,version,datos)=>rpc('tesoreria_cobro_guardar',{p_id:id,p_version:version,p_datos:datos});
+export const eliminarCobro=(id,version)=>rpc('tesoreria_cobro_eliminar',{p_id:id,p_version:version});
+export const guardarBeca=(cobro,version,usuario,importe,motivo)=>rpc('tesoreria_beca',{p_cobro:cobro,p_version:version,p_usuario:usuario,p_importe:importe,p_motivo:motivo});
+export const guardarPago=(id,datos,corrige=null)=>rpc('tesoreria_pago',{p_id:id,p_datos:datos,p_corrige:corrige});
+export const anularPago=id=>rpc('tesoreria_pago_anular',{p_id:id});
+export const guardarParches=parches=>rpc('tesoreria_parches_guardar',{p_parches:parches});
+export const guardarEncargo=(id,version,datos)=>rpc('tesoreria_encargo_guardar',{p_id:id,p_version:version,p_datos:datos});
+export const eliminarEncargo=(id,version)=>rpc('tesoreria_encargo_eliminar',{p_id:id,p_version:version});
+export const comprarParches=(id,fecha,importe,encargos)=>rpc('tesoreria_comprar',{p_id:id,p_fecha:fecha,p_importe:importe,p_encargos:encargos});
+export const deshacerCompra=id=>rpc('tesoreria_compra_deshacer',{p_id:id});
+export const entregarEncargo=(id,version,entregado)=>rpc('tesoreria_entregar',{p_id:id,p_version:version,p_entregado:entregado});
+export const guardarGasto=(id,version,datos)=>rpc('tesoreria_gasto_guardar',{p_id:id,p_version:version,p_datos:datos});
+export const eliminarGasto=(id,version)=>rpc('tesoreria_gasto_eliminar',{p_id:id,p_version:version});

@@ -16,7 +16,7 @@ Portal y página pública del Club de Conquistadores Naar-Shalem. Maneja datos p
 | `frontend/js/services/` | RPC, consultas, fotos y colas offline |
 | `frontend/js/lib/` | Cliente Supabase único, `crearRpc`, DOM, IndexedDB (`cuotas-local.js`) |
 | `frontend/css/` | `base.css` (colores, botones, campos, tablas), `portal.css` (pantallas), `publica.css`, `actualizacion.css`, `campos.css` (bandera, iconos y errores de los campos), `identidad.css` (colores del uniforme, encabezados con foto, botones, formularios y barra inferior del celular) |
-| `database/migrations/` | Migraciones 001–054, la fuente de verdad del SQL |
+| `database/migrations/` | Migraciones 001–055, la fuente de verdad del SQL |
 | `supabase/schema.sql` | Instalador **generado** para bases nuevas |
 | `database/admin/`, `database/maintenance/` | Scripts manuales; varios borran datos |
 
@@ -35,7 +35,7 @@ python -m http.server 8080 --directory frontend
 
 Una sola suite: `node tests/<nombre>.mjs`. Las pruebas usan bases efímeras y servicios simulados; nunca tocan el Supabase real, así que tampoco certifican correo, Storage, Vercel ni teléfonos.
 
-`scripts/lib/database.mjs` ajusta el ciclo de prueba al año vigente. Las pruebas de pantalla nuevas usan `abrirPortal()` de `tests/lib/portal.mjs`, que simula el servidor por RPC. Las pruebas que necesitan semanas pasadas y futuras del mismo año importan `tests/lib/reloj.mjs`, que fija la fecha.
+`scripts/lib/database.mjs` ajusta el ciclo de prueba al año vigente. Las pruebas de pantalla nuevas usan `abrirPortal()` de `tests/lib/portal.mjs`, que simula el servidor por RPC. `tests/tesoreria-ui.mjs` conecta las pantallas con las funciones SQL reales en PGlite. Las pruebas que necesitan semanas pasadas y futuras del mismo año importan `tests/lib/reloj.mjs`, que fija la fecha.
 
 ## Reglas al cambiar código
 
@@ -86,11 +86,13 @@ Una sola suite: `node tests/<nombre>.mjs`. Las pruebas usan bases efímeras y se
 - Cierre de clase (048): quien dirige la clase propone quiénes terminaron; solo Directiva confirma, con fecha de investidura. Cada persona termina cada clase una vez y queda en su perfil.
 - Turnos de programa (052): solo reuniones regulares y solo Directiva los cambia. Los reparte `privado.turnos_repartir` con disparadores al cambiar reuniones o unidades; lo pasado no se mueve y dirigir no da puntos.
 - Retos (054): la meta es por integrante; una unidad necesita meta × sus conquistadores y capitanes. Anotan Directiva y el consejero de la unidad. El premio en puntos se agrega como extra (`Reto: <nombre>`) solo al terminar el reto, en una reunión con puntos guardados y periodo abierto. Barras de unidad visibles a todos; el avance personal, a su titular, su consejero y Directiva.
+- Tesorería (055): solo Directiva y con conexión; anota, no mueve dinero. Cobros con fecha límite, pagos repartidos que no pasan de lo que se debe, becas con motivo, gastos y parches. Corregir un pago anula el anterior. El dinero de parches va aparte y no suma a «Queda». Las cuotas de $10 entran solas al reporte.
+- El dinero solo lo ve Directiva, porque las cuentas son de menores (055): ni integrantes ni consejeros reciben datos de cuotas (`privado.sin_cuotas`, `cuotas_resumen`). El capitán solo cobra los $10 de su unidad.
 - Los resultados de periodo se publican 72 horas; el anual permanece mientras el ciclo no se reabra.
 
-## Estado (14 de diciembre de 2026)
+## Estado (15 de diciembre de 2026)
 
-**Funciona en pruebas locales:** portada y solicitudes de ingreso (perfil nuevo o ya existente), directorio de Directiva, integrantes, ficha de salud con hoja imprimible para campamentos, invitaciones de cuenta, unidades, clases, ciclo anual obligatorio y periodos, calendario, asistencia, cuotas y abonos, competencia por periodo, publicaciones con campana, especialidades con cursos y biblioteca, cuadernillo, tareas y cierre de cada clase, turnos de programa con recorrido y aviso, retos con premio, captura offline de Directiva, cobros offline del capitán y aviso de nueva versión.
+**Funciona en pruebas locales:** portada y solicitudes de ingreso (perfil nuevo o ya existente), directorio de Directiva, integrantes, ficha de salud con hoja imprimible para campamentos, invitaciones de cuenta, unidades, clases, ciclo anual obligatorio y periodos, calendario, asistencia, cuotas y abonos, competencia por periodo, publicaciones con campana, especialidades con cursos y biblioteca, cuadernillo, tareas y cierre de cada clase, turnos de programa con recorrido y aviso, retos con premio, tesorería con reporte para Excel, captura offline de Directiva, cobros offline del capitán y aviso de nueva versión.
 
 **Parcial:**
 - Archivo histórico: hay periodos e inscripciones por año; faltan asistencia y cuotas de años anteriores.
@@ -105,13 +107,14 @@ Una sola suite: `node tests/<nombre>.mjs`. Las pruebas usan bases efímeras y se
 
 ## Documentos
 
-- `docs/AUDITORIA.md`: matriz de requisitos (RF/RNF/CU/LEV). Es del 3–5 de noviembre; no refleja 025–054.
+- `docs/AUDITORIA.md`: matriz de requisitos (RF/RNF/CU/LEV). Es del 3–5 de noviembre; no refleja 025–055.
 - `docs/OPERACION.md`: reglas de negocio detalladas (escrito para 001–024).
 - `docs/PERIODOS_E_INSCRIPCIONES.md` (026–030 y 037), `docs/PORTADA_PUBLICA.md` (031–032, 040 y 050–051), `docs/DATOS_Y_CUENTAS.md` (033–035, 039, 041, 049 y 053): prevalecen sobre los anteriores en sus temas.
 - `docs/ESPECIALIDADES.md` (042–045): catálogo, insignias, cursos y biblioteca.
 - `docs/CLASES.md` (046–048): cuadernillo, tareas y cierre de cada clase.
 - `docs/TURNOS.md` (052): reparto, recorrido e intercambio de los turnos de programa.
 - `docs/RETOS.md` (054): metas, avances, premio y reapertura.
+- `docs/TESORERIA.md` (055): cobros, pagos, becas, parches, gastos y quién ve dinero.
 - `docs/ACTUALIZAR_Y_PUBLICAR.md`: publicación; lo vigente está arriba y lo histórico abajo.
 - `docs/FLUJOS_POR_PROBAR.md`: lista vigente de pruebas en la página real y detalles por corregir.
 - `docs/PRUEBAS_MANUALES.md`: casos por rol, escritos para 024. Los reemplaza la lista anterior.

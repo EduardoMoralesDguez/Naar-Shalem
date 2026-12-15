@@ -7,7 +7,7 @@
 .vista:has(#calNueva) { --foto:url(../img/login/portada.webp); --pos:50% 30%; }
 #vistaCompetencia,#vistaRetos { --tono:var(--vino-fuerte); --foto:url(../img/publica/galeria-03.webp); --pos:50% 14%; }
 #vistaClases { --tono:var(--turquesa-fuerte); --foto:url(../img/publica/galeria-04.webp); --pos:50% 38%; }
-#vistaEspecialidades { --foto:url(../img/publica/galeria-07.webp); --pos:50% 24%; }
+#vistaEspecialidades,#vistaTesoreria { --foto:url(../img/publica/galeria-07.webp); --pos:50% 24%; }
 
 /* Encabezado de cada pantalla */
 .vista > .vista-cabecera { position:relative; isolation:isolate; overflow:hidden; justify-content:flex-start; min-height:176px; padding:24px 30px 29px; gap:14px 26px; border-radius:var(--radio); background:var(--tono); color:#fff; }
@@ -36,7 +36,7 @@
 .boton-volver:hover:not(:disabled) { background:#C9D8EB; }
 .vista-cabecera .boton-principal,.org-perfil-cabecera .boton-principal,.vacio .boton-principal,#portadaPublica #lpSolicitud .lp-boton { background:var(--oro); color:var(--azul-fuerte); }
 .vista-cabecera .boton-principal:hover:not(:disabled),.vacio .boton-principal:hover,#portadaPublica #lpSolicitud .lp-boton:hover { background:#F4C43D; }
-.vista-cabecera > .boton-principal:not(#saludImprimir)::before { content:"+"; font-size:1.35rem; line-height:.8; font-weight:600; }
+.vista-cabecera > .boton-principal:not(#saludImprimir,.sin-mas)::before { content:"+"; font-size:1.35rem; line-height:.8; font-weight:600; }
 .boton-peligro,.boton-volver.cal-eliminar { background:var(--rojo-suave); color:var(--rojo-texto); }
 .boton-volver.cal-eliminar:hover:not(:disabled),.boton-peligro:hover { background:#FFD6D3; }
 .cp-guardar.cp-guardado { box-shadow:none; }

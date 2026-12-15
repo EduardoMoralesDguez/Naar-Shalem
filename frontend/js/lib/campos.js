@@ -7,6 +7,7 @@ const separar=d=>[d.slice(0,3),d.slice(3,6),d.slice(6,8),d.slice(8,10)].filter(B
 // Un número guardado que no sea de 10 dígitos se muestra como está: no se pierde ni se recorta.
 export const telefonoLegible=texto=>{const d=digitosTelefono(texto);return d.length===10?separar(d):String(texto||'');};
 const esNombre=e=>PERSONAS.has(e.name)&&e.type!=='hidden'&&e.tagName==='INPUT';
+const esDinero=e=>e.id==='cuMonto'||'dinero' in e.dataset;
 const hoy=()=>new Intl.DateTimeFormat('en-CA',{timeZone:'America/Mexico_City'}).format(new Date());
 const fechaLarga=f=>new Date(f+'T12:00:00').toLocaleDateString('es-MX',{day:'numeric',month:'long',year:'numeric'});
 
@@ -50,7 +51,7 @@ function preparar(e){
  }else if(e.type==='email'){e.autocapitalize='none';e.spellcheck=false;e.classList.add('campo-correo');}
  else if(e.type==='url'){e.autocapitalize='none';e.spellcheck=false;e.classList.add('campo-enlace');}
  else if(esNombre(e)){e.autocapitalize='words';e.classList.add('campo-persona');}
- else if(e.id==='cuMonto'){e.inputMode='decimal';envolver(e,'campo-dinero','<span aria-hidden="true">$</span>');}
+ else if(esDinero(e)){e.inputMode='decimal';envolver(e,'campo-dinero','<span aria-hidden="true">$</span>');}
  else if(e.type==='number')e.inputMode='numeric';
  else if(e.name==='fecha_nacimiento'&&e.type==='date'){envolver(e,'campo-nacimiento','');edad(e);}
  validar(e);
@@ -71,7 +72,7 @@ function alEscribir(ev){
   const limpio=e.value.replace(/[^\p{L}\p{M}\s'’.-]/gu,'');if(limpio!==e.value){const p=Math.max(0,e.selectionStart-(e.value.length-limpio.length));e.value=limpio;e.setSelectionRange(p,p);aviso='Solo letras';}
  }else if(e.type==='email'){const limpio=e.value.replace(/\s/g,'').toLowerCase();if(limpio!==e.value)e.value=limpio;}
  else if(e.name==='color'){const limpio='#'+e.value.replace(/[^0-9a-f]/gi,'').slice(0,6).toUpperCase();if(limpio!==e.value)e.value=limpio;}
- else if(e.id==='cuMonto'&&/\.\d{3,}$/.test(e.value))e.value=e.value.replace(/(\.\d\d)\d+$/,'$1');
+ else if(esDinero(e)&&/\.\d{3,}$/.test(e.value))e.value=e.value.replace(/(\.\d\d)\d+$/,'$1');
  if(e.name==='fecha_nacimiento')edad(e);
  validar(e);
  if(aviso)avisar(e,aviso);else if(e.getAttribute('aria-invalid'))avisar(e,e.dataset.tocado?problema(e):'');
@@ -83,7 +84,7 @@ function alSalir(ev){
  validar(e);if(!e.value&&!e.validity.badInput){avisar(e,'');return;}e.dataset.tocado='1';avisar(e,problema(e));
 }
 // Números: sin signos ni la «e» que el navegador permite; los puntos y el año tampoco llevan decimales.
-function antesDeEscribir(ev){const e=ev.target;if(e.type==='number'&&ev.data&&(e.id==='cuMonto'?/[^\d.]/:/\D/).test(ev.data))ev.preventDefault();}
+function antesDeEscribir(ev){const e=ev.target;if(e.type==='number'&&ev.data&&(esDinero(e)?/[^\d.]/:/\D/).test(ev.data))ev.preventDefault();}
 let enfocado=false;
 function alRechazar(ev){const e=ev.target;if(!e.matches?.(CAMPOS))return;ev.preventDefault();e.dataset.tocado='1';avisar(e,problema(e)||e.validationMessage);if(!enfocado){enfocado=true;e.focus();e.scrollIntoView({block:'center'});setTimeout(()=>{enfocado=false;},0);}}
 
