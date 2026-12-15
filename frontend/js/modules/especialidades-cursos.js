@@ -15,7 +15,7 @@ const boton=(texto,alPulsar,clase='boton-volver')=>{const b=conClase('button',te
 
 // ctx: admin, ventana, catalogo, hoy(), vigente(), listo(texto), avisar(texto), recargar().
 export function pintarCursos(cursos,ctx){
- if(!cursos.length)return [vacio('clase',ctx.admin?'Aún no hay cursos':'No tienes cursos',ctx.admin?'Abre uno con su instructor y sus alumnos.':'Aquí verás los que lleves o impartas.',ctx.admin&&ctx.catalogo.some(e=>e.es_activa)?{texto:'Abrir curso',alPulsar:()=>void editarCurso(ctx)}:null)];
+ if(!cursos.length)return [vacio('clase',ctx.admin?'Aún no hay cursos':'No tienes cursos','',ctx.admin&&ctx.catalogo.some(e=>e.es_activa)?{texto:'Abrir curso',alPulsar:()=>void editarCurso(ctx)}:null)];
  const partes=[];
  for(const [clave,titulo] of GRUPOS){
   const grupo=cursos.filter(c=>clave==='cerrados'?['terminado','cancelado'].includes(c.estado):c.estado===clave);if(!grupo.length)continue;
@@ -33,7 +33,7 @@ function tarjeta(c,ctx){
   d.append(node('summary',`${listos} de ${c.alumnos.length} ${listos===1?'completó':'completaron'}`));
   for(const a of c.alumnos){const li=node('li'),n=node('a',a.nombre);n.href='#perfil/'+a.id_usuario;li.append(n);if(a.completo)li.append(conClase('span','Completó','insignia es-mia'));ul.append(li);}
   d.append(ul);caja.append(d);
- }else if(c.soy_alumno&&abierto)caja.append(conClase('p',c.estado==='propuesto'?'La Directiva está revisando quién terminó.':'Estás inscrito en este curso.','texto-suave'));
+ }
  const acciones=conClase('div','','acciones');
  if(ctx.admin&&abierto)acciones.append(boton(c.estado==='propuesto'?'Revisar y confirmar':'Terminar curso',()=>terminar(c,ctx),c.estado==='propuesto'?'boton-principal':'boton-volver'));
  if(c.instruyo&&c.estado==='abierto')acciones.prepend(boton('Marcar avance',()=>marcarAvance(c,ctx),'boton-principal'));
@@ -50,14 +50,14 @@ function listaAlumnos(c,marcados){
 }
 const completos=c=>new Set(c.alumnos.filter(a=>a.completo).map(a=>a.id_usuario));
 function marcarAvance(c,ctx){
- const alumnos=listaAlumnos(c,completos(c)),enviar=campo('enviar','',{tipo:'checkbox'});enviar.append(node('span','El curso terminó: enviar a la Directiva para que entregue las insignias'));
+ const alumnos=listaAlumnos(c,completos(c)),enviar=campo('enviar','',{tipo:'checkbox'});enviar.append(node('span','Enviar a la Directiva para entregar insignias'));
  ctx.ventana.abrir({titulo:'Avance de '+c.nombre,campos:[alumnos.caja,enviar],alConflicto:ctx.recargar,
   guardar:async form=>{const manda=form.elements.enviar.checked,ids=alumnos.elegidos();if(manda&&!ids.length)throw new Error('Marca quién la completó antes de enviarla.');
    await servicio.guardarAvanceCurso(c.id,c.version,ids,manda);void ctx.listo(manda?'Curso enviado a la Directiva.':'Avance guardado.');}});
 }
 function terminar(c,ctx){
  const alumnos=listaAlumnos(c,completos(c));
- ctx.ventana.abrir({titulo:'Entregar '+c.nombre,accion:'Entregar insignias',campos:[conClase('p','Recibirán la insignia solo quienes marques. El curso se cierra al guardar.','texto-suave'),campo('fecha','Fecha en que la completaron',{tipo:'date',valor:ctx.hoy(),min:c.inicio,max:ctx.hoy(),required:true}),alumnos.caja],alConflicto:ctx.recargar,
+ ctx.ventana.abrir({titulo:'Entregar '+c.nombre,accion:'Entregar y cerrar curso',campos:[campo('fecha','Fecha en que la completaron',{tipo:'date',valor:ctx.hoy(),min:c.inicio,max:ctx.hoy(),required:true}),alumnos.caja],alConflicto:ctx.recargar,
   guardar:async form=>{const ids=alumnos.elegidos();if(!ids.length)throw new Error('Marca quién la completó.');
    const r=await servicio.resolverCurso(c.id,c.version,'confirmar',{completos:ids,fecha:form.elements.fecha.value});void ctx.listo(r.otorgadas===1?'Curso terminado. 1 integrante recibió la insignia.':`Curso terminado. ${r.otorgadas} integrantes recibieron la insignia.`);}});
 }

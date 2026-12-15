@@ -28,7 +28,7 @@ $('formRecuperar').addEventListener('submit',async e=>{
   if(error)throw error;
   $('recuperarCampos').hidden=true;
   // No se confirma si el correo existe: el directorio de cuentas no es público.
-  estado.textContent='Revisa tu correo. Si tiene una cuenta, te llegará un enlace para crear otra contraseña. Busca también en spam.';
+  estado.textContent='Si ese correo tiene cuenta, recibirá un enlace.';
  }catch(error){
   estado.textContent=error.status===429?'Espera un momento antes de pedir otro enlace.':mensajeError(error,'No se pudo enviar el correo. Inténtalo más tarde.');
  }finally{enviando=false;$('botonRecuperar').disabled=false;}

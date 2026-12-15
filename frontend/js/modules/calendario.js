@@ -140,7 +140,7 @@ async function comprobarPeriodo() {
   if (!estado || !editor || fecha !== $('calDia').value || $('calTipo').value !== 'regular') return;
   const periodo = periodoDe(estado.periodos, fecha);
   const texto = Number(fecha.slice(0, 4)) !== estado.anio ? `Esta fecha no pertenece al ciclo ${estado.anio}.`
-    : !periodo ? 'Esta fecha no tiene un periodo. Créalo antes de registrar puntos.'
+    : !periodo ? 'Esta fecha no tiene un periodo.'
     : periodo.cerrado ? `El periodo «${periodo.nombre}» está cerrado.` : '';
   $('calPeriodo').textContent = texto; $('calPeriodo').hidden = !texto;
   if (!periodo && Number(fecha.slice(0, 4)) === estado.anio) { const enlace = n('a', 'Crear periodo'); enlace.href = `#periodos/${fecha}`; $('calPeriodo').append(' ', enlace); }

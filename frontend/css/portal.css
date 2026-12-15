@@ -207,6 +207,7 @@ body:has(#aplicacion:not([hidden])) .portal-contenido { margin-left:var(--menu);
 .cla-punto { width:14px; height:14px; flex:none; border-radius:50%; background:var(--azul); }
 .perfil-clase h3 + .perfil-terminadas { margin-top:8px; }
 .perfil-clase .avance + h3 { margin-top:18px; }
+.cla-barra { justify-content:flex-end; }
 .cla-cita { padding:10px 14px; border-radius:var(--radio-campo); background:var(--azul-suave); overflow-wrap:anywhere; }
 .cla-lista { max-height:min(46vh,420px); }
 .cla-lista h3 { position:sticky; top:0; padding:8px 14px; background:var(--azul-suave); font-size:.92rem; }

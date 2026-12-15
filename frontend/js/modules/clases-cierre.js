@@ -15,13 +15,12 @@ export function panelCierre(ctx){
  texto.append(node('h3','Cierre de la clase'));
  const linea=t=>texto.append(conClase('p',t,'texto-suave'));
  if(k.estado==='propuesto'){
-  s.dataset.estado='propuesto';linea(`${k.propuesto_por} propuso ${cuantos(k.usuarios.length)}: ${nombres(c,k.usuarios)}.`);if(k.nota)texto.append(conClase('p','Nota: '+k.nota,'es-nota'));
-  linea(admin?'Revisa y confirma la fecha de investidura.':'Espera la confirmación de la Directiva.');
+  s.dataset.estado='propuesto';texto.querySelector('h3').append(' ',conClase('span','Por confirmar','insignia ta-enviada'));linea(`${k.propuesto_por} propuso ${cuantos(k.usuarios.length)}: ${nombres(c,k.usuarios)}.`);if(k.nota)texto.append(conClase('p','Nota: '+k.nota,'es-nota'));
   if(admin){acciones.append(boton('Confirmar cierre',()=>confirmar(ctx),'boton-principal'),boton('Devolver',()=>devolver(ctx)));}
   else acciones.append(boton('Cambiar propuesta',()=>proponer(ctx)),boton('Retirar',()=>{if(confirm('¿Retirar la propuesta de cierre?'))void ctx.directo(()=>servicio.proponerCierre(c.id,k.version,[]),'Propuesta retirada.');}));
  }else{
   if(k.estado==='devuelto'&&k.nota){s.dataset.estado='devuelto';texto.append(conClase('p','La Directiva la devolvió: '+k.nota,'es-nota'));}
-  linea(terminados?`${cuantos(terminados)} ya ${terminados===1?'terminó':'terminaron'} la clase.`:'Cuando terminen el cuadernillo, propón quiénes terminaron la clase.');
+  if(terminados)linea(`${cuantos(terminados)} ya ${terminados===1?'terminó':'terminaron'} la clase.`);
   if(faltan&&c.anio)acciones.append(admin?boton('Cerrar clase',()=>confirmar(ctx),'boton-principal'):boton('Proponer cierre',()=>proponer(ctx),'boton-principal'));
  }
  s.append(texto,acciones);return s;
@@ -45,7 +44,7 @@ const completos=ctx=>ctx.clase.requisitos.length?ctx.clase.alumnos.filter(u=>!ct
 function proponer(ctx){
  const k=ctx.cierre,s=selector(ctx,k.estado==='propuesto'?k.usuarios:completos(ctx));
  ctx.ventana.abrir({titulo:'¿Quiénes terminaron '+ctx.clase.nombre+'?',accion:'Enviar a la Directiva',alConflicto:ctx.recargar,
-  campos:[conClase('p','Ya vienen marcados quienes cumplieron todo el cuadernillo. La Directiva confirma el cierre.','texto-suave'),s.caja,campo('nota','Nota para la Directiva (opcional)',{tipo:'textarea',valor:k.estado==='propuesto'?k.nota:'',maxlength:300,rows:2})],
+  campos:[s.caja,campo('nota','Nota para la Directiva (opcional)',{tipo:'textarea',valor:k.estado==='propuesto'?k.nota:'',maxlength:300,rows:2})],
   guardar:async form=>{const ids=s.elegidos();if(!ids.length)throw new Error('Marca quién terminó la clase.');await servicio.proponerCierre(ctx.clase.id,k.version??null,ids,form.elements.nota.value);void ctx.listo('Propuesta enviada a la Directiva.');}});
 }
 function confirmar(ctx){

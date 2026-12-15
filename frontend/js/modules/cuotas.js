@@ -28,10 +28,10 @@ vista.innerHTML = `
   <div id="cuHistDetalle" hidden><button id="cuHistVolver" class="boton-volver">← Integrantes</button><div class="barra-seccion"><h2 id="cuHistNombre"></h2><button id="cuAbono" class="boton-principal" type="button">Registrar abono</button></div><div id="cuIngresosVacio"></div><div id="cuIngresosTabla" class="tabla-caja cu-scroll"><table class="cu-tabla"><thead><tr><th>Fecha</th><th>Importe</th><th>Aplicado a</th><th>Registró</th><th><span class="sr-only">Acciones</span></th></tr></thead><tbody id="cuHistorial"></tbody></table></div></div>
  </section>
  <section id="cuAuditoria" class="tarjeta-panel cu-panel" hidden><h2>Bitácora de cambios</h2><div class="tabla-caja cu-scroll"><table class="cu-tabla"><thead><tr><th>Fecha</th><th>Registró</th><th>Movimiento</th><th>Integrante / actividad</th><th>Motivo</th></tr></thead><tbody id="cuBitacora"></tbody></table></div></section>
- <dialog id="cuDialogo" class="cu-dialogo"><form id="cuFormulario"><h2 id="cuTitulo"></h2><p id="cuAyuda"></p>
+ <dialog id="cuDialogo" class="cu-dialogo"><form id="cuFormulario"><h2 id="cuTitulo"></h2>
  <label id="cuMontoCampo">Importe recibido ($)<input id="cuMonto" type="number" min="0.01" max="100000" step="0.01" required></label>
  <label id="cuFechaCampo">Fecha de recepción<input id="cuFechaPago" type="date" required></label>
- <fieldset id="cuAplicar"><legend>Aplicar a</legend><div id="cuOpciones"></div><p class="texto-suave">Lo que sobre queda como saldo a favor.</p></fieldset>
+ <fieldset id="cuAplicar"><legend>Aplicar a</legend><div id="cuOpciones"></div></fieldset><p id="cuSobra" role="status" hidden></p>
  <label>Nota / motivo<input id="cuNota" maxlength="500"></label>
  <p id="cuError" role="alert"></p><div class="acciones"><button id="cuCancelar" type="button" class="boton-volver">Cancelar</button><button class="boton-principal">Guardar</button></div></form></dialog>`;
 $('aplicacion').append(vista);
@@ -59,7 +59,7 @@ export function reiniciarCuotas() {
   revision++; cuenta = null; perfil = null; local = null; marcados.clear(); editando = null; ocupado = false; guardando = false; enviando = false;
   pestaña = 'cobro'; historialVista = 'unidad'; historialUsuario = null;
   $('cuBuscar').value = ''; $('cuDialogo').close(); $('cuFormulario').reset();
-  for (const id of ['cuLista', 'cuHistorial', 'cuCola', 'cuBitacora', 'cuPeriodo', 'cuUnidad', 'cuHistUnidad', 'cuMatriz', 'cuIntegrantes', 'cuHistNombre', 'cuMiUnidad', 'cuEstado', 'cuOpciones', 'cuTitulo', 'cuAyuda', 'cuError', 'cuVacio']) $(id).replaceChildren();
+  for (const id of ['cuLista', 'cuHistorial', 'cuCola', 'cuBitacora', 'cuPeriodo', 'cuUnidad', 'cuHistUnidad', 'cuMatriz', 'cuIntegrantes', 'cuHistNombre', 'cuMiUnidad', 'cuEstado', 'cuOpciones', 'cuTitulo', 'cuError', 'cuVacio']) $(id).replaceChildren();
   for (const id of ['cuCalendario', 'cuGuardar', 'cuAuditoria', 'cuPendientes', 'cuRevision']) $(id).hidden = true;
 }
 export async function pendientesCuotas(id) { return id ? (await localCuotas(id)).cola.length : 0; }
@@ -158,7 +158,7 @@ function pintarVistaHistorial() {
   $('cuHistDetalle').hidden = !historialUsuario;
   $('cuHistVolver').hidden = individual;
   const hayDatos = p.integrantes.length > 0;
-  $('cuHistVacio').replaceChildren(...(hayDatos ? [] : [vacio('dinero', 'Aún no hay cuotas', 'Aparecerán al programar actividades con cobro.', { texto: 'Ir al calendario', href: '#calendario' })]));
+  $('cuHistVacio').replaceChildren(...(hayDatos ? [] : [vacio('dinero', 'Aún no hay cuotas', '', { texto: 'Ir al calendario', href: '#calendario' })]));
   if (!hayDatos) { $('cuHistMatriz').hidden = $('cuHistDirectorio').hidden = $('cuHistUnidadCampo').hidden = true; }
   const usuarios = p.integrantes.filter(u => !admin() || (u.id_unidad || 'sin-unidad') === $('cuHistUnidad').value);
   const periodos = p.periodos.slice().reverse().filter(periodo => p.cargos.some(c => c.periodo === periodo.id && usuarios.some(u => u.id_usuario === c.id_usuario)));
@@ -213,7 +213,6 @@ function abrir(accion, u, ingreso) {
   if (ocupado) return;
   editando = { accion, u, ingreso }; $('cuFormulario').reset(); $('cuError').textContent = '';
   $('cuTitulo').textContent = `${{ pago: 'Registrar abono', saldo: 'Aplicar saldo', corregir: 'Corregir ingreso', anular: 'Anular ingreso' }[accion]} · ${u.nombre}`;
-  $('cuAyuda').textContent = accion === 'pago' ? '' : 'El cambio quedará en la bitácora.';
   $('cuMontoCampo').hidden = !['pago', 'corregir'].includes(accion); $('cuMonto').disabled = $('cuMontoCampo').hidden;
   $('cuMonto').value = ingreso ? ingreso.importe / 100 : 10;
   $('cuFechaCampo').hidden = accion !== 'pago'; $('cuFechaPago').disabled = accion !== 'pago'; $('cuFechaPago').value = hoy(); $('cuFechaPago').max = hoy();
@@ -222,11 +221,17 @@ function abrir(accion, u, ingreso) {
   for (const p of local.panel.periodos.slice().reverse()) {
     const c = local.panel.cargos.find(c => c.periodo === p.id && c.id_usuario === u.id_usuario);
     if (!c || c.pagado >= c.importe) continue;
-    const label = document.createElement('label'), check = document.createElement('input'); check.type = 'checkbox'; check.value = p.id; check.checked = p.id === $('cuPeriodo').value;
+    const label = document.createElement('label'), check = document.createElement('input'); check.type = 'checkbox'; check.value = p.id; check.dataset.pendiente = c.importe - c.pagado; check.checked = p.id === $('cuPeriodo').value;
     label.append(check, document.createTextNode(` ${etiquetaPeriodo(p)} · pendiente ${dinero(c.importe - c.pagado)}`)); $('cuOpciones').append(label);
   }
-  $('cuDialogo').showModal();
+  pintarSobrante(); $('cuDialogo').showModal();
 }
+function pintarSobrante() {
+  const aplicado = [...$('cuOpciones').querySelectorAll('input:checked')].reduce((s, c) => s + Number(c.dataset.pendiente), 0);
+  const sobra = editando?.accion === 'pago' ? Math.round(Number($('cuMonto').value) * 100) - aplicado : 0;
+  $('cuSobra').hidden = !(sobra > 0); $('cuSobra').textContent = sobra > 0 ? `Saldo a favor: ${dinero(sobra)}` : '';
+}
+$('cuFormulario').addEventListener('input', pintarSobrante);
 const motivos = { fuera_plazo: 'Se envió fuera del plazo de tres días.', reunion_cancelada: 'La reunión se canceló.', reunion_cerrada: 'La reunión ya estaba cerrada.', periodo_cerrado: 'El periodo ya estaba cerrado.', abono_previo: 'Ya había abonado una parte.', integrante: 'Ya no tenía esta cuota en esa unidad.' };
 function pintarRevision(cobros) {
   $('cuRevision').hidden = !cobros.length;

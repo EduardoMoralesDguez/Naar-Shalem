@@ -187,7 +187,7 @@ assert.equal(await evaluate("fixture.personales.cuenta_estado"),'Invitación env
 await evaluate("fixture.solicitudes[0].estado='Pendiente';fixture.solicitudes[0].id_usuario=null;fixture.perfilParecido={cuenta:'Cuenta vinculada',correo_cuenta:'ana@example.com'};location.hash='administracion/solicitudes'");await waitFor("[...document.querySelectorAll('#soLista button')].some(b=>b.textContent==='Revisar')");
 await evaluate("document.querySelector('#soLista button').click()");await waitFor("document.querySelector('#soPerfiles article button')");
 await evaluate("document.querySelector('#soPerfiles article button').click()");assert.equal(await evaluate("new FormData(document.getElementById('soLigar')).get('correo_personal')"),'ana@example.com');
-assert.match(await evaluate("document.getElementById('soLigarTexto').textContent"),/no se creará otra/);
+assert.match(await evaluate("document.getElementById('soLigarTexto').textContent"),/^Ya tiene cuenta$/);
 // Crear uno nuevo sigue disponible.
 await evaluate("document.querySelector('#soLigar [data-elegir]').click();document.getElementById('soNuevo').click()");
 await shot('revision-datos');
@@ -197,6 +197,17 @@ await waitFor("location.hash==='#perfil/d0000000-0000-4000-8000-000000000099'&&d
 assert.equal(await evaluate("document.querySelector('#perfilPersonales [name=correo_personal]').value"),'tutor@example.com');
 assert.equal(await evaluate("document.querySelector('#perfilPersonales [name=fecha_nacimiento]').value"),'2012-05-12');
 await evaluate("document.getElementById('personalesForm').requestSubmit()");await waitFor("document.querySelector('#personalesForm [role=status]').textContent==='Datos guardados.'");
+// El tutor se pide a menores: desaparece al cumplir 18 y lo guardado no se pierde.
+const tutorOculto=()=>evaluate("['nombre_tutor','telefono_tutor'].map(n=>document.querySelector('#personalesForm [name='+n+']').closest('label').hidden)");
+const nacio=f=>evaluate("(()=>{const i=document.querySelector('#personalesForm [name=fecha_nacimiento]');i.value='"+f+"';i.dispatchEvent(new Event('change',{bubbles:true}));})()");
+const hace18=d=>{const f=new Date(Date.now()-6*36e5);f.setUTCFullYear(f.getUTCFullYear()-18);f.setUTCDate(f.getUTCDate()+d);return f.toISOString().slice(0,10);};
+assert.deepEqual(await tutorOculto(),[false,false]);const tutorAntes=await evaluate("document.querySelector('#personalesForm [name=nombre_tutor]').value");
+await nacio(hace18(1));assert.deepEqual(await tutorOculto(),[false,false]);await nacio(hace18(0));assert.deepEqual(await tutorOculto(),[true,true]);
+assert.equal(await evaluate("new FormData(document.getElementById('personalesForm')).get('nombre_tutor')"),tutorAntes);await nacio('2012-05-12');assert.deepEqual(await tutorOculto(),[false,false]);assert.equal(await evaluate("document.getElementById('asignarCicloPerfil').hidden"),false);
+// Un directivo no lleva tutor ni se le asigna unidad o clase.
+const perfilAntes=await evaluate('location.hash'),idDirectivo=await evaluate('fixture.users[0].id_usuario'),nacimientoAntes=await evaluate("fixture.personales.fecha_nacimiento");await evaluate("fixture.personales.fecha_nacimiento=null;location.hash='perfil/'+fixture.users[0].id_usuario");await waitFor("document.getElementById('editarPerfil').hash==='#editar/"+idDirectivo+"'&&document.querySelector('#personalesForm [name=nombre_tutor]')");
+assert.deepEqual(await tutorOculto(),[true,true]);assert.equal(await evaluate("document.getElementById('asignarCicloPerfil').hidden"),true);await shot('perfil-directivo');
+await evaluate("fixture.personales.fecha_nacimiento='"+nacimientoAntes+"';location.hash='"+perfilAntes+"'");await waitFor("document.getElementById('editarPerfil').hash==='#editar/'+location.hash.split('/')[1]&&document.querySelector('#personalesForm [name=nombre_tutor]')");
 // Si el correo no sale, la cuenta queda aprobada: aviso en español y botón para reintentar, sin recargar.
 await evaluate("window.confirm=()=>true;fixture.fallaInvitar=true;[...document.querySelectorAll('.personales-cuenta button')].find(b=>b.textContent==='Invitar a crear cuenta').click()");
 await waitFor("document.querySelector('.personales-cuenta [role=alert]')?.textContent.includes('no responde')");assert.deepEqual(await evaluate("[...document.querySelectorAll('.personales-cuenta button')].map(b=>b.textContent)"),['Enviar invitación']);
@@ -225,6 +236,10 @@ await evaluate("location.hash='administracion/solicitudes'");await waitFor("!doc
 await evaluate("document.querySelector('.so-contactos').open=true;var f=document.querySelector('#soDirectiva form');f.elements.telefono.value='2291234567';f.requestSubmit()");
 await waitFor("fixture.publicos.length===1");
 await shot('contactos-directiva');
+// Un directivo sin cuenta también sale, con su invitación a la mano.
+await evaluate("fixture.users.push({...fixture.users[0],id_usuario:'d0000000-0000-4000-8000-0000000000ff',nombres:'Daniela',apellido:'Sandoval',rol:'directiva',es_activo:true});location.hash='inicio'");await waitFor("document.getElementById('vistaSolicitudes').hidden");
+await evaluate("location.hash='administracion/solicitudes'");await waitFor("document.querySelector('#soDirectiva [href$=\"0000000000ff\"]')");await evaluate("document.querySelector('.so-contactos').open=true");
+assert.match(await evaluate("document.querySelector('#soDirectiva > article').textContent"),/Daniela Sandoval.*Sin cuenta.*Invitar/);assert.equal(await evaluate("document.querySelectorAll('#soDirectiva form').length"),1);await shot('directiva-sin-cuenta');await evaluate("fixture.users.pop();void 0");
 await evaluate("fixture.salud={...fixture.salud,alergias:null};location.hash='inicio'");await waitFor("document.getElementById('inicioAvisos').textContent.includes('1 integrante sin ficha de salud completa.')");
 await evaluate("document.querySelector('#inicioAvisos a[href=\"#consultar/sin-ficha\"]').click()");await waitFor("document.getElementById('filtroFicha').value==='incompleta'&&document.querySelectorAll('#listaIntegrantes li').length===1&&location.hash==='#consultar'");
 await evaluate("document.getElementById('limpiarFiltros').click()");assert.equal(await evaluate("document.querySelectorAll('#listaIntegrantes li').length>1"),true);
@@ -251,6 +266,8 @@ await shot('login-mobile');
 // Ojito: muestra la contraseña sin borrarla y se oculta al enviar.
 await evaluate("document.getElementById('loginCorreo').value='ana@example.com';document.getElementById('loginPassword').value='Prueba12345';document.querySelector('#formLogin .ojito').click()");
 assert.deepEqual(await evaluate("[document.getElementById('loginPassword').type,document.getElementById('loginPassword').value,document.querySelector('#formLogin .ojito').getAttribute('aria-label')]"),['text','Prueba12345','Ocultar contraseña']);await shot('login-ojito-mobile');
+// Ojo abierto (con pupila) cuando se ve; tachado cuando está oculta.
+const pupila=()=>evaluate("Boolean(document.querySelector('#formLogin .ojito circle'))");assert.equal(await pupila(),true);await evaluate("document.querySelector('#formLogin .ojito').click()");assert.equal(await pupila(),false);await evaluate("document.querySelector('#formLogin .ojito').click()");
 // Cuatro fallos no detienen; el quinto pausa, y la pausa sobrevive a una recarga del estado.
 for(let i=1;i<=5;i++){await evaluate("fixture.errorLogin={code:'invalid_credentials',status:400};document.getElementById('loginPassword').value='mala';document.getElementById('formLogin').requestSubmit()");await waitFor("fixture.errorLogin===null&&!document.getElementById('errorLogin').hidden&&document.getElementById('loginPassword').value===''");
  assert.equal(await evaluate("document.getElementById('botonLogin').disabled"),i===5);}
@@ -266,7 +283,7 @@ assert.equal(await evaluate("document.getElementById('recuperarCorreo').value"),
 await evaluate("fixture.errorRecuperacion={status:429,message:'email rate limit exceeded'};document.getElementById('formRecuperar').requestSubmit()");
 await waitFor("document.getElementById('recuperarEstado').textContent.startsWith('Espera')&&!document.getElementById('botonRecuperar').disabled");
 await evaluate("fixture.errorRecuperacion=null;document.getElementById('formRecuperar').requestSubmit()");
-await waitFor("document.getElementById('recuperarEstado').textContent.startsWith('Revisa tu correo. Si tiene una cuenta')&&document.getElementById('recuperarCampos').hidden");
+await waitFor("document.getElementById('recuperarEstado').textContent.startsWith('Si ese correo tiene cuenta')&&document.getElementById('recuperarCampos').hidden");
 assert.deepEqual(await evaluate("fixture.recuperacion"),{correo:'ana@example.com',redirectTo:'http://127.0.0.1:8100/?activar=1'});await shot('recuperar-enviado-mobile');
 await evaluate("document.getElementById('recuperarVolver').click()");await waitFor("!document.getElementById('formLogin').hidden&&document.getElementById('formRecuperar').hidden");
 // Enlace que Supabase devuelve a la página principal, con la sesión ya aplicada.

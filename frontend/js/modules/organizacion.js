@@ -54,7 +54,7 @@ function pintar(){
  const avatar=avatarUnidad(grupo);avatar.style.background=colorHex(grupo.color_distintivo)||'';const texto=crear('span');texto.className='org-unidad-texto';texto.append(crear('strong',grupo.nombre),crear('small',grupo.es_activa?cuantos(miembros.length):'Inactiva'));abrir.append(avatar,texto);abrir.setAttribute('aria-label',`Ver clase ${grupo.nombre}`);card.append(abrir);contenedor.append(card);
 
  }
- if(!lista.length)contenedor.append(vacio(tipo,tipo==='unidad'?'Aún no hay unidades':'Aún no hay clases',puedeAdministrar()?'':tipo==='unidad'?'La Directiva las creará en este ciclo.':'La Directiva las agregará.',puedeAdministrar()?{texto:tipo==='unidad'?'Crear unidad':'Crear clase',alPulsar:()=>editar(tipo)}:null));
+ if(!lista.length)contenedor.append(vacio(tipo,tipo==='unidad'?'Aún no hay unidades':'Aún no hay clases','',puedeAdministrar()?{texto:tipo==='unidad'?'Crear unidad':'Crear clase',alPulsar:()=>editar(tipo)}:null));
  }
  pintarMiembros();pintarPerfilUnidad();pintarPerfilClase();pestañas();
 }
@@ -101,7 +101,7 @@ function pintarMiembros(){if(!panel)return;$('orgMiembros').replaceChildren();co
  const lista=(panel.vigente||!panel.id_ciclo)&&admin()?(panel.catalogo_integrantes||panel.integrantes):panel.integrantes;
  const filtro=$('orgFiltro').value,inscrita=u=>u.inscrito??u.activo;
  const visibles=lista.filter(u=>u.nombre.toLocaleLowerCase('es').includes(q)&&(!filtro||(filtro==='sin-unidad'?inscrita(u)&&!u.id_unidad&&u.rol!=='directiva':!inscrita(u)&&u.activo_club!==false))).sort(ordenarIntegrantes);
- $('orgMiembrosTabla').hidden=!visibles.length;$('orgMiembrosVacio').replaceChildren(...(visibles.length?[]:[!lista.length?vacio('personas','Aún no hay integrantes','Registra al primero para poder asignarlo.',puedeAdministrar()?{texto:'Registrar integrante',href:'#registrar'}:null):filtro==='sin-unidad'&&!q?vacio('unidad','Todos tienen unidad'):filtro==='sin-inscripcion'&&!q?vacio('personas','Todos están inscritos'):vacio('buscar','Sin resultados','Prueba con otro nombre o filtro.')]));
+ $('orgMiembrosTabla').hidden=!visibles.length;$('orgMiembrosVacio').replaceChildren(...(visibles.length?[]:[!lista.length?vacio('personas','Aún no hay integrantes','',puedeAdministrar()?{texto:'Registrar integrante',href:'#registrar'}:null):filtro==='sin-unidad'&&!q?vacio('unidad','Todos tienen unidad'):filtro==='sin-inscripcion'&&!q?vacio('personas','Todos están inscritos'):vacio('buscar','Sin resultados','Prueba con otro nombre o filtro.')]));
  for(const u of visibles){
  const inscrito=u.inscrito??u.activo;const tr=crear('tr');tr.append(colorearNombre(crear('th',u.nombre+(u.activo_club===false?' (inactivo)':'')),u.id_usuario),crear('td',etiquetaRol(u.rol)),crear('td',panel.vigente?panel.unidades.find(x=>x.id_unidad===u.id_unidad)?.nombre||'Sin unidad':u.unidad||'Sin unidad'),crear('td',panel.vigente?panel.clases.find(x=>x.id_clase===u.id_clase)?.nombre||'Sin clase':u.clase||'Sin clase'),crear('td',inscrito?(u.fecha_incorporacion?'Desde el '+fechaCorta(u.fecha_incorporacion):'Inscrito'):u.fecha_baja?'Baja el '+fechaCorta(u.fecha_baja):'Sin inscripción'));
  const td=crear('td');if(puedeAdministrar()){

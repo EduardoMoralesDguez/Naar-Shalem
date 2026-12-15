@@ -356,8 +356,9 @@ async function renderRuta(forzar = false) {
           );
         }
 
+        const directivo = usuario.es_directiva || usuario.rol === 'directiva';
         mostrarPerfil(usuario);
-        void mostrarPersonales(id,perfil.rol,()=>actual===vistaRevision&&Boolean(perfil));
+        void mostrarPersonales(id,perfil.rol,()=>actual===vistaRevision&&Boolean(perfil),directivo);
 
         $('perfilPuntaje').hidden=true;
         $('perfilPuntaje').replaceChildren();
@@ -365,7 +366,7 @@ async function renderRuta(forzar = false) {
 
         // Vuelve a la sección de la que se abrió el perfil.
         $('volverPerfil').href = /^(organizacion|administracion|competencia|especialidades|clases)/.test(rutaPrevia) ? `#${rutaPrevia}` : '#consultar';
-        $('asignarCicloPerfil').hidden = !admin() || !usuario.es_activo;
+        $('asignarCicloPerfil').hidden = !admin() || !usuario.es_activo || directivo;
         $('asignarCicloPerfil').href = `#administracion/asignaciones/${id}`;
         $('editarPerfil').hidden = !admin() || !usuario.es_activo;
         $('editarPerfil').href = `#editar/${id}`;

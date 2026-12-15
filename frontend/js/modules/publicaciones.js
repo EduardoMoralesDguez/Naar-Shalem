@@ -53,15 +53,15 @@ export async function mostrarPublicaciones(destino,seleccion=null,alTerminar=()=
 function pintar(){
  const noLeidas=datos.filter(p=>!p.leida).length;$('reNoLeidas').hidden=!noLeidas;$('reNoLeidas').textContent=noLeidas;campana.setAttribute('aria-label',noLeidas?`Notificaciones: ${noLeidas} sin leer`:'Notificaciones');
  const lista=$('reLista');lista.replaceChildren();
- if(!datos.length)lista.append(vacio('campana','Aún no hay notificaciones','Te avisaremos cuando se publiquen resultados.'));
+ if(!datos.length)lista.append(vacio('campana','Aún no hay notificaciones'));
  for(const p of datos){
-  const item=node('article');item.className='re-notificacion';item.dataset.leida=String(p.leida);item.append(node('h3',p.nombre),node('p',p.retirada?'Resultados en corrección.':vigente(p)?'Ya puedes ver los resultados.':'La publicación terminó.'));
+  const item=node('article');item.className='re-notificacion';item.dataset.leida=String(p.leida);item.append(node('h3',p.nombre));if(!vigente(p))item.append(node('p',p.retirada?'Resultados en corrección':'Publicación terminada'));
   const fecha=node('time',new Date(p.creado_en).toLocaleDateString('es-MX',{timeZone:'America/Mexico_City',day:'numeric',month:'short',year:'numeric'}));fecha.dateTime=p.creado_en;item.append(fecha);
   if(vigente(p)){const enlace=node('a','Ver resultados');enlace.href='#competencia/resultados';enlace.onclick=e=>{e.preventDefault();void verResultados(p);};item.append(enlace);}lista.append(item);
  }
  const inicio=$('inicioPublicacion');inicio.replaceChildren();
  const actual=datos.find(vigente);
- const card=node('section');card.className='tarjeta-panel re-inicio re-acceso';const icon=icono('trofeo');const texto=node('div');texto.append(node('h2',actual?actual.nombre:'Clasificación'),node('p',actual?'Ya están los resultados.':'Cómo va la competencia de unidades.'));const enlace=node('a',actual?'Ver resultados':'Ver clasificación');enlace.href=actual?'#competencia/resultados/'+actual.id:'#competencia/resultados';card.append(icon,texto,enlace);inicio.append(card);
+ const card=node('section');card.className='tarjeta-panel re-inicio re-acceso';const icon=icono('trofeo');const texto=node('div');texto.append(node('h2',actual?actual.nombre:'Clasificación'));const enlace=node('a',actual?'Ver resultados':'Ver clasificación');enlace.href=actual?'#competencia/resultados/'+actual.id:'#competencia/resultados';card.append(icon,texto,enlace);inicio.append(card);
 
  if(anuncio.open&&!datos.some(p=>p.id===anuncioId&&vigente(p)))anuncio.close();
 }
@@ -74,7 +74,7 @@ async function cargar(){
  try{
   const nuevos=await obtenerNotificacionesResultados();if(rev!==revision)return;datos=nuevos;pintar();
   const p=enInicio&&!anuncio.open&&!avisos.open?datos.find(p=>vigente(p)&&!p.vista):null;
-  if(p&&await marcarResultado(p.id,'aviso')){if(rev!==revision||!enInicio)return;p.vista=true;anuncioId=p.id;$('reAnuncioTitulo').textContent=p.nombre;$('reAnuncioContenido').replaceChildren(node('p',p.anual?'Este es el resultado del año.':'Resultados disponibles durante 3 días.'),reconocimientos(p));const enlace=anuncio.querySelector('a');enlace.hidden=false;enlace.onclick=e=>{e.preventDefault();void verResultados(p);};anuncio.showModal();}
+  if(p&&await marcarResultado(p.id,'aviso')){if(rev!==revision||!enInicio)return;p.vista=true;anuncioId=p.id;$('reAnuncioTitulo').textContent=p.nombre;$('reAnuncioContenido').replaceChildren(...(p.anual?[]:[node('p','Hasta el '+new Date(p.publicado_hasta).toLocaleDateString('es-MX',{timeZone:'America/Mexico_City',day:'numeric',month:'long'}))]),reconocimientos(p));const enlace=anuncio.querySelector('a');enlace.hidden=false;enlace.onclick=e=>{e.preventDefault();void verResultados(p);};anuncio.showModal();}
  }catch{/* La navegación no depende de la conexión a notificaciones. */}
  finally{cargando=false;if(rev===revision)programar();}
 }

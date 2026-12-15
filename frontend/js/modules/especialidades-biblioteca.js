@@ -23,7 +23,7 @@ function fila(m,ctx){
 export function listaMateriales(materiales,ctx){const ul=conClase('ul','','es-materiales');ul.append(...materiales.map(m=>fila(m,ctx)));return ul;}
 
 export function pintarBiblioteca(materiales,ctx){
- if(!materiales.length)return [vacio('documento','Aún no hay materiales',ctx.admin?'Agrega enlaces a manuales, por ejemplo de Google Drive.':'Aquí verás los de las especialidades que lleves o ya tengas.',ctx.admin&&ctx.catalogo.length?{texto:'Agregar material',alPulsar:()=>agregarMaterial(ctx)}:null)];
+ if(!materiales.length)return [vacio('documento','Aún no hay materiales','',ctx.admin&&ctx.catalogo.length?{texto:'Agregar material',alPulsar:()=>agregarMaterial(ctx)}:null)];
  const barra=conClase('div','','barra-seccion filtros'),buscar=campo('texto','Buscar',{tipo:'search',placeholder:'Material o especialidad'}),lista=node('div');buscar.className='crece';barra.append(buscar);lista.id='esBiblioteca';
  const pintar=()=>{
   const t=buscar.querySelector('input').value.trim().toLocaleLowerCase('es'),grupos=new Map();
@@ -34,7 +34,7 @@ export function pintarBiblioteca(materiales,ctx){
  barra.oninput=pintar;pintar();return [barra,lista];
 }
 const audiencia=valor=>campo('audiencia','Quién puede verlo',{valor,opciones:AUDIENCIAS});
-const enlace=valor=>{const c=campo('enlace','Enlace',{valor,tipo:'url',required:true,maxlength:500,placeholder:'https://drive.google.com/…'});c.append(conClase('small','En Drive: Compartir → Cualquier persona con el enlace → Lector.','texto-suave'));return c;};
+const enlace=valor=>campo('enlace','Enlace',{valor,tipo:'url',required:true,maxlength:500,placeholder:'https://drive.google.com/…'});
 function leer(form){const f=form.elements,url=f.enlace.value.trim();if(!/^https:\/\//i.test(url))throw new Error('El enlace debe empezar con https://');return {titulo:f.titulo.value,audiencia:f.audiencia.value,enlace:url};}
 const titulo=valor=>campo('titulo','Título',{valor,required:true,minlength:2,maxlength:120});
 export function agregarMaterial(ctx,especialidad=null){

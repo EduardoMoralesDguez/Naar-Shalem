@@ -1,4 +1,5 @@
 import {listarSolicitudes,resolverSolicitud,aceptarSolicitud,perfilesSolicitud,ligarSolicitud,directivaEditable,publicarDirectivo} from '../services/publica.js';
+import {obtenerUsuarios} from '../services/catalogo.js';
 import {decidirCuenta,invitarCuenta} from '../services/personales.js';
 import {crearNodo as node} from '../lib/dom.js';
 import {vacio} from '../lib/vacio.js';
@@ -22,7 +23,7 @@ export function reiniciarSolicitudes(){revision++;autorizado=false;seleccion=ele
 export async function abrirSolicitudes(perfil){autorizado=perfil.rol==='directiva';if(!autorizado){vista.hidden=true;return;}await Promise.all([cargar(),cargarDirectiva()]);}
 async function cargar(){if(!autorizado)return;const rev=revision;if(!$('soLista').children.length)$('soEstado').textContent='Cargando…';
  try{const filas=await listarSolicitudes($('soFiltro').value);if(rev!==revision)return;$('soLista').replaceChildren();$('soEstado').textContent='';
- if(!filas.length)$('soLista').append(vacio('sobre',({Pendiente:'No hay solicitudes pendientes',Aceptada:'Aún no hay solicitudes aceptadas',Rechazada:'No hay solicitudes rechazadas'})[$('soFiltro').value]||'Aún no hay solicitudes',$('soFiltro').value==='Pendiente'||!$('soFiltro').value?'Llegan desde el formulario de la página del club.':''));
+ if(!filas.length)$('soLista').append(vacio('sobre',({Pendiente:'No hay solicitudes pendientes',Aceptada:'Aún no hay solicitudes aceptadas',Rechazada:'No hay solicitudes rechazadas'})[$('soFiltro').value]||'Aún no hay solicitudes',''));
  for(const s of filas){const card=node('article'),cabecera=node('header'),estado=node('span',s.estado);estado.className='so-insignia';estado.dataset.estado=s.estado;cabecera.className='so-fila';cabecera.append(node('h3',s.nombre_menor),estado);card.append(cabecera,node('p','Recibida el '+dia(s.creado_en)+(s.fecha_nacimiento?' · Nació el '+dia(s.fecha_nacimiento+'T12:00:00'):'')),node('p','Tutor: '+s.nombre_tutor));
  const tel=node('a',s.telefono);tel.href='tel:'+s.telefono.replace(/[^+0-9]/g,'');const mail=node('a',s.correo);mail.href='mailto:'+s.correo;card.append(tel,node('span',' · '),mail);const mensaje=node('p',s.mensaje);mensaje.className='so-mensaje';card.append(mensaje);
  const acciones=node('div');acciones.className='so-acciones';
@@ -40,18 +41,18 @@ function bloquear(si){ocupado=si;$('soDialogo').querySelectorAll('button').forEa
 function revisar(s){seleccion=s;elegido=ligado=null;$('soBuscar').reset();llenarNuevo(s);paso('soElegir','Revisar solicitud');$('soDialogo').showModal();$('soTitulo').focus();void buscarPerfiles();}
 async function buscarPerfiles(texto=''){const turno=++busqueda,s=seleccion;$('soPerfiles').replaceChildren();$('soElegirTexto').textContent='Buscando perfiles…';$('soError').textContent='';
  try{const lista=await perfilesSolicitud({p_solicitud:s.id,p_buscar:texto||null});if(turno!==busqueda||seleccion!==s)return;
- $('soElegirTexto').textContent=lista.length?(texto?'Elige el perfil de '+s.nombre_menor+'.':'Puede que '+s.nombre_menor+' ya esté en el club. Confirma con la familia antes de elegir.'):(texto?'No hay perfiles con ese nombre.':'No encontramos perfiles parecidos a '+s.nombre_menor+'.');
+ $('soElegirTexto').textContent=lista.length?(texto?'Elige el perfil de '+s.nombre_menor+'.':'Perfiles parecidos a '+s.nombre_menor):(texto?'No hay perfiles con ese nombre.':'No encontramos perfiles parecidos a '+s.nombre_menor+'.');
  for(const p of lista){const card=node('article'),fila=node('div');fila.className='so-fila';fila.append(node('h3',p.nombre));if(p.cuenta!=='Sin cuenta'){const c=node('span',p.cuenta);c.className='so-insignia';fila.append(c);}card.append(fila,node('p',[p.unidad||'Sin unidad',p.clase||'Sin clase'].join(' · ')));
  if(p.coincide.length)card.append(node('p','Coincide: '+p.coincide.map(c=>COINCIDE[c]).join(', ')+'.'));
  const acciones=node('div');acciones.className='so-acciones';
- if(p.activo){const b=boton('Es esta persona',()=>comparar(p));b.setAttribute('aria-label','Es esta persona: '+p.nombre);acciones.append(b);}else acciones.append(node('p','Perfil inactivo. Actívalo para poder ligarlo.'));
+ if(p.activo){const b=boton('Es esta persona',()=>comparar(p));b.setAttribute('aria-label','Es esta persona: '+p.nombre);acciones.append(b);}else acciones.append(node('p','Perfil inactivo'));
  card.append(acciones);$('soPerfiles').append(card);}
  }catch(e){if(turno===busqueda&&seleccion===s){$('soElegirTexto').textContent='';$('soError').textContent=mensajeError(e,'No se pudieron buscar perfiles.');}}}
 function llenarNuevo(s){$('soAceptar').reset();$('soAceptar').elements.nombres.value=s.nombre_menor;$('soDatosRevision').replaceChildren();
  for(const [nombre,titulo,valor,tipo,requerido] of [['fecha_nacimiento','Fecha de nacimiento',s.fecha_nacimiento,'date',true],['correo_personal','Correo personal',s.correo,'email',true],['telefono_personal','Teléfono personal (opcional)',s.telefono_personal,'tel',false],['nombre_tutor','Padre, madre o tutor',s.nombre_tutor,'text',true],['telefono_tutor','Teléfono del tutor',s.telefono,'tel',true],['mensaje','Mensaje',s.mensaje,'textarea',false]]){const campo=node('label',titulo),input=node(tipo==='textarea'?'textarea':'input');input.name=nombre;if(tipo!=='textarea')input.type=tipo;input.value=valor||'';input.required=requerido;if(tipo==='tel')input.maxLength=20;if(tipo==='date'){input.min='1900-01-01';input.max=new Date().toLocaleDateString('en-CA');}campo.append(input);$('soDatosRevision').append(campo);}}
 // Lo vacío se completa y lo distinto se elige; de inicio se conserva lo que ya tiene el perfil.
 function comparar(p){elegido=p;const pedida=deSolicitud(seleccion),correoFijo=p.correo_cuenta||(['Aprobada','Invitación enviada'].includes(p.cuenta)?p.datos.correo_personal:null);$('soComparar').replaceChildren();
- $('soLigarTexto').textContent=p.cuenta==='Cuenta vinculada'?'Ya tiene una cuenta: no se creará otra. Para entrar, puede usar «Olvidé mi contraseña» con el correo de su cuenta.':'Sus asistencias, cuotas y puntos no cambian.';
+ $('soLigarTexto').textContent=p.cuenta==='Cuenta vinculada'?'Ya tiene cuenta':'';
  for(const [campo,titulo] of CAMPOS){const actual=(campo==='correo_personal'&&correoFijo)||p.datos[campo]||'',nuevo=pedida[campo]||'';
  const oculto=valor=>{const i=node('input');i.type='hidden';i.name=campo;i.value=valor;return i;};
  if(actual&&nuevo&&comparable(campo,actual)!==comparable(campo,nuevo)&&!(campo==='correo_personal'&&correoFijo)){const grupo=node('fieldset');grupo.append(node('legend',titulo));
@@ -66,7 +67,7 @@ $('soAceptar').onsubmit=async e=>{e.preventDefault();if(ocupado||!seleccion||!au
  catch(err){$('soError').textContent=mensajeError(err);}finally{bloquear(false);}};
 $('soLigar').onsubmit=async e=>{e.preventDefault();if(ocupado||!seleccion||!elegido||!autorizado)return;const rev=revision,p=elegido,datos=Object.fromEntries(new FormData(e.target));$('soError').textContent='';bloquear(true);
  try{await ligarSolicitud({p_solicitud:seleccion.id,p_usuario:p.id_usuario,p_datos:{...datos,anterior:p.datos}});if(rev!==revision)return;ligado={id:p.id_usuario,cuenta:p.cuenta};bloquear(false);void cargar();
- if(p.cuenta==='Cuenta vinculada')irAlPerfil();else{$('soInvitarTexto').textContent='La solicitud quedó en el perfil de '+p.nombre+'. Envía la invitación a '+datos.correo_personal+' para que cree su contraseña. Quien la reciba entrará a este perfil.';paso('soInvitar','Crear su cuenta');}}
+ if(p.cuenta==='Cuenta vinculada')irAlPerfil();else{$('soInvitarTexto').textContent=p.nombre+' · '+datos.correo_personal;paso('soInvitar','Crear su cuenta');}}
  catch(err){if(rev!==revision)return;bloquear(false);if(err?.code==='40001'){await cargar();if(rev!==revision)return;paso('soElegir','Revisar solicitud');void buscarPerfiles().then(()=>{if(rev===revision)$('soError').textContent=mensajeError(err);});}else $('soError').textContent=mensajeError(err);}
  finally{if(rev===revision)bloquear(false);else ocupado=false;}};
 $('soVerPerfil').onclick=()=>{if(!ocupado&&ligado)irAlPerfil();};
@@ -75,10 +76,11 @@ $('soEnviarInvitacion').onclick=async()=>{if(ocupado||!ligado||!autorizado)retur
  catch(err){if(rev===revision)$('soError').textContent=mensajeError(err,'No se pudo enviar la invitación. Inténtalo de nuevo o hazlo desde su perfil.');}finally{bloquear(false);}};
 // Tras ligar, cerrar con Escape equivale a «Ahora no».
 $('soDialogo').onclose=()=>{busqueda++;if(ligado)ligado=null;};
-async function cargarDirectiva(){if(!autorizado)return;const rev=revision;try{const lista=await directivaEditable();if(rev!==revision)return;$('soDirectiva').replaceChildren();if(!lista.length)$('soDirectiva').append(vacio('personas','Aún no hay directivos con cuenta','Invítalos desde su perfil.',{texto:'Ver integrantes',href:'#consultar'}));
+async function cargarDirectiva(){if(!autorizado)return;const rev=revision;try{const [lista,todos]=await Promise.all([directivaEditable(),obtenerUsuarios(true).catch(()=>[])]);if(rev!==revision)return;const publicos=new Set(lista.map(d=>d.id_usuario)),faltan=todos.filter(u=>u.rol==='directiva'&&u.es_activo&&!publicos.has(u.id_usuario));$('soDirectiva').replaceChildren();if(!lista.length&&!faltan.length)$('soDirectiva').append(vacio('personas','Aún no hay directivos','',{texto:'Ver integrantes',href:'#consultar'}));
  for(const d of lista){const form=node('form'),card=node('article'),cabecera=node('header');cabecera.className='so-fila';const perfil=node('a','Editar perfil');perfil.href='#editar/'+d.id_usuario;cabecera.append(node('h3',d.nombre),perfil);card.append(cabecera);const campos=node('div');campos.className='so-datos';
  for(const [nombre,texto,valor,tipo] of [['cargo','Cargo',d.cargo,'text'],['telefono','Teléfono de contacto',d.telefono,'tel']]){const label=node('label',texto),input=node('input');input.name=nombre;input.type=tipo;input.value=valor;input.maxLength=nombre==='cargo'?80:20;if(nombre==='cargo')input.required=true;label.append(input);campos.append(label);}
  const estado=node('p');estado.setAttribute('role','status');const acciones=node('div');acciones.className='so-acciones';const save=node('button','Guardar contacto');save.className='boton-principal';acciones.append(save,estado);card.append(campos,acciones);form.append(card);$('soDirectiva').append(form);
  form.onsubmit=async e=>{e.preventDefault();if(ocupado||!autorizado)return;ocupado=true;save.disabled=true;try{await publicarDirectivo({p_usuario:d.id_usuario,p_cargo:form.elements.cargo.value.trim(),p_telefono:form.elements.telefono.value.trim()});estado.textContent='Contacto guardado.';}catch(err){estado.textContent=mensajeError(err);}finally{ocupado=false;save.disabled=false;}};
  }
+ for(const u of faltan){const card=node('article'),fila=node('div'),quien=node('h3',`${u.nombres} ${u.apellido}`),marca=node('span','Sin cuenta'),invitar=node('a','Invitar');fila.className='so-fila';marca.className='so-insignia';invitar.className='boton-volver';invitar.href='#perfil/'+u.id_usuario;invitar.setAttribute('aria-label',`Invitar a ${u.nombres} ${u.apellido}`);fila.append(quien,marca,invitar);card.append(fila);$('soDirectiva').append(card);}
  }catch(e){if(rev===revision)$('soDirectiva').textContent=mensajeError(e);}}

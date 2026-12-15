@@ -60,7 +60,7 @@ export async function cargarEspecialidades(idUsuario, sigueVigente) {
 
     pintarEspecialidades(especialidades);
 
-    estado.replaceChildren(...(especialidades.length ? [] : [vacio('estrella', 'Aún no hay especialidades', 'Aparecerán conforme las vaya completando.')]));
+    estado.replaceChildren(...(especialidades.length ? [] : [vacio('estrella', 'Aún no hay especialidades')]));
 
     estado.hidden = especialidades.length > 0;
   } catch (error) {

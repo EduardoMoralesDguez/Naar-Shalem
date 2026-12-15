@@ -54,7 +54,6 @@
 
       <form id="formRecuperar" hidden>
         <div id="recuperarCampos">
-          <p>Escribe tu correo y te enviaremos un enlace para crear otra.</p>
           <label for="recuperarCorreo">Correo electrónico</label>
           <input id="recuperarCorreo" type="email" autocomplete="username" required>
           <button id="botonRecuperar" class="boton-principal" type="submit">Enviar enlace</button>
@@ -63,7 +62,7 @@
       </form>
 
       <a id="recuperarVolver" href="#login" class="enlace" hidden>Volver a iniciar sesión</a>
-      <p id="loginAyuda" class="login-ayuda">¿Aún no tienes cuenta? Pídela a la Directiva.</p>
+      <a id="loginAyuda" href="#publica-contacto" class="enlace">Solicitar cuenta</a>
       <a href="#publica-inicio" class="enlace">Volver al sitio del club</a>
     </div>
   </section>
@@ -120,7 +119,7 @@
           <div><h1>Hola, <span id="saludoNombre"></span></h1><p id="inicioFecha" class="fecha"></p></div>
           <a id="inicioNueva" href="#calendario/nueva" class="boton-principal" hidden>Nueva actividad</a>
         </header>
-        <section id="inicioCiclo" class="inicio-ciclo" role="status" hidden><div><h2 id="inicioCicloTitulo"></h2><p id="inicioCicloTexto"></p></div><a id="inicioCicloEnlace" href="#periodos" class="boton-principal"></a></section>
+        <section id="inicioCiclo" class="inicio-ciclo" role="status" hidden><div><h2 id="inicioCicloTitulo"></h2></div><a id="inicioCicloEnlace" href="#periodos" class="boton-principal"></a></section>
         <div id="inicioAvisos" class="inicio-avisos" role="status"></div>
         <section class="inicio-indicadores" aria-label="Resumen del club">
           <a href="#consultar"><span>Integrantes</span><strong id="inicioIntegrantes"></strong></a>

@@ -356,7 +356,7 @@ assert.equal(await evaluate("document.getElementById('reAnuncio').open"),false);
 await send('Emulation.setDeviceMetricsOverride',{width:1440,height:1000,deviceScaleFactor:1,mobile:false});await shot('inicio-tarjeta-resultados');
 await evaluate("document.getElementById('resultadosCampana').click()");await waitFor("document.getElementById('reNoLeidas').hidden");await shot('notificaciones-resultados');
 await evaluate("document.getElementById('reNotificaciones').close();fixture.notis[0].vigente=false;fixture.notis[0].ganadores=null;window.dispatchEvent(new Event('resultados-publicados'))");await waitFor("document.querySelector('#inicioPublicacion .re-acceso h2').textContent==='Clasificación'");
-assert.equal(await evaluate("document.getElementById('reLista').textContent.includes('terminó')"),true);
+assert.equal(await evaluate("document.getElementById('reLista').textContent.includes('Publicación terminada')"),true);
 await evaluate("location.hash='administracion/ciclos'");await waitFor("!document.getElementById('cpCortes').hidden&&!document.getElementById('cpCampos').disabled");
 assert.equal(await evaluate("document.querySelector('#vistaCompetencia h1').textContent"),'Periodos');
 await evaluate("document.getElementById('peNuevoCiclo').click();document.getElementById('peCopiar').click();document.getElementById('peCicloForm').requestSubmit()");await waitFor("!!fixture.cicloCreado&&!document.getElementById('peCicloDialogo').open");assert.equal(await evaluate("fixture.cicloCreado.datos.integrantes.length"),2);assert.equal(await evaluate("fixture.cicloCreado.datos.anio"),2027);
@@ -391,7 +391,7 @@ await evaluate("document.getElementById('peNuevoCiclo').click()");
 await evaluate("fixture.cicloCreado=null;document.getElementById('peCicloForm').requestSubmit()");await waitFor("!!fixture.cicloCreado");
 assert.equal(await evaluate("fixture.cicloCreado.datos.meses"),true);assert.equal(await evaluate("fixture.cicloCreado.datos.anio>=2026"),true);
 // Ciclo vencido: Calendario espera, Competencia permite terminar las capturas.
-await evaluate("fixture.sinCiclo=false;fixture.ciclo={situacion:'vencido',finalizado:false,id_ciclo:'ciclo',anio:2026,anio_actual:2027,hoy:'2027-01-02',periodos:[]};location.hash='inicio'");await waitFor("document.getElementById('inicioCicloTitulo').textContent==='Falta abrir el ciclo 2027'");
+await evaluate("fixture.sinCiclo=false;fixture.ciclo={situacion:'vencido',finalizado:false,id_ciclo:'ciclo',anio:2026,anio_actual:2027,hoy:'2027-01-02',periodos:[]};location.hash='inicio'");await waitFor("document.getElementById('inicioCicloTitulo').textContent==='Falta cerrar el ciclo 2026'");
 // Un destino elegido mientras se consulta el ciclo gana al desvío.
 await evaluate("{const ciclo=fixture.ciclo;Object.defineProperty(fixture,'ciclo',{configurable:true,get(){Object.defineProperty(fixture,'ciclo',{configurable:true,writable:true,value:ciclo});location.hash='consultar';return ciclo;}});location.hash='calendario'}");await waitFor("location.hash==='#consultar'&&!document.getElementById('directorio').hidden");
 await evaluate("location.hash='calendario'");await waitFor("location.hash==='#periodos'");

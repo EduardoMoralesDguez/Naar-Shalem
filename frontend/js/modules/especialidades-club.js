@@ -56,7 +56,7 @@ export async function abrirEspecialidades(p,id=null){if(!id)filtros={...SIN_FILT
 const contexto=()=>({admin:admin(),ventana,catalogo,hoy,listo,recargar:()=>cargar(true),avisar:texto=>{aviso.textContent=texto;},vigente:()=>{const rev=revision;return ()=>rev===revision;}});
 
 function pintarCatalogo(){
- if(!catalogo.length){cuerpo.replaceChildren(vacio('estrella','Aún no hay especialidades',admin()?'Agrega las que imparte el club.':'La Directiva las agregará.',admin()?{texto:'Agregar especialidad',alPulsar:()=>editar()}:null));return;}
+ if(!catalogo.length){cuerpo.replaceChildren(vacio('estrella','Aún no hay especialidades','',admin()?{texto:'Agregar especialidad',alPulsar:()=>editar()}:null));return;}
  const barra=conClase('div','','barra-seccion filtros');
  const lb=campo('texto','Buscar',{tipo:'search',valor:filtros.texto,placeholder:'Nombre de la especialidad'});lb.className='crece';
  const categorias=[...new Set(catalogo.map(e=>e.categoria).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'es'));
@@ -67,7 +67,7 @@ function pintarCatalogo(){
   const t=filtros.texto.trim().toLocaleLowerCase('es');
   const visibles=catalogo.filter(e=>e.nombre.toLocaleLowerCase('es').includes(t)&&(!filtros.categoria||e.categoria===filtros.categoria)&&(filtros.mostrar==='mias'?e.mia:filtros.mostrar==='inactivas'?!e.es_activa:e.es_activa||e.mia));
   lista.replaceChildren(...visibles.map(tarjeta));
-  if(!visibles.length){const li=conClase('li','','es-vacio');li.append(filtros.mostrar==='mias'&&!t&&!filtros.categoria?vacio('estrella','Aún no tienes especialidades','Aparecerán aquí cuando las completes.'):vacio('buscar','Sin resultados','Prueba con otro nombre o filtro.'));lista.append(li);}
+  if(!visibles.length){const li=conClase('li','','es-vacio');li.append(filtros.mostrar==='mias'&&!t&&!filtros.categoria?vacio('estrella','Aún no tienes especialidades'):vacio('buscar','Sin resultados','Prueba con otro nombre o filtro.'));lista.append(li);}
  };
  barra.oninput=e=>{filtros[e.target.name]=e.target.value;pintar();};
  pintar();cuerpo.replaceChildren(barra,lista);
@@ -123,7 +123,7 @@ async function listo(texto){const propio=perfil;if(await cargar(true)&&perfil===
 function editar(e=null){
  const id=e?.id||nuevoId(),categoria=campo('categoria','Categoría (opcional)',{valor:e?.categoria,maxlength:60,list:'esCategorias'}),lista=node('datalist');lista.id='esCategorias';
  lista.append(...[...new Set([...CATEGORIAS,...catalogo.map(x=>x.categoria).filter(Boolean)])].map(c=>new Option(c,c)));categoria.append(lista);
- const imagen=campo('imagen','Imagen (opcional)',{valor:e?.url_imagen,maxlength:200,placeholder:'nudos.png'});imagen.append(conClase('small','Nombre del archivo guardado en img/especialidades. Sin imagen se muestra una estrella.','texto-suave'));
+ const imagen=campo('imagen','Archivo de la imagen (opcional)',{valor:e?.url_imagen,maxlength:200,placeholder:'nudos.png'});
  ventana.abrir({titulo:e?'Editar especialidad':'Nueva especialidad',campos:[campo('nombre','Nombre',{valor:e?.nombre,required:true,minlength:2,maxlength:100}),categoria,imagen],alConflicto:()=>cargar(true),
   guardar:async form=>{
    const f=form.elements,texto=f.imagen.value.trim();

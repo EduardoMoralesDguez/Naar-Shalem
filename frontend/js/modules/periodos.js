@@ -18,7 +18,7 @@ export const contenidoPeriodos=`<section id="cpCortes" hidden>
  </div>
  <dialog id="peCrear" aria-labelledby="peCrearTitulo"><form id="cpCortar"><div class="pe-dialogo-cabecera"><h2 id="peCrearTitulo">Nuevo periodo</h2><button type="button" class="boton-icono" data-pe-cerrar aria-label="Cerrar">✕</button></div><div class="pe-formulario"><label>Nombre<input id="cpCorteNombre" maxlength="100" required autocomplete="off"></label><label>Empieza<input id="cpCorteDesde" type="date" required></label><label>Termina<input id="cpCorteHasta" type="date" required></label></div><p id="peCrearError" role="alert"></p><div class="pe-acciones"><button type="button" class="boton-volver" data-pe-cerrar>Cancelar</button><button id="peCrearGuardar" class="boton-principal">Crear periodo</button></div></form></dialog>
  <dialog id="pePrevia" aria-labelledby="pePreviaTitulo"><div class="pe-dialogo-cabecera"><h2 id="pePreviaTitulo">Vista previa</h2><button type="button" class="boton-icono" data-pe-cerrar aria-label="Cerrar">✕</button></div><div id="pePreviaContenido"></div><p id="pePreviaError" role="alert"></p><div class="pe-acciones"><button class="boton-volver" type="button" data-pe-cerrar>Volver</button><button id="peConfirmar" class="boton-principal" type="button" hidden>Confirmar y publicar</button></div></dialog>
- <dialog id="peCicloDialogo" aria-labelledby="peCicloTitulo"><form id="peCicloForm"><div class="pe-dialogo-cabecera"><h2 id="peCicloTitulo">Nuevo ciclo</h2><button type="button" class="boton-icono" data-pe-cerrar aria-label="Cerrar">✕</button></div><div class="pe-formulario"><label>Año<input id="peAnio" type="number" required></label></div><label class="pe-meses"><input id="peMeses" type="checkbox" checked> <span>Crear un periodo por cada mes<small>Después puedes cambiarlos o eliminarlos.</small></span></label><h3>¿Quiénes participan?</h3><div class="pe-acciones"><button id="peCopiar" type="button" class="boton-volver">Los del ciclo anterior</button><button id="peLimpiar" type="button" class="boton-volver">Quitar todos</button></div><div id="peSeleccion"></div><p id="peCicloError" role="alert"></p><div class="pe-acciones"><button type="button" class="boton-volver" data-pe-cerrar>Cancelar</button><button class="boton-principal">Crear ciclo</button></div></form></dialog>
+ <dialog id="peCicloDialogo" aria-labelledby="peCicloTitulo"><form id="peCicloForm"><div class="pe-dialogo-cabecera"><h2 id="peCicloTitulo">Nuevo ciclo</h2><button type="button" class="boton-icono" data-pe-cerrar aria-label="Cerrar">✕</button></div><div class="pe-formulario"><label>Año<input id="peAnio" type="number" required></label></div><label class="pe-meses"><input id="peMeses" type="checkbox" checked> <span>Crear un periodo por cada mes</span></label><h3>¿Quiénes participan?</h3><div class="pe-acciones"><button id="peCopiar" type="button" class="boton-volver">Los del ciclo anterior</button><button id="peLimpiar" type="button" class="boton-volver">Quitar todos</button></div><div id="peSeleccion"></div><p id="peCicloError" role="alert"></p><div class="pe-acciones"><button type="button" class="boton-volver" data-pe-cerrar>Cancelar</button><button class="boton-principal">Crear ciclo</button></div></form></dialog>
  </section>`;
 export function crearGestionPeriodos({obtenerPanel,cambiarCiclo,mutar,boton,tabla}){
  const $=id=>document.getElementById(id);
@@ -65,8 +65,8 @@ export function crearGestionPeriodos({obtenerPanel,cambiarCiclo,mutar,boton,tabl
   $('peEstadoAnual').closest('section').hidden=!panel.id_ciclo;
   const destino=$('cpCortesLista');destino.replaceChildren();
   $('peNuevo').closest('.barra-seccion').hidden=!panel.id_ciclo;
-  if(!panel.id_ciclo){destino.append(vacio('calendario','Aún no hay un ciclo','Se abre uno cada año y sus meses se crean al mismo tiempo.',{texto:'Crear ciclo',alPulsar:()=>$('peNuevoCiclo').click()}));$('peNuevoCiclo').hidden=true;if(!ofrecido){ofrecido=true;abrirCiclo();}return;}
-  if(!periodos.length)destino.append(vacio('calendario','Aún no hay periodos',$('peNuevo').hidden?'':'Crea uno para registrar los puntos de las unidades.',$('peNuevo').hidden?null:{texto:'Crear periodo',alPulsar:()=>abrirPeriodo()}));
+  if(!panel.id_ciclo){destino.append(vacio('calendario','Aún no hay un ciclo','',{texto:'Crear ciclo',alPulsar:()=>$('peNuevoCiclo').click()}));$('peNuevoCiclo').hidden=true;if(!ofrecido){ofrecido=true;abrirCiclo();}return;}
+  if(!periodos.length)destino.append(vacio('calendario','Aún no hay periodos','',$('peNuevo').hidden?null:{texto:'Crear periodo',alPulsar:()=>abrirPeriodo()}));
   for(const p of periodos){
    const card=node('article');card.className='pe-periodo';card.dataset.periodo=p.id;
    const estado=p.corte?'Cerrado':p.desde>panel.hoy?'Próximo':'Abierto';
@@ -82,7 +82,7 @@ export function crearGestionPeriodos({obtenerPanel,cambiarCiclo,mutar,boton,tabl
    card.append(acciones);destino.append(card);
   }
   const abiertos=periodos.filter(p=>!p.corte).length;
-  $('peEstadoAnual').textContent=!panel.vigente?'Este ciclo ya terminó.':panel.ciclo_finalizado?'El resultado del año está publicado.':abiertos?`${abiertos===1?'Queda 1 periodo':`Quedan ${abiertos} periodos`} por cerrar.`:'Ya puedes revisar y publicar el resultado del año.';
+  $('peEstadoAnual').textContent=!panel.vigente?'Este ciclo ya terminó.':panel.ciclo_finalizado?'El resultado del año está publicado.':abiertos?`${abiertos===1?'Queda 1 periodo':`Quedan ${abiertos} periodos`} por cerrar.`:'Listo para finalizar.';
   $('cpFinalizarCiclo').textContent=panel.ciclo_finalizado?'Reabrir ciclo':'Finalizar ciclo';
   $('cpFinalizarCiclo').onclick=async()=>{if(panel.ciclo_finalizado){if(confirm('¿Reabrir el ciclo? El resultado del año dejará de mostrarse.'))await mutar('reabrir_ciclo',{});}else await abrirPrevia(null,true);};
   const rev=revision;
@@ -122,7 +122,7 @@ export function crearGestionPeriodos({obtenerPanel,cambiarCiclo,mutar,boton,tabl
    $('pePreviaTitulo').textContent=confirmar?'Revisar antes de publicar':p.nombre;
    const destino=$('pePreviaContenido');destino.replaceChildren(node('h3',p.nombre),node('p',fecha(p.desde)+' — '+fecha(p.hasta)));
    if(p.anticipado){const nota=node('p',`El periodo terminará el ${fecha(p.hasta)} en lugar del ${fecha(p.hasta_prevista)}.`);nota.className='cp-aviso';destino.append(nota);}
-   if(p.pendientes.length){const aviso=node('div');aviso.className='cp-aviso';aviso.append(node('strong',`${p.pendientes.length===1?'1 reunión':`${p.pendientes.length} reuniones`} sin calificar o cerrar`));const lista=node('ul');for(const r of p.pendientes)lista.append(node('li',`${fecha(r.fecha)} · ${r.nombre}`));aviso.append(lista,node('p','Solo se publicarán los puntos guardados.'));destino.append(aviso);}
+   if(p.pendientes.length){const aviso=node('div');aviso.className='cp-aviso';aviso.append(node('strong',`${p.pendientes.length===1?'1 reunión':`${p.pendientes.length} reuniones`} sin calificar o cerrar`));const lista=node('ul');for(const r of p.pendientes)lista.append(node('li',`${fecha(r.fecha)} · ${r.nombre}`));aviso.append(lista);destino.append(aviso);}
    for(const [clave,titulo] of [['unidades','Unidades'],['individual','Conquistadores'],['consejeros','Consejeros']]){
     const filas=p.resultados[clave]||[];if(!filas.length)continue;
     destino.append(node('h3',titulo));
@@ -130,7 +130,7 @@ export function crearGestionPeriodos({obtenerPanel,cambiarCiclo,mutar,boton,tabl
     filas.forEach((f,i)=>{if(f.puntos!==anterior)lugar=i+1;anterior=f.puntos;const tr=node('tr');tr.append(node('td',lugar),node('td',f.nombre),node('td',f.puntos));body.append(tr);});destino.append(wrap);
    }
    if(!['unidades','individual','consejeros'].some(k=>p.resultados[k]?.length))destino.append(vacio('trofeo','Aún no hay puntos en este periodo'));
-   if(confirmar){destino.append(node('p',p.anual?'El resultado quedará publicado para todo el club.':'Los resultados se mostrarán a todo el club durante 3 días.'));if(p.bloqueo)$('pePreviaError').textContent=p.bloqueo;$('peConfirmar').hidden=!p.puede_cerrar;}
+   if(confirmar){$('peConfirmar').textContent=p.anual?'Publicar a todo el club':'Publicar 3 días a todo el club';if(p.bloqueo)$('pePreviaError').textContent=p.bloqueo;$('peConfirmar').hidden=!p.puede_cerrar;}
   }catch(e){if(rev===revision){$('pePreviaContenido').replaceChildren();$('pePreviaError').textContent=mensajeError(e);}}
  }
  $('peConfirmar').onclick=async()=>{if(!previa||ocupado)return;ocupado=true;try{if(await mutar(previa.anual?'finalizar_ciclo':'finalizar',{...(previa.anual?{}:{periodo:previa.periodo}),revision:previa.revision})){cerrar();window.dispatchEvent(new Event('resultados-publicados'));}else $('pePreviaError').textContent=$('cpMensaje').textContent;}finally{ocupado=false;}};

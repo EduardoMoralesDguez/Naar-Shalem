@@ -24,9 +24,9 @@ export function crearFicha(id,datos,admin,vigente){
   const abrir=node('button',completa(datos)?'Editar ficha':'Completar ficha');abrir.type='button';abrir.id='fichaEditar';abrir.className=completa(datos)?'boton-volver':'boton-principal';abrir.onclick=editar;caja.append(abrir);
  }
  function editar(){
-  const form=node('form');form.id='fichaForm';const aviso=node('p','Confirma cada dato con la familia. Elige «No hay» solo si te lo dijeron.');aviso.className='ficha-nota';form.append(aviso);
+  const form=node('form');form.id='fichaForm';
   for(const [campo,nombre] of DATOS){const grupo=node('div');grupo.className='ficha-campo';const etiqueta=node('label',nombre),opcion=node('select');opcion.name=campo+'_estado';
-   for(const [valor,texto] of [['','Sin registrar'],['no','No hay'],['si','Sí hay']]){const o=node('option',texto);o.value=valor;opcion.append(o);}
+   for(const [valor,texto] of [['','Sin registrar'],['no','No hay, confirmado con la familia'],['si','Sí hay']]){const o=node('option',texto);o.value=valor;opcion.append(o);}
    opcion.value=datos[campo]==null?'':datos[campo]?'si':'no';etiqueta.append(opcion);
    const cual=node('label','¿Cuáles?'),texto=node('textarea');texto.name=campo;texto.rows=2;texto.maxLength=500;texto.value=datos[campo]||'';cual.append(texto);
    const mostrar=()=>{cual.hidden=opcion.value!=='si';texto.required=!cual.hidden;};opcion.onchange=()=>{mostrar();if(!cual.hidden)texto.focus();};mostrar();

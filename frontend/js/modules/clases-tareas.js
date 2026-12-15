@@ -15,7 +15,7 @@ const enlaceSeguro=(url,texto)=>{const a=conClase('a',texto,'enlace');if(/^https
 // ctx: clase (datos del cuadernillo), ventana, hoy(), directo(tarea,texto), listo(texto), recargar().
 export function pintarTareas(tareas,ctx){
  const {dirijo}=ctx.clase;
- if(!tareas.length)return [vacio('lista','Aún no hay tareas',dirijo?'Deja la primera a tu clase.':'Aquí verás las que deje tu consejero.',dirijo&&ctx.clase.anio?{texto:'Nueva tarea',alPulsar:()=>editarTarea(ctx)}:null)];
+ if(!tareas.length)return [vacio('lista','Aún no hay tareas','',dirijo&&ctx.clase.anio?{texto:'Nueva tarea',alPulsar:()=>editarTarea(ctx)}:null)];
  // Primero lo que falta, de la entrega más cercana a la más lejana; después lo terminado.
  const faltan=t=>dirijo?t.alumnos.some(a=>a.estado!=='entregada'):t.mia.estado!=='entregada',partes=[];
  for(const [titulo,lista] of [['Por entregar',tareas.filter(faltan).reverse()],['Terminadas',tareas.filter(t=>!faltan(t))]]){
@@ -38,7 +38,6 @@ function miEntrega(t,ctx,caja){
  const m=t.mia;if(m.nota)caja.append(conClase('p','Falta: '+m.nota,'es-nota'));
  if(m.enlace){const p=node('p');p.append(enlaceSeguro(m.enlace,'Ver lo que enviaste'));caja.append(p);}
  if(m.estado==='entregada')return;
- if(m.estado==='enviada')caja.append(conClase('p','Tu consejero la revisará.','texto-suave'));
  const acciones=conClase('div','','acciones'),b=boton(m.estado==='enviada'?'Cambiar enlace':'Ya la hice',()=>enviar(t,ctx),m.estado==='enviada'?'boton-volver':'boton-principal');b.setAttribute('aria-label',`${b.textContent}: ${t.titulo}`);acciones.append(b);caja.append(acciones);
 }
 function entregas(t,ctx,caja){
@@ -60,14 +59,14 @@ function entregas(t,ctx,caja){
 }
 export function editarTarea(ctx,t=null){
  const id=t?.id||nuevoId(),c=ctx.clase,hoy=ctx.hoy(),requisitos=c.requisitos.map(r=>[r.id,r.texto.length>90?r.texto.slice(0,89)+'…':r.texto]);
- const requisito=campo('requisito','Requisito que cumple (opcional)',{valor:t?.id_requisito,opciones:[['','Ninguno'],...requisitos]});requisito.append(conClase('small','Al darla por entregada, ese requisito se marca en el cuadernillo.','texto-suave'));requisito.hidden=!requisitos.length;
+ const requisito=campo('requisito','Al entregarla, marcar este requisito (opcional)',{valor:t?.id_requisito,opciones:[['','Ninguno'],...requisitos]});requisito.hidden=!requisitos.length;
  ctx.ventana.abrir({titulo:t?'Editar tarea':'Nueva tarea para '+c.nombre,accion:t?'Guardar':'Dejar tarea',alConflicto:ctx.recargar,campos:[campo('titulo','Título',{valor:t?.titulo,required:true,minlength:2,maxlength:120}),campo('indicaciones','Indicaciones (opcional)',{tipo:'textarea',valor:t?.indicaciones,maxlength:1000,rows:4}),
   campo('entrega','Fecha de entrega',{tipo:'date',valor:t?.entrega,min:t&&t.entrega<hoy?t.entrega:hoy,required:true}),requisito,campo('enlace','Enlace de material (opcional)',{tipo:'url',valor:t?.enlace,maxlength:500,placeholder:'https://'})],
   guardar:async form=>{const f=form.elements;await servicio.guardarTarea(id,t?.version??null,{id_clase:c.id,titulo:f.titulo.value,indicaciones:f.indicaciones.value,entrega:f.entrega.value,id_requisito:f.requisito.value,enlace:f.enlace.value});void ctx.listo(t?'Tarea guardada.':'Tarea lista para la clase.');}});
 }
 function enviar(t,ctx){
- const enlace=campo('enlace','Enlace de tu trabajo (opcional)',{tipo:'url',valor:t.mia.enlace,maxlength:500,placeholder:'https://'});enlace.append(conClase('small','Si lo entregas en persona, déjalo vacío. Si es un archivo, compártelo para que tu consejero pueda abrirlo.','texto-suave'));
- ctx.ventana.abrir({titulo:t.titulo,accion:'Avisar a mi consejero',campos:[enlace],alConflicto:ctx.recargar,guardar:async form=>{await servicio.enviarTarea(t.id,form.elements.enlace.value);void ctx.listo('Listo. Tu consejero la revisará.');}});
+ const enlace=campo('enlace','Enlace de tu trabajo (opcional)',{tipo:'url',valor:t.mia.enlace,maxlength:500,placeholder:'https://'});
+ ctx.ventana.abrir({titulo:t.titulo,accion:'Avisar a mi consejero',campos:[enlace],alConflicto:ctx.recargar,guardar:async form=>{await servicio.enviarTarea(t.id,form.elements.enlace.value);void ctx.listo('Tarea enviada.');}});
 }
 function devolver(t,a,ctx){
  ctx.ventana.abrir({titulo:'Devolver a '+a.nombre,accion:'Devolver',campos:[campo('nota','Qué falta',{tipo:'textarea',required:true,minlength:3,maxlength:300,rows:3})],alConflicto:ctx.recargar,guardar:async form=>{await servicio.revisarTarea(t.id,[a.id_usuario],'devuelta',form.elements.nota.value);void ctx.listo('Tarea devuelta.');}});

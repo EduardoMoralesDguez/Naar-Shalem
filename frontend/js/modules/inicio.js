@@ -30,7 +30,6 @@ function pintarCiclo(estado, admin) {
   $('inicioCiclo').hidden = !aviso;
   if (!aviso) return;
   $('inicioCicloTitulo').textContent = aviso.titulo;
-  $('inicioCicloTexto').textContent = aviso.texto;
   $('inicioCicloEnlace').textContent = aviso.enlace || '';
   $('inicioCicloEnlace').href = `#${aviso.ruta || 'periodos'}`;
   $('inicioCicloEnlace').hidden = !aviso.enlace;
@@ -42,7 +41,7 @@ function pintarAgenda(lista, hoy, admin) {
   $('inicioProxima').textContent = !siguiente ? 'Sin programar' : `${siguiente.fecha <= hoy ? 'Hoy' : fecha(siguiente.fecha).toLocaleDateString('es-MX',{day:'numeric',month:'short'})}, ${(siguiente.hora || '').slice(0,5)}`;
   $('inicioProximaEnlace').href = siguiente ? `#calendario/${siguiente.fecha}` : '#calendario';
   if (!siguiente) {
-    $('inicioAgenda').replaceChildren(vacio('calendario', 'Aún no hay actividades', admin ? 'Programa la próxima reunión del club.' : 'Aquí verás las próximas reuniones del club.',
+    $('inicioAgenda').replaceChildren(vacio('calendario', 'Aún no hay actividades', '',
       admin && !$('inicioNueva').hidden ? { texto: 'Programar actividad', href: '#calendario/nueva' } : null));
     return;
   }
@@ -73,7 +72,7 @@ export async function cargarInicio(perfil, vigente, silencioso = false) {
   }
   if (!navigator.onLine) {
     for (const id of ['inicioIntegrantes','inicioAsistencia','inicioUnidades','inicioProxima']) if ($(id).textContent === '…') $(id).textContent = '—';
-    if (!silencioso) $('inicioAgenda').replaceChildren(vacio('sinconexion', 'Sin conexión', 'Las actividades aparecerán al recuperar el internet.'));
+    if (!silencioso) $('inicioAgenda').replaceChildren(vacio('sinconexion', 'Sin conexión'));
     return;
   }
   const hasta = `${Number(hoy.slice(0,4)) + 1}${hoy.slice(4)}`;

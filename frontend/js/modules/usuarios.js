@@ -215,7 +215,7 @@ function renderizar() {
 
   $('estadoDirectorio').replaceChildren(...(encontrados.length ? [] : [filas.length
     ? vacio('buscar', 'Sin resultados', 'Prueba con otro nombre o quita los filtros.')
-    : vacio('personas', 'Aún no hay integrantes', esAdmin ? 'Registra al primero del club.' : '', esAdmin ? { texto: 'Registrar integrante', href: '#registrar' } : null)]));
+    : vacio('personas', 'Aún no hay integrantes', '', esAdmin ? { texto: 'Registrar integrante', href: '#registrar' } : null)]));
 
   const cantidad =
     filtros.filter(id => $(id).value).length +

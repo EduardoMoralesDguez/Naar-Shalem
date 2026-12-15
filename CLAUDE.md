@@ -50,6 +50,7 @@ Una sola suite: `node tests/<nombre>.mjs`. Las pruebas usan bases efímeras y se
 - Formularios en ventana: `crearVentana()` de `lib/ventana.js`; para marcar varios integrantes, `lib/elegir-integrantes.js`.
 - Los módulos exponen `reiniciar…` y `puedeSalir…`; registrar ambos en `carga-modulos.js` y `app.js` (tres lugares de `puedeSalir`). Una vista nueva también requiere su ruta en la expresión regular de `renderRuta`.
 - La pausa del login (`lib/intentos.js`) es solo una ayuda en el dispositivo; el límite real lo aplica Supabase Auth. Las contraseñas usan `ponerOjito()` de `lib/ojito.js`.
+- Sin textos de ayuda: ni párrafos, ni notas bajo los campos que expliquen cómo funciona algo. Si hace falta explicar, cambiar la etiqueta, el botón o mostrar el dato. Sí se conservan errores, estados, confirmaciones antes de borrar o publicar y el aviso de privacidad.
 - Pantallas sin datos: `vacio()` de `lib/vacio.js`, con la acción que lo resuelve. Errores: `mensajeError()` de `lib/errores.js`; nunca mostrar `error.message` directo.
 - No hay botones «Actualizar»: `alVolver()` de `lib/recarga.js` recarga al recuperar la conexión o regresar a la app, sin interrumpir capturas ni diálogos. Cuotas y Competencia reintentan lo pendiente cada 30 s.
 - Los avisos enlazan a donde se resuelven: `#periodos/ciclo`, `#periodos/AAAA-MM-DD`, `#calendario/AAAA-MM-DD`, `#consultar/sin-ficha`, `#especialidades/cursos`, `#clases/<id>/tareas`, `#clases/<id>/alumnos`, `#administracion/asignaciones/(sin-unidad|sin-inscripcion|<id>)`.

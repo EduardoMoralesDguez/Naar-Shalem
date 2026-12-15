@@ -112,8 +112,8 @@ export async function abrirEditor(id, callback) {
       });
 
       campo(clave).value = registro[clave] || '';
-      campo(clave).disabled = !usuario?.id_ciclo;
-      campo(clave).closest('label').hidden = !usuario?.id_ciclo;
+      campo(clave).disabled = !usuario?.id_ciclo || registro.rol === 'directiva';
+      campo(clave).closest('label').hidden = campo(clave).disabled;
     }
 
     const [foto] = await firmarFotos([registro]);

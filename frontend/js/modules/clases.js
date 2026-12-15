@@ -51,7 +51,7 @@ export async function abrirClases(p,id=null,cual=''){perfil=p;clase=id;pestana=c
 async function listo(texto){const propio=perfil;if(await cargar(true)&&perfil===propio)aviso.textContent=texto;}
 
 function pintarLista(){
- if(!clases.length){cuerpo.replaceChildren(vacio('clase',admin()?'Aún no hay clases':'Aún no tienes clase',admin()?'Créalas en Organización.':'La Directiva te asignará una.',admin()?{texto:'Ir a Organización',href:'#organizacion'}:null));return;}
+ if(!clases.length){cuerpo.replaceChildren(vacio('clase',admin()?'Aún no hay clases':'Aún no tienes clase','',admin()?{texto:'Ir a Organización',href:'#organizacion'}:null));return;}
  const ul=conClase('ul','','es-grid');ul.id='claLista';
  ul.append(...clases.map(c=>{const li=node('li'),a=conClase('a','','es-tarjeta'),t=conClase('span','','es-texto');a.href='#clases/'+c.id;
   t.append(node('strong',c.nombre),node('small',[c.requisitos?cuantos(c.requisitos,'requisito','requisitos'):'Sin requisitos',c.alumnos!==null&&cuantos(c.alumnos,'alumno','alumnos')].filter(Boolean).join(' · ')));a.append(distintivo(c.color),t);li.append(a);return li;}));
@@ -76,9 +76,9 @@ function pintarClase(){
 }
 const contexto=()=>({clase:datos,cierre,admin:admin(),ventana,hoy,abiertas,directo,listo,recargar:()=>cargar(true)});
 function vistaRequisitos(){
- if(!datos.requisitos.length)return [vacio('clase','Aún no hay requisitos',datos.dirijo?'Puedes pegar la lista completa, uno por línea.':'Tu consejero los agregará.',datos.dirijo?{texto:'Agregar requisitos',alPulsar:agregar}:null)];
+ if(!datos.requisitos.length)return [vacio('clase','Aún no hay requisitos','',datos.dirijo?{texto:'Agregar requisitos',alPulsar:agregar}:null)];
  const partes=[];
- if(datos.dirijo){const barra=conClase('div','','barra-seccion'),b=boton(organizando?'Terminar':'Editar cuadernillo',()=>{organizando=!organizando;pintarClase();});b.id='claOrganizar';barra.append(conClase('p',organizando?'Cambia el texto, el orden o quita requisitos.':datos.alumnos.length?'Pulsa «Marcar» para elegir quiénes cumplieron.':'Aún no hay alumnos en esta clase.','texto-suave'),b);partes.push(barra);}
+ if(datos.dirijo){const barra=conClase('div','','barra-seccion cla-barra'),b=boton(organizando?'Terminar':'Editar cuadernillo',()=>{organizando=!organizando;pintarClase();});b.id='claOrganizar';barra.append(b);partes.push(barra);}
  for(const [nombre,lista] of secciones()){const s=conClase('section','','org-panel es-grupo'),ol=conClase('ul','','cla-requisitos');s.append(node('h3',nombre),ol);ol.append(...lista.map((r,i)=>requisito(r,i,lista)));partes.push(s);}
  return partes;
 }
@@ -93,7 +93,7 @@ function requisito(r,i,lista){
  li.append(acciones);return li;
 }
 function vistaAlumnos(){
- if(!datos.alumnos.length)return [vacio('personas','Aún no hay alumnos en esta clase',datos.anio?admin()?'Asígnales la clase desde Administración.':'La Directiva los asigna.':'Primero se abre el ciclo del año.',admin()?{texto:datos.anio?'Ir a Asignaciones':'Abrir ciclo',href:datos.anio?'#administracion/asignaciones':'#periodos/ciclo'}:null)];
+ if(!datos.alumnos.length)return [vacio('personas','Aún no hay alumnos en esta clase','',admin()?{texto:datos.anio?'Ir a Asignaciones':'Abrir ciclo',href:datos.anio?'#administracion/asignaciones':'#periodos/ciclo'}:null)];
  const s=conClase('section','','org-panel'),ul=conClase('ul','','cla-alumnos');ul.id='claAlumnos';s.append(ul);
  ul.append(...datos.alumnos.map(u=>{const li=node('li'),t=conClase('div','','es-texto'),a=node('a',u.nombre),b=boton('Marcar',()=>marcarAlumno(u));a.href='#perfil/'+u.id_usuario;b.setAttribute('aria-label','Marcar avance de '+u.nombre);b.disabled=!datos.requisitos.length;
   t.append(a,node('small',u.unidad||'Sin unidad'));const e=estadoCierre(u,contexto());if(e)t.append(e);li.append(t,crearAvance(numero(u),datos.requisitos.length),b);
@@ -114,7 +114,7 @@ function campoSeccion(valor=''){const c=campo('seccion','Sección',{valor,requir
 const limpio=l=>l.replace(/^\s*(?:\d{1,3}\s*[.)-]+|[-–•*])\s+/,'').trim();
 function agregar(){
  const ids=new Map(),id=clave=>{if(!ids.has(clave))ids.set(clave,nuevoId());return ids.get(clave);},actual=datos.id;
- const lista=campo('requisitos','Requisitos, uno por línea',{tipo:'textarea',required:true,rows:8});lista.append(conClase('small','Puedes pegar la lista completa de la sección. Los números del inicio se quitan solos.','texto-suave'));
+ const lista=campo('requisitos','Requisitos, uno por línea',{tipo:'textarea',required:true,rows:8});
  ventana.abrir({titulo:'Agregar requisitos',accion:'Agregar',campos:[campoSeccion(),lista],guardar:async form=>{
   const lineas=form.elements.requisitos.value.split('\n').map(limpio).filter(Boolean);
   if(!lineas.length)throw new Error('Escribe al menos un requisito.');if(lineas.length>100)throw new Error('Agrega hasta 100 requisitos a la vez.');
