@@ -496,7 +496,7 @@ dialog form .elegir-fila { min-height:56px; padding:8px 14px; border-bottom:1px 
 .so-contactos { margin-top:24px; }
 .so-contactos summary { min-height:32px; font-weight:600; cursor:pointer; }
 .so-contactos[open] summary { margin-bottom:14px; }
-.orden-lista { display:grid; gap:8px; max-width:720px; margin:0; padding:0; list-style:none; }
+.orden-lista { display:grid; gap:8px; margin:0; padding:0; list-style:none; }
 .orden-fila { position:relative; display:flex; align-items:center; gap:6px; min-height:60px; padding:8px 6px 8px 12px; border:1px solid var(--linea); border-radius:var(--radio-campo); background:#fff; cursor:grab; user-select:none; }
 .orden-fila:hover { border-color:var(--azul); }
 .orden-lugar { flex:none; margin-right:8px; display:grid; place-items:center; width:32px; height:32px; border-radius:50%; background:var(--azul); color:#fff; font-weight:700; font-size:.92rem; }
@@ -509,6 +509,9 @@ dialog form .elegir-fila { min-height:56px; padding:8px 14px; border-bottom:1px 
 .orden-agarre { cursor:grab; touch-action:none; }
 .orden-editar { color:var(--azul); background:var(--azul-suave); }
 .orden-editar svg { width:21px; height:21px; }
+.orden-perfil { justify-self:start; }
+.orden-perfil .icono { display:flex; }
+.orden-perfil svg { width:20px; height:20px; }
 .orden-agarre:hover,.orden-editar:hover { color:var(--azul); background:var(--fondo); }
 .orden-agarre svg { width:24px; height:24px; }
 .orden-tomada,.orden-tomada .orden-agarre { cursor:grabbing; }

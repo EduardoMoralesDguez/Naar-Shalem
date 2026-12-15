@@ -4,6 +4,7 @@ import {obtenerUsuarios} from '../services/catalogo.js';
 import {decidirCuenta,invitarCuenta} from '../services/personales.js';
 import {crearNodo as node} from '../lib/dom.js';
 import {vacio} from '../lib/vacio.js';
+import {icono} from '../lib/iconos.js';
 import {mensajeError,esConflicto} from '../lib/errores.js';
 import {crearListaOrden} from '../lib/lista-orden.js';
 import {crearVentana,campo} from '../lib/ventana.js';
@@ -83,7 +84,7 @@ const LAPIZ='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-w
 const contacto=crearVentana(vista,'soContacto');
 const resumen=d=>[d.cargo,d.telefono?telefonoLegible(d.telefono):d.telefono_perfil?'Teléfono sin publicar':'Sin teléfono'].join(' · ');
 function editarContacto(d,fila){
- const perfil=node('a','Editar perfil');perfil.href='#editar/'+d.id_usuario;
+ const perfil=node('a');perfil.className='boton-volver orden-perfil';perfil.append(icono('persona'),'Editar perfil');perfil.href='#editar/'+d.id_usuario;
  // El teléfono del perfil es privado: se propone aquí y solo se publica al guardar.
  contacto.abrir({titulo:d.nombre,accion:d.telefono_perfil?'Publicar':'Guardar',campos:[campo('cargo','Cargo',{valor:d.cargo,required:true,minlength:2,maxlength:80}),campo('telefono','Teléfono en la página (opcional)',{tipo:'tel',valor:d.telefono||d.telefono_perfil}),perfil],
   guardar:async form=>{const cargo=form.elements.cargo.value.trim(),telefono=form.elements.telefono.value.trim();await publicarDirectivo({p_usuario:d.id_usuario,p_cargo:cargo,p_telefono:telefono});Object.assign(d,{cargo,telefono,telefono_perfil:null});fila().textContent=resumen(d);}});}
