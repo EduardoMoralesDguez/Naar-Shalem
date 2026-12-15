@@ -4,6 +4,7 @@ import {consultarTodasLasFilas} from '../lib/consultas.js';
 const rpc=crearRpc();
 export const directivaPublicada=async()=>resolverFotos(await rpc('directiva_publicada'));
 export const directivaEditable=async()=>resolverFotos(await rpc('admin_directiva_publica'));
+export const ordenarDirectiva=ids=>rpc('admin_ordenar_directiva',{p_ids:ids});
 export const publicarDirectivo=d=>rpc('admin_contacto_directiva',d);
 export const resolverSolicitud=d=>rpc('admin_resolver_solicitud',d);
 export async function enviarSolicitud(datos){const {error}=await obtenerSupabase().from('solicitudes_ingreso').insert(datos);if(error)throw error;}

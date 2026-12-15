@@ -94,6 +94,7 @@ export async function enviarSolicitud(d){if(f.limiteSolicitud){f.limiteSolicitud
 export async function listarSolicitudes(e){return f.solicitudes.filter(s=>!e||s.estado===e)}
 export async function resolverSolicitud(d){const s=f.solicitudes.find(s=>s.id===d.p_solicitud);s.estado=d.p_accion==='Aceptar'?'Aceptada':'Rechazada';s.id_usuario=d.p_accion==='Aceptar'?'d0000000-0000-4000-8000-000000000099':null;return s.id_usuario}
 export async function directivaEditable(){return [{id_usuario:f.users[0].id_usuario,nombre:'Ezequiel Morales',cargo:'Director',telefono:'',visible:false}]}
+export async function ordenarDirectiva(){}
 export async function publicarDirectivo(d){f.publicos=[{nombre:'Ezequiel Morales',cargo:d.p_cargo,telefono:d.p_telefono,visible:true}]}
 export async function subirFotoPublica(){return 'foto.webp'}
 `;

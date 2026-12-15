@@ -44,7 +44,8 @@ El aviso describe el tratamiento implementado: solicitud y contacto, consulta ex
 - Usuario autenticado: puede enviar solicitudes; solo Directiva puede leerlas.
 - No se concede UPDATE directo: admin_resolver_solicitud valida rol y acción, bloquea la fila y crea el perfil.
 - directiva_publicada: lectura pública de perfiles activos de Directiva con cuenta vinculada.
-- admin_directiva_publica y admin_contacto_directiva: exclusivas para Directiva.
+- admin_directiva_publica, admin_contacto_directiva y admin_ordenar_directiva (050): exclusivas para Directiva.
+- Orden (050): en Administración → Solicitudes → «Directiva en la página del club» se arrastra a cada persona y se guarda solo, en privado.directiva_publica.orden. Un directivo nuevo queda al final.
 - El honeypot se valida tanto en navegador como con CHECK/RLS. Es una protección básica, no un captcha ni un límite de peticiones.
 
 ## Imágenes

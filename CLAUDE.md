@@ -16,7 +16,7 @@ Portal y página pública del Club de Conquistadores Naar-Shalem. Maneja datos p
 | `frontend/js/services/` | RPC, consultas, fotos y colas offline |
 | `frontend/js/lib/` | Cliente Supabase único, `crearRpc`, DOM, IndexedDB (`cuotas-local.js`) |
 | `frontend/css/` | `base.css` (colores, botones, campos, tablas), `portal.css` (pantallas), `publica.css`, `actualizacion.css`, `campos.css` (bandera, iconos y errores de los campos), `identidad.css` (colores del uniforme, encabezados con foto, botones, formularios y barra inferior del celular) |
-| `database/migrations/` | Migraciones 001–049, la fuente de verdad del SQL |
+| `database/migrations/` | Migraciones 001–050, la fuente de verdad del SQL |
 | `supabase/schema.sql` | Instalador **generado** para bases nuevas |
 | `database/admin/`, `database/maintenance/` | Scripts manuales; varios borran datos |
 
@@ -52,6 +52,7 @@ Una sola suite: `node tests/<nombre>.mjs`. Las pruebas usan bases efímeras y se
 - Los módulos exponen `reiniciar…` y `puedeSalir…`; registrar ambos en `carga-modulos.js` y `app.js` (tres lugares de `puedeSalir`). Una vista nueva también requiere su ruta en la expresión regular de `renderRuta`.
 - La pausa del login (`lib/intentos.js`) es solo una ayuda en el dispositivo; el límite real lo aplica Supabase Auth. Las contraseñas usan `ponerOjito()` de `lib/ojito.js`.
 - Sin textos de ayuda: ni párrafos, ni notas bajo los campos que expliquen cómo funciona algo. Si hace falta explicar, cambiar la etiqueta, el botón o mostrar el dato. Sí se conservan errores, estados, confirmaciones antes de borrar o publicar y el aviso de privacidad.
+- Listas que se ordenan arrastrando: `crearListaOrden()` de `lib/lista-orden.js`.
 - Pantallas sin datos: `vacio()` de `lib/vacio.js`, con la acción que lo resuelve. Errores: `mensajeError()` de `lib/errores.js`; nunca mostrar `error.message` directo.
 - No hay botones «Actualizar»: `alVolver()` de `lib/recarga.js` recarga al recuperar la conexión o regresar a la app, sin interrumpir capturas ni diálogos. Cuotas y Competencia reintentan lo pendiente cada 30 s.
 - Los avisos enlazan a donde se resuelven: `#periodos/ciclo`, `#periodos/AAAA-MM-DD`, `#calendario/AAAA-MM-DD`, `#consultar/sin-ficha`, `#especialidades/cursos`, `#clases/<id>/tareas`, `#clases/<id>/alumnos`, `#administracion/asignaciones/(sin-unidad|sin-inscripcion|<id>)`.
@@ -101,9 +102,9 @@ Una sola suite: `node tests/<nombre>.mjs`. Las pruebas usan bases efímeras y se
 
 ## Documentos
 
-- `docs/AUDITORIA.md`: matriz de requisitos (RF/RNF/CU/LEV). Es del 3–5 de noviembre; no refleja 025–049.
+- `docs/AUDITORIA.md`: matriz de requisitos (RF/RNF/CU/LEV). Es del 3–5 de noviembre; no refleja 025–050.
 - `docs/OPERACION.md`: reglas de negocio detalladas (escrito para 001–024).
-- `docs/PERIODOS_E_INSCRIPCIONES.md` (026–030 y 037), `docs/PORTADA_PUBLICA.md` (031–032 y 040), `docs/DATOS_Y_CUENTAS.md` (033–035, 039, 041 y 049): prevalecen sobre los anteriores en sus temas.
+- `docs/PERIODOS_E_INSCRIPCIONES.md` (026–030 y 037), `docs/PORTADA_PUBLICA.md` (031–032, 040 y 050), `docs/DATOS_Y_CUENTAS.md` (033–035, 039, 041 y 049): prevalecen sobre los anteriores en sus temas.
 - `docs/ESPECIALIDADES.md` (042–045): catálogo, insignias, cursos y biblioteca.
 - `docs/CLASES.md` (046–048): cuadernillo, tareas y cierre de cada clase.
 - `docs/ACTUALIZAR_Y_PUBLICAR.md`: publicación; lo vigente está arriba y lo histórico abajo.

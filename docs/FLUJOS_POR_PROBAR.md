@@ -4,7 +4,7 @@ Lista para probar la página real, en orden. Marca `[x]` si salió bien o anota 
 
 ## Antes de empezar
 
-- [ ] Migraciones 040 a 049 ejecutadas en Supabase y, después, la página publicada.
+- [ ] Migraciones 040 a 050 ejecutadas en Supabase y, después, la página publicada.
 - [ ] Cuatro cuentas de prueba: Directiva, consejero, capitán y conquistador. Cada una con correo distinto.
 - [ ] El capitán y el conquistador en la **misma unidad**, y un integrante más en **otra unidad**.
 - [ ] Datos inventados, sobre todo en salud. No usar los de un menor real.
@@ -174,6 +174,16 @@ Con las mismas cuentas del flujo 14. Para probarlo, marca todo el cuadernillo a 
 - [ ] **18.5** Elegir la fecha de nacimiento: aparece la edad. Con una fecha futura, avisa.
 - [ ] **18.6** Enviar vacía la solicitud de la página pública: marca en rojo lo que falta y lleva al primero.
 - [ ] **18.7** Registrar un abono: solo acepta números y dos decimales.
+
+## 19. Orden de la Directiva
+
+Con Directiva, en Administración → Solicitudes → «Directiva en la página del club».
+
+- [ ] **19.1** En computadora, arrastrar a una persona: cambia de lugar y dice «Orden guardado.».
+- [ ] **19.2** En el teléfono, arrastrar desde los puntitos. Deslizar sobre un nombre solo mueve la página.
+- [ ] **19.3** Abrir la página pública sin sesión: la Directiva y sus teléfonos salen en ese orden.
+- [ ] **19.4** Cambiar el cargo de alguien: conserva su lugar.
+- [ ] **19.5** Sin internet, mover a alguien: avisa y la lista regresa al orden guardado.
 
 ## Detalles por corregir
 
