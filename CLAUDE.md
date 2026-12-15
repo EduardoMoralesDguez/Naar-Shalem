@@ -6,8 +6,8 @@ Portal y página pública del Club de Conquistadores Naar-Shalem. Maneja datos p
 
 - **Frontend:** HTML, CSS y JavaScript (módulos ES) estáticos en `frontend/`. Sin framework, TypeScript ni bundler. El "build" solo genera el service worker.
 - **Backend:** Supabase (Auth, PostgreSQL con RLS, Storage). La lógica de negocio y los permisos viven en funciones SQL, llamadas por RPC.
-- **Edge Function:** `supabase/functions/invitar-integrante` envía invitaciones; es el único lugar que usa la clave `service_role`.
-- **Publicación:** Vercel sirve `frontend/` según `vercel.json`. Ni Git ni Vercel ejecutan SQL o despliegan la Edge Function.
+- **Edge Functions:** `supabase/functions/invitar-integrante` envía invitaciones y `enviar-avisos` las notificaciones al celular; son los únicos lugares que usan la clave `service_role`.
+- **Publicación:** Vercel sirve `frontend/` según `vercel.json`. Ni Git ni Vercel ejecutan SQL o despliegan las Edge Functions.
 
 | Ruta | Contenido |
 | --- | --- |
@@ -16,7 +16,7 @@ Portal y página pública del Club de Conquistadores Naar-Shalem. Maneja datos p
 | `frontend/js/services/` | RPC, consultas, fotos y colas offline |
 | `frontend/js/lib/` | Cliente Supabase único, `crearRpc`, DOM, IndexedDB (`cuotas-local.js`) |
 | `frontend/css/` | `base.css` (colores, botones, campos, tablas), `portal.css` (pantallas), `publica.css`, `actualizacion.css`, `campos.css` (bandera, iconos y errores de los campos), `identidad.css` (colores del uniforme, encabezados con foto, botones, formularios y barra inferior del celular) |
-| `database/migrations/` | Migraciones 001–055, la fuente de verdad del SQL |
+| `database/migrations/` | Migraciones 001–056, la fuente de verdad del SQL |
 | `supabase/schema.sql` | Instalador **generado** para bases nuevas |
 | `database/admin/`, `database/maintenance/` | Scripts manuales; varios borran datos |
 
@@ -88,26 +88,27 @@ Una sola suite: `node tests/<nombre>.mjs`. Las pruebas usan bases efímeras y se
 - Retos (054): la meta es por integrante; una unidad necesita meta × sus conquistadores y capitanes. Anotan Directiva y el consejero de la unidad. El premio en puntos se agrega como extra (`Reto: <nombre>`) solo al terminar el reto, en una reunión con puntos guardados y periodo abierto. Barras de unidad visibles a todos; el avance personal, a su titular, su consejero y Directiva.
 - Tesorería (055): solo Directiva y con conexión; anota, no mueve dinero. Cobros con fecha límite, pagos repartidos que no pasan de lo que se debe, becas con motivo, gastos y parches. Corregir un pago anula el anterior. El dinero de parches va aparte y no suma a «Queda». Las cuotas de $10 entran solas al reporte.
 - El dinero solo lo ve Directiva, porque las cuentas son de menores (055): ni integrantes ni consejeros reciben datos de cuotas (`privado.sin_cuotas`, `cuotas_resumen`). El capitán solo cobra los $10 de su unidad.
+- Avisos (056): se crean con disparadores que nunca impiden guardar y los envía `enviar-avisos` cada 5 minutos, no de 21:00 a 8:00. Los textos se leen con el celular bloqueado: sin dinero, salud, nombres de personas, títulos de tareas ni motivos. Un aviso nuevo se agrega con `privado.avisar`, con su tipo en `TIPOS` de `modules/avisos.js`. El service worker se edita en `scripts/lib/service-worker.mjs`.
 - Los resultados de periodo se publican 72 horas; el anual permanece mientras el ciclo no se reabra.
 
 ## Estado (15 de diciembre de 2026)
 
-**Funciona en pruebas locales:** portada y solicitudes de ingreso (perfil nuevo o ya existente), directorio de Directiva, integrantes, ficha de salud con hoja imprimible para campamentos, invitaciones de cuenta, unidades, clases, ciclo anual obligatorio y periodos, calendario, asistencia, cuotas y abonos, competencia por periodo, publicaciones con campana, especialidades con cursos y biblioteca, cuadernillo, tareas y cierre de cada clase, turnos de programa con recorrido y aviso, retos con premio, tesorería con reporte para Excel, captura offline de Directiva, cobros offline del capitán y aviso de nueva versión.
+**Funciona en pruebas locales:** portada y solicitudes de ingreso (perfil nuevo o ya existente), directorio de Directiva, integrantes, ficha de salud con hoja imprimible para campamentos, invitaciones de cuenta, unidades, clases, ciclo anual obligatorio y periodos, calendario, asistencia, cuotas y abonos, competencia por periodo, publicaciones con campana, especialidades con cursos y biblioteca, cuadernillo, tareas y cierre de cada clase, turnos de programa con recorrido y aviso, retos con premio, tesorería con reporte para Excel, instalación en el celular y notificaciones, captura offline de Directiva, cobros offline del capitán y aviso de nueva versión.
 
 **Parcial:**
 - Archivo histórico: hay periodos e inscripciones por año; faltan asistencia y cuotas de años anteriores.
 - Cuentas: el reenvío de la invitación desaparece cuando la cuenta queda vinculada; desde ahí se usa «Olvidé mi contraseña» (`#recuperar`), que depende del SMTP de Supabase.
 - Offline: sin envío con la aplicación cerrada.
 
-**Sin implementar:** notificaciones push; mapa de domicilios.
+**Sin implementar:** mapa de domicilios.
 
-**Pendiente de configurar:** SMTP y plantillas de `supabase/plantillas-correo/`; Turnstile en login, recuperación y solicitudes.
+**Pendiente de configurar:** función `enviar-avisos` y `database/admin/programar_avisos.sql`; SMTP y plantillas de `supabase/plantillas-correo/`; Turnstile en login, recuperación y solicitudes.
 
-**Sin verificar:** migraciones aplicadas en el Supabase real, Edge Function y SMTP, RLS alojado, velocidad en 3G/4G, instalación en iOS/Android.
+**Sin verificar:** migraciones aplicadas en el Supabase real, Edge Function y SMTP, RLS alojado, velocidad en 3G/4G, instalación y notificaciones en iOS/Android.
 
 ## Documentos
 
-- `docs/AUDITORIA.md`: matriz de requisitos (RF/RNF/CU/LEV). Es del 3–5 de noviembre; no refleja 025–055.
+- `docs/AUDITORIA.md`: matriz de requisitos (RF/RNF/CU/LEV). Es del 3–5 de noviembre; no refleja 025–056.
 - `docs/OPERACION.md`: reglas de negocio detalladas (escrito para 001–024).
 - `docs/PERIODOS_E_INSCRIPCIONES.md` (026–030 y 037), `docs/PORTADA_PUBLICA.md` (031–032, 040 y 050–051), `docs/DATOS_Y_CUENTAS.md` (033–035, 039, 041, 049 y 053): prevalecen sobre los anteriores en sus temas.
 - `docs/ESPECIALIDADES.md` (042–045): catálogo, insignias, cursos y biblioteca.
@@ -115,6 +116,7 @@ Una sola suite: `node tests/<nombre>.mjs`. Las pruebas usan bases efímeras y se
 - `docs/TURNOS.md` (052): reparto, recorrido e intercambio de los turnos de programa.
 - `docs/RETOS.md` (054): metas, avances, premio y reapertura.
 - `docs/TESORERIA.md` (055): cobros, pagos, becas, parches, gastos y quién ve dinero.
+- `docs/NOTIFICACIONES.md` (056): quién recibe qué, celulares, envío y publicación.
 - `docs/ACTUALIZAR_Y_PUBLICAR.md`: publicación; lo vigente está arriba y lo histórico abajo.
 - `docs/FLUJOS_POR_PROBAR.md`: lista vigente de pruebas en la página real y detalles por corregir.
 - `docs/PRUEBAS_MANUALES.md`: casos por rol, escritos para 024. Los reemplaza la lista anterior.

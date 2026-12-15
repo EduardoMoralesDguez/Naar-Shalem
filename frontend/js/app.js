@@ -19,6 +19,7 @@ import {mensajeError} from './lib/errores.js';
 import {alVolver,hayDialogo} from './lib/recarga.js';
 // frontend/js/app.js
 import { SUPABASE_URL } from './config.js';
+import { soltarAvisos } from './lib/celular.js';
 import { localCuotas, recordarCuenta, olvidarCuenta, cuentaRecordada } from './lib/cuotas-local.js';
 import { obtenerSupabase } from './lib/supabase.js';
 
@@ -438,6 +439,7 @@ async function aplicarSesion(nueva, forzar = false) {
 
   if(esActivacion()){mostrarPortada(false);$('panelLogin').hidden=true;$('panelEstadoAcceso').hidden=true;mostrarActivacion(sesion);return;}
   if (!sesion) {
+    if (navigator.onLine) void soltarAvisos(false);
     $('panelEstadoAcceso').hidden = true;
     mostrarAccesoPublico();
     return;
@@ -554,6 +556,7 @@ $('botonSalir').addEventListener('click', async () => {
   limpiar();
   estado('Cerrando sesión…');
   $('botonSalir').disabled = true;
+  await soltarAvisos(navigator.onLine);
 
   try {
     if (navigator.onLine) await cerrarSesion();

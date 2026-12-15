@@ -9,7 +9,7 @@ import {spawn} from 'node:child_process';
 import WebSocket from 'ws';
 import assert from 'node:assert/strict';
 const root=fileURLToPath(new URL('../../frontend/',import.meta.url));
-export async function abrirPortal({nombre,puerto,cdp,setup,vista,dialogo}){
+export async function abrirPortal({nombre,puerto,cdp,setup,vista,dialogo,conWorker=false}){
 const output=temporary('naar-'+nombre+'-ui-');
 const lib=`const f=window.fixture,sesion=()=>f.actor===null?null:{access_token:'token-'+f.actor,user:{id:'auth-'+f.actor}};
 const consulta=(nombre,datos)=>{let pagina=null;const q={order:()=>q,range:(a,b)=>{pagina=[a,b+1];return q;},abortSignal:()=>q,then(ok,mal){return (async()=>{if(f.espera)await f.espera;if(!f.rpc[nombre])return {data:null,error:{code:'X',message:'function does not exist '+nombre}};f.llamadas.push({nombre,datos});try{const data=structuredClone(await f.rpc[nombre](datos||{}));return {data:pagina&&Array.isArray(data)?data.slice(...pagina):data,error:null};}catch(e){return {data:null,error:{code:e.code,message:e.message}};}})().then(ok,mal);}};return q;};
@@ -23,15 +23,15 @@ const server=http.createServer((req,res)=>{
  const url=new URL(req.url,'http://localhost').pathname;
  if(mocks[url]){res.setHeader('Content-Type','text/javascript');return res.end(mocks[url]);}
  const p=path.join(root,url==='/'?'index.html':url);
- if(url==='/sw.js'||!p.startsWith(root)||!fs.existsSync(p)){res.statusCode=404;return res.end();}
+ if(url==='/sw.js'&&!conWorker||!p.startsWith(root)||!fs.existsSync(p)){res.statusCode=404;return res.end();}
  let data=fs.readFileSync(p);if(p.endsWith('.html'))data=data.toString().replace(/<script(?: defer)? src="[^"]*supabase[^>]+><\/script>/,()=>'<script>'+setup+'</script>');
  res.setHeader('Content-Type',tipos[path.extname(p)]||'application/octet-stream');res.end(data);
 });
 await new Promise(r=>server.listen(puerto,'127.0.0.1',r));
 const chrome=spawn(chromium(),['--headless','--no-sandbox','--disable-dev-shm-usage','--remote-debugging-port='+cdp,'--user-data-dir='+output+'/chrome','about:blank'],{stdio:'ignore',windowsHide:true});
 let pages;for(let i=0;i<100;i++){try{pages=await (await fetch(`http://127.0.0.1:${cdp}/json`)).json();break;}catch{await new Promise(r=>setTimeout(r,100));}}
-const ws=new WebSocket(pages.find(p=>p.type==='page').webSocketDebuggerUrl);await new Promise(r=>ws.on('open',r));let seq=0;const jobs=new Map(),excepciones=[],dialogos=[];
-ws.on('message',raw=>{const m=JSON.parse(raw);if(m.id){const j=jobs.get(m.id);jobs.delete(m.id);m.error?j.reject(new Error(m.error.message)):j.resolve(m.result);}else if(m.method==='Runtime.exceptionThrown')excepciones.push(m.params.exceptionDetails.exception?.description||m.params.exceptionDetails.text);else if(m.method==='Page.javascriptDialogOpening'){dialogos.push(m.params.message);void send('Page.handleJavaScriptDialog',{accept:true});}});
+const ws=new WebSocket(pages.find(p=>p.type==='page').webSocketDebuggerUrl);const eventos=[];await new Promise(r=>ws.on('open',r));let seq=0;const jobs=new Map(),excepciones=[],dialogos=[];
+ws.on('message',raw=>{const m=JSON.parse(raw);if(m.id){const j=jobs.get(m.id);jobs.delete(m.id);m.error?j.reject(new Error(m.error.message)):j.resolve(m.result);}else if(m.method==='Runtime.exceptionThrown')excepciones.push(m.params.exceptionDetails.exception?.description||m.params.exceptionDetails.text);else if(m.method.startsWith('ServiceWorker.'))eventos.push(m);else if(m.method==='Page.javascriptDialogOpening'){dialogos.push(m.params.message);void send('Page.handleJavaScriptDialog',{accept:true});}});
 function send(method,params={}){return new Promise((resolve,reject)=>{const id=++seq,timer=setTimeout(()=>reject(new Error('CDP timeout: '+method)),15000);jobs.set(id,{resolve:r=>{clearTimeout(timer);resolve(r);},reject:e=>{clearTimeout(timer);reject(e);}});ws.send(JSON.stringify({id,method,params}));});}
 async function evaluate(expression){const r=await send('Runtime.evaluate',{expression,awaitPromise:true,returnByValue:true,userGesture:true});if(r.exceptionDetails)throw new Error(r.exceptionDetails.exception?.description||r.exceptionDetails.text);return r.result.value;}
 async function waitFor(expr){for(let i=0;i<125;i++){try{if(await evaluate(expr))return;}catch(e){if(!/of null|of undefined/.test(e.message))throw e;}await new Promise(r=>setTimeout(r,40));}throw new Error('Timeout: '+expr);}
@@ -49,5 +49,5 @@ const escritorio=()=>send('Emulation.setDeviceMetricsOverride',{width:1440,heigh
 await send('Page.enable');await send('Runtime.enable');await escritorio();
 await send('Page.navigate',{url:`http://127.0.0.1:${puerto}/#login`});await waitFor('window.fixture&&fixture.listener');
 const cerrar=()=>{ws.close();chrome.kill();server.close();};
-return {output,excepciones,dialogos,send,evaluate,waitFor,shot,texto,pulsar,ir,entrar,poner,enviar,marcar,cerrado,sinDesborde,escritorio,movil,cerrar};
+return {output,excepciones,dialogos,eventos,send,evaluate,waitFor,shot,texto,pulsar,ir,entrar,poner,enviar,marcar,cerrado,sinDesborde,escritorio,movil,cerrar};
 }

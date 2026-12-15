@@ -1,6 +1,7 @@
 import {crearNodo as node} from '../lib/dom.js';
 import {icono} from '../lib/iconos.js';
 import {vacio} from '../lib/vacio.js';
+import {alCambiarAvisos,cargarAvisos,fila,iniciarAvisos,leerAvisos,limpiarAvisos,listaAvisos,pie} from './avisos.js';
 import {obtenerMiTurno} from '../services/turnos.js';
 import {mensajeError} from '../lib/errores.js';
 import {obtenerNotificacionesResultados,marcarResultado,obtenerResultadoPublicado} from '../services/periodos.js';
@@ -12,7 +13,7 @@ const avisos=document.createElement('dialog');avisos.id='reNotificaciones';aviso
 avisos.innerHTML='<div class="pe-dialogo-cabecera"><h2 id="reNotificacionesTitulo">Notificaciones</h2><button class="boton-icono" type="button" aria-label="Cerrar">✕</button></div><div id="reLista"></div>';
 const anuncio=document.createElement('dialog');anuncio.id='reAnuncio';anuncio.setAttribute('aria-labelledby','reAnuncioTitulo');
 anuncio.innerHTML='<div class="pe-dialogo-cabecera"><h2 id="reAnuncioTitulo"></h2><button class="boton-icono" type="button" aria-label="Cerrar">✕</button></div><div id="reAnuncioContenido"></div><div class="pe-acciones"><button class="boton-volver" type="button" id="reDespues">Cerrar</button><a class="boton-principal" href="#competencia/resultados">Ver resultados</a></div>';
-$('aplicacion').append(avisos,anuncio);
+$('aplicacion').append(avisos,anuncio);$('reLista').before(fila);avisos.append(pie);alCambiarAvisos(()=>pintar());
 avisos.querySelector('button').onclick=()=>avisos.close();anuncio.querySelector('button').onclick=()=>anuncio.close();$('reDespues').onclick=()=>anuncio.close();
 let usuario=null,enInicio=false,datos=[],revision=0,timer=null,anuncioId=null,cargando=false;
 // El turno de la unidad cambia poco: se consulta al entrar y cada 10 minutos. Lo leído se recuerda en el dispositivo.
@@ -59,15 +60,18 @@ export async function mostrarPublicaciones(destino,seleccion=null,alTerminar=()=
  }catch(e){if(bloque.isConnected)bloque.replaceChildren(node('p',mensajeError(e,'No se pudieron cargar los resultados.')));return true;}
 }
 function pintar(){
- const noLeidas=datos.filter(p=>!p.leida).length+(turno&&!turnoLeido()?1:0);$('reNoLeidas').hidden=!noLeidas;$('reNoLeidas').textContent=noLeidas;campana.setAttribute('aria-label',noLeidas?`Notificaciones: ${noLeidas} sin leer`:'Notificaciones');
+ const otros=listaAvisos(),noLeidas=datos.filter(p=>!p.leida).length+otros.filter(a=>!a.leido).length+(turno&&!turnoLeido()?1:0);$('reNoLeidas').hidden=!noLeidas;$('reNoLeidas').textContent=noLeidas;campana.setAttribute('aria-label',noLeidas?`Notificaciones: ${noLeidas} sin leer`:'Notificaciones');
  const lista=$('reLista');lista.replaceChildren();
  if(turno){const item=node('article'),fecha=node('time',new Date(turno.fecha+'T12:00:00').toLocaleDateString('es-MX',{weekday:'long',day:'numeric',month:'long'})+', '+turno.hora),enlace=node('a','Ver turnos');item.className='re-notificacion';item.dataset.leida=String(turnoLeido());fecha.dateTime=turno.fecha;enlace.href='#calendario/turnos';enlace.onclick=()=>avisos.close();item.append(node('h3',`${turno.unidad} dirige el programa`),fecha,enlace);lista.append(item);}
- if(!datos.length&&!turno)lista.append(vacio('campana','Aún no hay notificaciones'));
+ if(!datos.length&&!otros.length&&!turno)lista.append(vacio('campana','Aún no hay notificaciones'));
+ const entradas=[];
+ for(const a of otros){const item=node('article'),enlace=node('a',a.enlace);item.className='re-notificacion';item.dataset.leida=String(a.leido);enlace.href='#'+a.ruta;enlace.onclick=()=>avisos.close();item.append(node('h3',a.titulo),node('p',a.texto),enlace);entradas.push([a.creado_en,item]);}
  for(const p of datos){
   const item=node('article');item.className='re-notificacion';item.dataset.leida=String(p.leida);item.append(node('h3',p.nombre));if(!vigente(p))item.append(node('p',p.retirada?'Resultados en corrección':'Publicación terminada'));
   const fecha=node('time',new Date(p.creado_en).toLocaleDateString('es-MX',{timeZone:'America/Mexico_City',day:'numeric',month:'short',year:'numeric'}));fecha.dateTime=p.creado_en;item.append(fecha);
-  if(vigente(p)){const enlace=node('a','Ver resultados');enlace.href='#competencia/resultados';enlace.onclick=e=>{e.preventDefault();void verResultados(p);};item.append(enlace);}lista.append(item);
+  if(vigente(p)){const enlace=node('a','Ver resultados');enlace.href='#competencia/resultados';enlace.onclick=e=>{e.preventDefault();void verResultados(p);};item.append(enlace);}entradas.push([p.creado_en,item]);
  }
+ lista.append(...entradas.sort((a,b)=>new Date(b[0])-new Date(a[0])).map(([,item])=>item));
  const inicio=$('inicioPublicacion');inicio.replaceChildren();
  const actual=datos.find(vigente);
  const card=node('section');card.className='tarjeta-panel re-inicio re-acceso';const icon=icono('trofeo');const texto=node('div');texto.append(node('h2',actual?actual.nombre:'Clasificación'));const enlace=node('a',actual?'Ver resultados':'Ver clasificación');enlace.href=actual?'#competencia/resultados/'+actual.id:'#competencia/resultados';card.append(icon,texto,enlace);inicio.append(card);
@@ -76,10 +80,10 @@ function pintar(){
 }
 campana.onclick=async()=>{
  if(!usuario)return;avisos.showModal();const rev=revision;if(turno)try{localStorage.setItem(claveTurno(),turno.id+turno.fecha);}catch{/* Sin almacenamiento se muestra otra vez. */}const pendientes=datos.filter(p=>!p.leida);
- await Promise.allSettled(pendientes.map(async p=>{await marcarResultado(p.id,'notificacion');if(rev===revision)p.leida=true;}));if(rev===revision)pintar();
+ await leerAvisos();await Promise.allSettled(pendientes.map(async p=>{await marcarResultado(p.id,'notificacion');if(rev===revision)p.leida=true;}));if(rev===revision)pintar();
 };
 async function cargar(){
- if(!usuario||cargando)return;if(!navigator.onLine){programar();return;}const rev=revision;cargando=true;
+ if(!usuario||cargando)return;if(!navigator.onLine){programar();return;}void cargarAvisos();const rev=revision;cargando=true;
  try{
   const nuevos=await obtenerNotificacionesResultados();if(rev!==revision)return;datos=nuevos;pintar();
   const p=enInicio&&!anuncio.open&&!avisos.open?datos.find(p=>vigente(p)&&!p.vista):null;
@@ -89,9 +93,9 @@ async function cargar(){
 }
 function programar(){clearTimeout(timer);if(!usuario)return;const restantes=datos.filter(p=>vigente(p)&&!p.anual).map(p=>new Date(p.publicado_hasta)-Date.now());timer=setTimeout(()=>{pintar();void cargar();},Math.max(100,Math.min(60000,...restantes)));}
 export function actualizarResultados(id,inicio){
- revision++;cargando=false;clearTimeout(timer);if(usuario!==id){datos=[];turno=null;turnoEn=0;avisos.close();anuncio.close();}usuario=id;enInicio=inicio;if(!inicio)anuncio.close();if(id){pintar();void cargar();void cargarTurno();}
+ revision++;cargando=false;clearTimeout(timer);if(usuario!==id){datos=[];turno=null;turnoEn=0;avisos.close();anuncio.close();}usuario=id;enInicio=inicio;if(!inicio)anuncio.close();if(id){iniciarAvisos(id);pintar();void cargar();void cargarTurno();}
 }
-export function limpiarResultados(){revision++;usuario=null;datos=[];turno=null;turnoEn=0;clearTimeout(timer);cargando=false;anuncio.close();avisos.close();$('inicioPublicacion').replaceChildren();$('reNoLeidas').hidden=true;}
+export function limpiarResultados(){limpiarAvisos();revision++;usuario=null;datos=[];turno=null;turnoEn=0;clearTimeout(timer);cargando=false;anuncio.close();avisos.close();$('inicioPublicacion').replaceChildren();$('reNoLeidas').hidden=true;}
 window.addEventListener('focus',()=>{if(usuario){pintar();void cargar();void cargarTurno();}});
 window.addEventListener('online',()=>{if(usuario){void cargar();void cargarTurno();}});
 window.addEventListener('resultados-publicados',()=>{if(usuario)void cargar();});

@@ -4,7 +4,7 @@ Lista para probar la página real, en orden. Marca `[x]` si salió bien o anota 
 
 ## Antes de empezar
 
-- [ ] Migraciones 040 a 055 ejecutadas en Supabase y, después, la página publicada.
+- [ ] Migraciones 040 a 056 ejecutadas en Supabase y, después, la página publicada.
 - [ ] Cuatro cuentas de prueba: Directiva, consejero, capitán y conquistador. Cada una con correo distinto.
 - [ ] El capitán y el conquistador en la **misma unidad**, y un integrante más en **otra unidad**.
 - [ ] Datos inventados, sobre todo en salud. No usar los de un menor real.
@@ -240,6 +240,24 @@ Con Directiva, en Administración → Solicitudes → «Directiva en la página 
 - [ ] **23.12** «Descargar para Excel» en la computadora y en el celular: abre con cinco hojas y los importes se pueden sumar.
 - [ ] **23.13** Conquistador y consejero: sin Tesorería en el menú y sin cuotas en su perfil, el calendario ni los puntos de la reunión.
 - [ ] **23.14** Capitán: sin Tesorería, pero sigue marcando «Recibí $10» a su unidad, también sin internet.
+
+## 24. Instalar la app y notificaciones (056)
+
+Antes: los pasos de «Publicar» de [NOTIFICACIONES.md](NOTIFICACIONES.md). Probar entre 8:00 y 21:00; cada aviso puede tardar unos 10 minutos.
+
+- [ ] **24.1** Android con Chrome: en Inicio, «Instalar». El icono muestra el logo completo y la app abre sin la barra del navegador.
+- [ ] **24.2** iPhone con Safari: «Instalar» muestra los tres pasos y coinciden con lo que sale en ese iPhone. La app abre sola y pide iniciar sesión.
+- [ ] **24.3** Ya instalada, desaparecen la tarjeta y «Instalar en el celular» del menú. Al cerrar la tarjeta con ✕ antes de instalar, la opción sigue en el menú.
+- [ ] **24.4** «Activar notificaciones» en Android, iPhone y computadora: pide permiso y en la campana queda encendido.
+- [ ] **24.5** Con otra cuenta de Directiva, cambiar la fecha de una reunión: llega con la app cerrada y el celular bloqueado. Tocarla abre el calendario en ese día.
+- [ ] **24.6** Cancelar una reunión con motivo: llega la cancelación sin el motivo. Quien canceló no la recibe.
+- [ ] **24.7** Reunión parcial de una unidad: solo avisa a esa unidad.
+- [ ] **24.8** Nueva tarea: llega a los alumnos de la clase, sin el título. Quitarla antes de 5 minutos: no llega nada.
+- [ ] **24.9** Crear un reto, publicar resultados y enviar una solicitud de ingreso de prueba: esta última solo le llega a Directiva y sin nombres.
+- [ ] **24.10** El día anterior a una reunión, después de las 8:00: llega «Mañana hay reunión». A la unidad en turno también le llega que dirige el programa.
+- [ ] **24.11** Cambiar algo después de las 21:00: llega a la mañana siguiente, no en la noche.
+- [ ] **24.12** Campana → «Elegir avisos», apagar «Tareas de clase»: la tarea nueva aparece en la campana, pero no llega al celular.
+- [ ] **24.13** Cerrar sesión: ese celular ya no recibe nada. Al entrar otra vez, vuelve a recibir.
 
 ## Detalles por corregir
 

@@ -18,6 +18,20 @@ self.addEventListener('message',event=>{
   responder({ok:true});await self.skipWaiting();
  })());
 });
+// Cada notificación lleva a donde se atiende. El mismo aviso no se repite en pantalla.
+self.addEventListener('push',event=>event.waitUntil((async()=>{
+ let a;try{a=event.data.json();}catch{a={titulo:'Naar-Shalem',texto:'Tienes un aviso nuevo',ruta:'inicio'};}
+ await self.registration.showNotification(a.titulo,{body:a.texto,icon:'img/icon-192.png',badge:'img/notificacion.png',lang:'es-MX',tag:a.id||'aviso',data:{ruta:a.ruta}});
+ for(const c of await self.clients.matchAll({type:'window',includeUncontrolled:true}))c.postMessage({tipo:'AVISO'});
+})()));
+self.addEventListener('notificationclick',event=>{
+ event.notification.close();const ruta=event.notification.data?.ruta||'inicio';
+ event.waitUntil((async()=>{
+  const [ventana]=await self.clients.matchAll({type:'window',includeUncontrolled:true});
+  if(!ventana)return self.clients.openWindow(new URL('index.html#'+ruta,self.registration.scope).href);
+  ventana.postMessage({tipo:'ABRIR',ruta});await ventana.focus();
+ })());
+});
 self.addEventListener('fetch',event=>{
  if(event.request.method!=='GET')return;
  const url=new URL(event.request.url);if(url.origin!==self.location.origin)return;

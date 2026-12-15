@@ -4,7 +4,7 @@ import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 const root = new URL('../frontend/', import.meta.url);
 function files(dir) { return readdirSync(new URL(dir, root), { withFileTypes: true }).flatMap(e => e.isDirectory() ? files(dir + e.name + '/') : [dir + e.name]); }
-const assets = files('').filter(p => /\.(js|css)$/.test(p) && p !== 'sw.js' || p.startsWith('img/publica/')).concat(['index.html', 'img/logo-390.webp', 'img/icon-192.png', 'img/icon-512.png', 'manifest.webmanifest']).sort();
+const assets = files('').filter(p => /\.(js|css)$/.test(p) && p !== 'sw.js' || p.startsWith('img/publica/')).concat(['index.html', 'img/logo-390.webp', 'img/icon-192.png', 'img/icon-512.png', 'img/notificacion.png', 'manifest.webmanifest']).sort();
 // Incluye rutas; normaliza saltos de texto para un hash estable en Windows/Linux.
 const version = createHash('sha256'); for (const f of assets) { const bytes=readFileSync(new URL(f, root)); version.update(f);version.update(/\.(js|css|html|webmanifest)$/.test(f)?bytes.toString('utf8').replaceAll('\r\n','\n'):bytes); }
 const {resumen}=JSON.parse(readFileSync(new URL('novedades.json',root),'utf8'));

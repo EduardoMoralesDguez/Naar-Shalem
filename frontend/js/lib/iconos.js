@@ -15,6 +15,9 @@ const trazos={
  buscar:'<circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/>',
  ojo:'<path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/>',
  ojocerrado:'<path d="M3 3l18 18M10.6 5.1A10 10 0 0 1 12 5c6.4 0 10 7 10 7a17 17 0 0 1-3.2 4M6.6 6.7A16 16 0 0 0 2 12s3.6 7 10 7a10 10 0 0 0 5.3-1.6M9.9 9.9a3 3 0 0 0 4.2 4.2"/>',
+ instalar:'<rect x="6" y="2.5" width="12" height="19" rx="2.5"/><path d="M12 6.5V13m-2.8-2.7L12 13l2.8-2.7M9.5 17h5"/>',
+ compartir:'<path d="M12 15V3.5M8.5 6.5 12 3l3.5 3.5M8 10H6v11h12V10h-2"/>',
+ agregar:'<rect x="4" y="4" width="16" height="16" rx="3.5"/><path d="M12 8.5v7M8.5 12h7"/>',
  sinconexion:'<path d="M2 2l20 20M8.5 16.5a5 5 0 0 1 7 0M5 12.9a10 10 0 0 1 5.2-2.7M19 12.9a10 10 0 0 0-2-1.5M2 8.8a15 15 0 0 1 4.2-2.6M22 8.8a15 15 0 0 0-11.3-3.7M12 20h.01"/>',
 };
 export function icono(nombre){

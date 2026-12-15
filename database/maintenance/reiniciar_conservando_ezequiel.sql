@@ -17,7 +17,7 @@ DO $$ BEGIN
  IF (SELECT count(*) FROM conservar_usuario)<>1 THEN
  RAISE EXCEPTION 'Se necesita exactamente un Ezequiel activo, Directiva y vinculado a Auth. No se borró nada.';
  END IF;
- IF NOT EXISTS(SELECT 1 FROM privado.migraciones WHERE version='055_tesoreria') THEN RAISE EXCEPTION 'Aplica primero 055.';END IF;
+ IF NOT EXISTS(SELECT 1 FROM privado.migraciones WHERE version='056_notificaciones') THEN RAISE EXCEPTION 'Aplica primero 056.';END IF;
 END $$;
 CREATE TEMP TABLE conservar_contacto ON COMMIT DROP AS SELECT * FROM privado.usuarios_contacto WHERE id_usuario IN(SELECT id_usuario FROM conservar_usuario);
 CREATE TEMP TABLE conservar_salud ON COMMIT DROP AS SELECT * FROM privado.usuarios_salud WHERE id_usuario IN(SELECT id_usuario FROM conservar_usuario);
@@ -28,7 +28,7 @@ UPDATE conservar_usuario SET id_ciclo=NULL,id_unidad=NULL,id_clase=NULL,version_
 TRUNCATE TABLE
  public.asistencias,public.ciclos,public.clases,public.conquistador_especialidades,
  public.cuotas,public.especialidades,public.solicitudes_ingreso,public.unidades,public.usuarios,
- privado.asistencia_operaciones,privado.bitacora_reuniones,privado.cobros_revision,privado.competencia_config,
+ privado.asistencia_operaciones,privado.avisos,privado.avisos_destinos,privado.avisos_dispositivos,privado.avisos_envios,privado.avisos_preferencias,privado.bitacora_reuniones,privado.cobros_revision,privado.competencia_config,
  privado.competencia_cortes,privado.competencia_criterios,privado.competencia_extras,
  privado.competencia_finales,privado.competencia_hojas,privado.competencia_marcas,
  privado.competencia_operaciones,privado.competencia_periodos,privado.competencia_reaperturas,
