@@ -118,6 +118,8 @@
 .activacion-cuenta form > div { display:grid; gap:6px; }
 .activacion-cuenta small { color:var(--suave); }
 .activacion-cuenta [role=status] { color:var(--rojo-texto); }
+.activacion-cuenta .enviado { color:var(--verde-texto); text-align:center; }
+.activacion-cuenta form[hidden] { display:none; }
 .activacion-cuenta [role=status]:empty { display:none; }
 
 @media(max-width:1080px) {

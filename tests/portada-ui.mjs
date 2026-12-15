@@ -212,7 +212,7 @@ await evaluate("fixture.personales.fecha_nacimiento='"+nacimientoAntes+"';locati
 // Si el correo no sale, la cuenta queda aprobada: aviso en español y botón para reintentar, sin recargar.
 await evaluate("window.confirm=()=>true;fixture.fallaInvitar=true;[...document.querySelectorAll('.personales-cuenta button')].find(b=>b.textContent==='Invitar a crear cuenta').click()");
 await waitFor("document.querySelector('.personales-cuenta [role=alert]')?.textContent.includes('no responde')");assert.deepEqual(await evaluate("[...document.querySelectorAll('.personales-cuenta button')].map(b=>b.textContent)"),['Enviar invitación']);
-await evaluate("document.querySelector('.personales-cuenta button').click()");await waitFor("document.querySelector('.personales-cuenta button')?.textContent==='Reenviar invitación'&&!document.querySelector('.personales-cuenta [role=alert]')");
+await evaluate("document.querySelector('.personales-cuenta button').click()");await waitFor("document.querySelector('.personales-cuenta button')?.textContent==='Reenviar invitación'");await waitFor("document.querySelector('.personales-cuenta [role=alert]')?.textContent.startsWith('Correo enviado a ')");
 assert.equal(await evaluate("'tipo_sangre' in fixture.personales&&fixture.personales.tipo_sangre!==null"),false);
 // Ficha de salud: lo no registrado se distingue de «ninguna».
 const ficha=()=>evaluate("Object.fromEntries([...document.querySelectorAll('.ficha-grid > div')].map(d=>[d.querySelector('dt').textContent,d.querySelector('dd').textContent]))");
@@ -294,8 +294,12 @@ assert.equal(await evaluate("document.getElementById('aplicacion').hidden"),true
 // Un enlace vencido nunca cambia la contraseña de la sesión abierta en el dispositivo.
 await send('Page.navigate',{url:'about:blank'});await waitFor("location.href==='about:blank'");await send('Page.navigate',{url:'http://127.0.0.1:8100/?activar=1#error=access_denied&error_code=otp_expired'});
 await waitFor("document.querySelector('#activarCuenta h1')?.textContent==='Este enlace ya no sirve'");
-await evaluate("fixture.emit(1)");await new Promise(r=>setTimeout(r,200));assert.equal(await evaluate("document.querySelector('#activarCuenta form')"),null);await shot('enlace-vencido-mobile');
-await evaluate("document.querySelector('#activarCuenta .boton-principal').click()");await waitFor("!location.search&&document.getElementById('formRecuperar')&&!document.getElementById('formRecuperar').hidden&&!document.getElementById('panelLogin').hidden");
+await evaluate("fixture.emit(1)");await new Promise(r=>setTimeout(r,200));assert.equal(await evaluate("document.querySelector('#activarCuenta [type=password]')"),null);await shot('enlace-vencido-mobile');
+// Desde ahí mismo se pide otro; un aviso de sesión no borra lo escrito.
+await evaluate("fixture.errorRecuperacion={status:429,message:'x'};document.getElementById('enlaceCorreo').value='ana@example.com';document.querySelector('#activarCuenta form').requestSubmit()");await waitFor("document.querySelector('#activarCuenta [role=status]').textContent.startsWith('Espera')");
+await evaluate("fixture.errorRecuperacion=null;fixture.emit(1)");assert.equal(await evaluate("document.getElementById('enlaceCorreo').value"),'ana@example.com');await evaluate("document.querySelector('#activarCuenta form').requestSubmit()");
+await waitFor("document.querySelector('#activarCuenta .enviado')?.textContent.includes('no deseado')&&document.querySelector('#activarCuenta form').hidden");assert.deepEqual(await evaluate("fixture.recuperacion"),{correo:'ana@example.com',redirectTo:'http://127.0.0.1:8100/?activar=1'});await shot('enlace-pedido-mobile');
+await send('Page.navigate',{url:'about:blank'});await waitFor("location.href==='about:blank'");await send('Page.navigate',{url:'http://127.0.0.1:8100/#login'});await waitFor("window.fixture&&fixture.listener&&!document.getElementById('panelLogin').hidden");
 await evaluate("history.replaceState(null,'','/?activar=1');fixture.emit(1)");
 await waitFor("document.querySelector('#activarCuenta form')");
 await evaluate("var f=document.querySelector('#activarCuenta form');f.clave.value='Prueba12345';f.confirmacion.value='Otra123456';f.requestSubmit()");

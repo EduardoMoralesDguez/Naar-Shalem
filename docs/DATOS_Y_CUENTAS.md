@@ -46,7 +46,9 @@ Las plantillas están en `supabase/plantillas-correo/`. Se pegan a mano en Supab
 
 - Necesita la URL permitida `https://naar-shalem.vercel.app/?activar=1` y el SMTP configurado. El correo incluido en Supabase es solo para pruebas y limita mucho los envíos.
 - La respuesta es la misma exista o no la cuenta, para no revelar quién está registrado.
-- Un enlace vencido o usado ofrece pedir otro y nunca cambia la contraseña de una sesión ya abierta en el dispositivo.
+- En Authentication → Sign In / Providers → Email, «Email OTP Expiration» decide cuánto dura el enlace de las invitaciones y de la contraseña. De fábrica es 1 hora (3600); para el club conviene 24 horas (86400), que es el máximo.
+- Si no llega el correo: revisar no deseados y la carpeta «Enviados» del correo del club; después, los registros de Auth en Supabase. Mientras la cuenta no esté activada, «Reenviar invitación» en el perfil confirma el envío o muestra el error.
+- Un enlace vencido o usado pide el correo ahí mismo para enviar otro y nunca cambia la contraseña de una sesión ya abierta en el dispositivo.
 - Si el menor usa el correo de su tutor, el enlace llega al tutor.
 
 Prueba real pendiente: pedir el enlace con una cuenta propia, abrirlo en el teléfono, guardar la contraseña y volver a entrar.
