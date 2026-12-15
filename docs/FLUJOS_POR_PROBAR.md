@@ -182,9 +182,9 @@ Con Directiva, en Administración → Solicitudes → «Directiva en la página 
 - [ ] **19.1** En computadora, arrastrar a una persona: cambia de lugar y dice «Orden guardado.».
 - [ ] **19.2** En el teléfono, arrastrar desde los puntitos. Deslizar sobre un nombre solo mueve la página.
 - [ ] **19.3** Abrir la página pública sin sesión: la Directiva y sus teléfonos salen en ese orden.
-- [ ] **19.4** Cambiar el cargo de alguien: conserva su lugar.
+- [ ] **19.4** Con el lápiz, cambiar el cargo de alguien: se ve en la lista y conserva su lugar.
 - [ ] **19.5** Sin internet, mover a alguien: avisa y la lista regresa al orden guardado.
-- [ ] **19.6** Un directivo con teléfono en su perfil y sin teléfono público: el campo ya lo trae y el botón dice «Publicar contacto». En la página pública todavía no aparece.
+- [ ] **19.6** Un directivo con teléfono en su perfil y sin teléfono público: la lista dice «Teléfono sin publicar»; con el lápiz, el campo ya lo trae y el botón dice «Publicar». En la página pública todavía no aparece.
 - [ ] **19.7** Cambiarlo por el número del club y publicarlo: la página muestra ese y su perfil conserva el personal.
 - [ ] **19.8** Dejarlo vacío y guardar: no aparece en la página y el campo sigue vacío al volver.
 

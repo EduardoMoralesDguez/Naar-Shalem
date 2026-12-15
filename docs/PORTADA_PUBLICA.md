@@ -45,8 +45,9 @@ El aviso describe el tratamiento implementado: solicitud y contacto, consulta ex
 - No se concede UPDATE directo: admin_resolver_solicitud valida rol y acción, bloquea la fila y crea el perfil.
 - directiva_publicada: lectura pública de perfiles activos de Directiva con cuenta vinculada.
 - admin_directiva_publica, admin_contacto_directiva y admin_ordenar_directiva (050): exclusivas para Directiva.
+- Es una sola lista: el lápiz abre el cargo y el teléfono de cada persona, y los puntitos la mueven.
 - Orden (050): en Administración → Solicitudes → «Directiva en la página del club» se arrastra a cada persona y se guarda solo, en privado.directiva_publica.orden. Un directivo nuevo queda al final.
-- Teléfono (051): si aún no se ha decidido, el campo trae el del perfil y el botón dice «Publicar contacto». Es privado hasta guardar. Después son independientes: cambiar uno no cambia el otro, y dejarlo vacío se respeta.
+- Teléfono (051): si aún no se ha decidido, el campo trae el del perfil y el botón dice «Publicar». Es privado hasta guardar. Después son independientes: cambiar uno no cambia el otro, y dejarlo vacío se respeta.
 - El honeypot se valida tanto en navegador como con CHECK/RLS. Es una protección básica, no un captcha ni un límite de peticiones.
 
 ## Imágenes

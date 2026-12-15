@@ -234,13 +234,13 @@ await shot('perfil-personales-mobile');
 assert.equal(await evaluate("document.documentElement.scrollWidth<=innerWidth"),true);
 await send('Emulation.setDeviceMetricsOverride',{width:1440,height:1000,deviceScaleFactor:1,mobile:false});
 await evaluate("location.hash='administracion/solicitudes'");await waitFor("!document.getElementById('vistaSolicitudes').hidden");
-await evaluate("document.querySelector('.so-contactos').open=true;var f=document.querySelector('#soDirectiva form');f.elements.telefono.value='2291234567';f.requestSubmit()");
+await evaluate("document.querySelector('.so-contactos').open=true;document.querySelector('.orden-editar').click();var f=document.querySelector('#soContacto form');f.elements.telefono.value='2291234567';f.requestSubmit()");
 await waitFor("fixture.publicos.length===1");
 await shot('contactos-directiva');
 // Un directivo sin cuenta también sale, con su invitación a la mano.
 await evaluate("fixture.users.push({...fixture.users[0],id_usuario:'d0000000-0000-4000-8000-0000000000ff',nombres:'Daniela',apellido:'Sandoval',rol:'directiva',es_activo:true});location.hash='inicio'");await waitFor("document.getElementById('vistaSolicitudes').hidden");
 await evaluate("location.hash='administracion/solicitudes'");await waitFor("document.querySelector('#soDirectiva [href$=\"0000000000ff\"]')");await evaluate("document.querySelector('.so-contactos').open=true");
-assert.match(await evaluate("document.querySelector('#soDirectiva > article').textContent"),/Daniela Sandoval.*Sin cuenta.*Invitar/);assert.equal(await evaluate("document.querySelectorAll('#soDirectiva form').length"),1);await shot('directiva-sin-cuenta');await evaluate("fixture.users.pop();void 0");
+assert.match(await evaluate("document.querySelector('#soDirectiva .orden-fija').textContent"),/Daniela Sandoval.*Sin cuenta.*Invitar/);assert.equal(await evaluate("document.querySelectorAll('.orden-editar').length"),1);await shot('directiva-sin-cuenta');await evaluate("fixture.users.pop();void 0");
 await evaluate("fixture.salud={...fixture.salud,alergias:null};location.hash='inicio'");await waitFor("document.getElementById('inicioAvisos').textContent.includes('1 integrante sin ficha de salud completa.')");
 await evaluate("document.querySelector('#inicioAvisos a[href=\"#consultar/sin-ficha\"]').click()");await waitFor("document.getElementById('filtroFicha').value==='incompleta'&&document.querySelectorAll('#listaIntegrantes li').length===1&&location.hash==='#consultar'");
 await evaluate("document.getElementById('limpiarFiltros').click()");assert.equal(await evaluate("document.querySelectorAll('#listaIntegrantes li').length>1"),true);
