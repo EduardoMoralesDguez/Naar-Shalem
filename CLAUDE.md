@@ -16,7 +16,7 @@ Portal y página pública del Club de Conquistadores Naar-Shalem. Maneja datos p
 | `frontend/js/services/` | RPC, consultas, fotos y colas offline |
 | `frontend/js/lib/` | Cliente Supabase único, `crearRpc`, DOM, IndexedDB (`cuotas-local.js`) |
 | `frontend/css/` | `base.css` (colores, botones, campos, tablas), `portal.css` (pantallas), `publica.css`, `actualizacion.css`, `campos.css` (bandera, iconos y errores de los campos), `identidad.css` (colores del uniforme, encabezados con foto, botones, formularios y barra inferior del celular) |
-| `database/migrations/` | Migraciones 001–052, la fuente de verdad del SQL |
+| `database/migrations/` | Migraciones 001–053, la fuente de verdad del SQL |
 | `supabase/schema.sql` | Instalador **generado** para bases nuevas |
 | `database/admin/`, `database/maintenance/` | Scripts manuales; varios borran datos |
 
@@ -77,6 +77,7 @@ Una sola suite: `node tests/<nombre>.mjs`. Las pruebas usan bases efímeras y se
 - El teléfono del perfil de un directivo es privado (051): se propone en su contacto público y solo se publica al guardarlo.
 - El formulario público admite 3 solicitudes por hora y 10 al día por conexión, 30 por hora en total (040). No guardar direcciones IP.
 - Datos personales y ficha de salud (041): Directiva edita todo. El consejero consulta los de su unidad y los de su clase; el capitán solo los de su unidad y sin padecimientos ni medicamentos. El propio titular no tiene acceso. El permiso se decide en `privado.acceso_expediente`.
+- Hoja de salud (053): solo Directiva la genera, en `#consultar/salud`; cada vez queda en `privado.hojas_salud` quién, cuándo y cuántos, nunca de quiénes ni sus datos. No se guarda en el dispositivo.
 - En alergias, padecimientos y medicamentos, `NULL` es «sin registrar» y `''` es «no hay». No confundirlos.
 - Solo Directiva entrega insignias, directo o al confirmar un curso; el instructor propone. No dan puntos (042–043).
 - Biblioteca (044–045): solo enlaces; no subir archivos a Supabase, por espacio. El permiso se decide en `privado.ve_material`.
@@ -88,11 +89,10 @@ Una sola suite: `node tests/<nombre>.mjs`. Las pruebas usan bases efímeras y se
 
 ## Estado (14 de diciembre de 2026)
 
-**Funciona en pruebas locales:** portada y solicitudes de ingreso (perfil nuevo o ya existente), directorio de Directiva, integrantes, ficha de salud, invitaciones de cuenta, unidades, clases, ciclo anual obligatorio y periodos, calendario, asistencia, cuotas y abonos, competencia por periodo, publicaciones con campana, especialidades con cursos y biblioteca, cuadernillo, tareas y cierre de cada clase, turnos de programa con recorrido y aviso, captura offline de Directiva, cobros offline del capitán y aviso de nueva versión.
+**Funciona en pruebas locales:** portada y solicitudes de ingreso (perfil nuevo o ya existente), directorio de Directiva, integrantes, ficha de salud con hoja imprimible para campamentos, invitaciones de cuenta, unidades, clases, ciclo anual obligatorio y periodos, calendario, asistencia, cuotas y abonos, competencia por periodo, publicaciones con campana, especialidades con cursos y biblioteca, cuadernillo, tareas y cierre de cada clase, turnos de programa con recorrido y aviso, captura offline de Directiva, cobros offline del capitán y aviso de nueva versión.
 
 **Parcial:**
 - Archivo histórico: hay periodos e inscripciones por año; faltan asistencia y cuotas de años anteriores.
-- Expediente: falta una lista imprimible de salud para campamentos.
 - Cuentas: el reenvío de la invitación desaparece cuando la cuenta queda vinculada; desde ahí se usa «Olvidé mi contraseña» (`#recuperar`), que depende del SMTP de Supabase.
 - Offline: sin envío con la aplicación cerrada.
 
@@ -104,9 +104,9 @@ Una sola suite: `node tests/<nombre>.mjs`. Las pruebas usan bases efímeras y se
 
 ## Documentos
 
-- `docs/AUDITORIA.md`: matriz de requisitos (RF/RNF/CU/LEV). Es del 3–5 de noviembre; no refleja 025–052.
+- `docs/AUDITORIA.md`: matriz de requisitos (RF/RNF/CU/LEV). Es del 3–5 de noviembre; no refleja 025–053.
 - `docs/OPERACION.md`: reglas de negocio detalladas (escrito para 001–024).
-- `docs/PERIODOS_E_INSCRIPCIONES.md` (026–030 y 037), `docs/PORTADA_PUBLICA.md` (031–032, 040 y 050–051), `docs/DATOS_Y_CUENTAS.md` (033–035, 039, 041 y 049): prevalecen sobre los anteriores en sus temas.
+- `docs/PERIODOS_E_INSCRIPCIONES.md` (026–030 y 037), `docs/PORTADA_PUBLICA.md` (031–032, 040 y 050–051), `docs/DATOS_Y_CUENTAS.md` (033–035, 039, 041, 049 y 053): prevalecen sobre los anteriores en sus temas.
 - `docs/ESPECIALIDADES.md` (042–045): catálogo, insignias, cursos y biblioteca.
 - `docs/CLASES.md` (046–048): cuadernillo, tareas y cierre de cada clase.
 - `docs/TURNOS.md` (052): reparto, recorrido e intercambio de los turnos de programa.

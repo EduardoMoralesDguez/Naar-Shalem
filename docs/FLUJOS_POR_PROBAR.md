@@ -4,7 +4,7 @@ Lista para probar la página real, en orden. Marca `[x]` si salió bien o anota 
 
 ## Antes de empezar
 
-- [ ] Migraciones 040 a 052 ejecutadas en Supabase y, después, la página publicada.
+- [ ] Migraciones 040 a 053 ejecutadas en Supabase y, después, la página publicada.
 - [ ] Cuatro cuentas de prueba: Directiva, consejero, capitán y conquistador. Cada una con correo distinto.
 - [ ] El capitán y el conquistador en la **misma unidad**, y un integrante más en **otra unidad**.
 - [ ] Datos inventados, sobre todo en salud. No usar los de un menor real.
@@ -199,6 +199,17 @@ Con Directiva, en Administración → Solicitudes → «Directiva en la página 
 - [ ] **20.7** Alguien de la unidad que dirige en los próximos 7 días: lo ve en Inicio y en la campana. Otra unidad no recibe nada.
 - [ ] **20.8** Consejero, capitán y conquistador: ven los turnos, con «Tu unidad» marcada, sin lápiz, sin arrastrar y sin el motivo de las canceladas.
 - [ ] **20.9** Desactivar una unidad: sale de los turnos por venir. Crear una: entra al final del orden.
+
+## 21. Hoja de salud para campamentos (053)
+
+- [ ] **21.1** Directiva, Integrantes → Hoja de salud: la ventana ofrece las actividades por venir que no son reuniones regulares, y «Sin actividad».
+- [ ] **21.2** Elegir a varios de dos unidades, con filtro y «Marcar los que se ven»: la hoja los agrupa por unidad.
+- [ ] **21.3** Alguien con alergia sale con franja a la izquierda y el dato en negritas. «Ninguna» y «Sin registrar» se distinguen.
+- [ ] **21.4** Con una ficha incompleta: tocar el nombre, completarla y volver. La lista es la misma y el dato ya aparece.
+- [ ] **21.5** Imprimir desde la computadora: carta horizontal, solo la hoja, sin menú. Con muchas personas, cada página repite los títulos y dice «Confidencial».
+- [ ] **21.6** Guardar como PDF desde un celular Android y un iPhone: se lee completo. El iPhone puede sacarlo vertical.
+- [ ] **21.7** Consejero, capitán y conquistador: no ven el botón y, al escribir `#consultar/salud`, llegan a Integrantes.
+- [ ] **21.8** Cerrar sesión con la hoja abierta: no queda nada en pantalla.
 
 ## Detalles por corregir
 

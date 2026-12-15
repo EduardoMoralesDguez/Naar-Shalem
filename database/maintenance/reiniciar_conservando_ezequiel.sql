@@ -17,7 +17,7 @@ DO $$ BEGIN
  IF (SELECT count(*) FROM conservar_usuario)<>1 THEN
  RAISE EXCEPTION 'Se necesita exactamente un Ezequiel activo, Directiva y vinculado a Auth. No se borró nada.';
  END IF;
- IF NOT EXISTS(SELECT 1 FROM privado.migraciones WHERE version='052_turnos_programa') THEN RAISE EXCEPTION 'Aplica primero 052.';END IF;
+ IF NOT EXISTS(SELECT 1 FROM privado.migraciones WHERE version='053_hoja_salud') THEN RAISE EXCEPTION 'Aplica primero 053.';END IF;
 END $$;
 CREATE TEMP TABLE conservar_contacto ON COMMIT DROP AS SELECT * FROM privado.usuarios_contacto WHERE id_usuario IN(SELECT id_usuario FROM conservar_usuario);
 CREATE TEMP TABLE conservar_salud ON COMMIT DROP AS SELECT * FROM privado.usuarios_salud WHERE id_usuario IN(SELECT id_usuario FROM conservar_usuario);
@@ -36,7 +36,7 @@ TRUNCATE TABLE
  privado.cuota_cuentas,privado.cuota_epoca,privado.cuota_ingresos,privado.cuota_operaciones,
  privado.cuota_periodos,privado.directiva_publica,privado.historial_asistencias,
  privado.clase_avances,privado.clase_cierres,privado.clase_entregas,privado.clase_requisitos,privado.clase_tareas,privado.clases_historial,privado.clases_terminadas,privado.especialidad_alumnos,privado.especialidad_cursos,privado.especialidad_materiales,privado.especialidades_historial,privado.historial_calendario,privado.historial_organizacion,privado.historial_perfiles,
- privado.historial_vinculaciones,privado.inscripcion_tramos,privado.inscripciones,
+ privado.historial_vinculaciones,privado.hojas_salud,privado.inscripcion_tramos,privado.inscripciones,
  privado.invitaciones_cuenta,privado.resultados_lecturas,privado.resultados_publicaciones,
  privado.reuniones,privado.turnos,privado.turnos_orden,privado.unidades_revisadas,privado.usuarios_contacto,privado.usuarios_salud RESTRICT;
 INSERT INTO public.usuarios SELECT * FROM conservar_usuario;

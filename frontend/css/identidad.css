@@ -2,7 +2,7 @@
    Se carga al final y ajusta base.css, portal.css y publica.css. Los colores están en base.css. */
 /* Cada sección tiene su foto y uno de los colores del uniforme. */
 .vista { --tono:var(--azul-fuerte); --foto:url(../img/publica/hero-club.webp); --pos:50% 55%; }
-#directorio,#editor { --tono:var(--turquesa-fuerte); --foto:url(../img/publica/galeria-02.webp); --pos:50% 28%; }
+#directorio,#editor,#vistaSalud { --tono:var(--turquesa-fuerte); --foto:url(../img/publica/galeria-02.webp); --pos:50% 28%; }
 #vistaOrganizacion { --tono:var(--vino-fuerte); --foto:url(../img/publica/galeria-08.webp); --pos:50% 62%; }
 .vista:has(#calNueva) { --foto:url(../img/login/portada.webp); --pos:50% 30%; }
 #vistaCompetencia { --tono:var(--vino-fuerte); --foto:url(../img/publica/galeria-03.webp); --pos:50% 14%; }
@@ -36,7 +36,7 @@
 .boton-volver:hover:not(:disabled) { background:#C9D8EB; }
 .vista-cabecera .boton-principal,.org-perfil-cabecera .boton-principal,.vacio .boton-principal,#portadaPublica #lpSolicitud .lp-boton { background:var(--oro); color:var(--azul-fuerte); }
 .vista-cabecera .boton-principal:hover:not(:disabled),.vacio .boton-principal:hover,#portadaPublica #lpSolicitud .lp-boton:hover { background:#F4C43D; }
-.vista-cabecera > .boton-principal::before { content:"+"; font-size:1.35rem; line-height:.8; font-weight:600; }
+.vista-cabecera > .boton-principal:not(#saludImprimir)::before { content:"+"; font-size:1.35rem; line-height:.8; font-weight:600; }
 .boton-peligro,.boton-volver.cal-eliminar { background:var(--rojo-suave); color:var(--rojo-texto); }
 .boton-volver.cal-eliminar:hover:not(:disabled),.boton-peligro:hover { background:#FFD6D3; }
 .cp-guardar.cp-guardado { box-shadow:none; }

@@ -11,7 +11,7 @@ export function crearVentana(contenedor,id){
   cerrar,
   puedeSalir:()=>{if(!dialogo.open)return true;if(!puedeCerrar())return false;cerrar();return true;},
   // guardar() lanza un Error para seguir en la ventana; alConflicto renueva lo que está detrás.
-  abrir({titulo,campos,accion='Guardar',salir='Cancelar',peligro=false,guardar,alConflicto}){
+  abrir({titulo,campos,accion='Guardar',salir='Cancelar',peligro=false,espera='Guardando…',guardar,alConflicto}){
    sucio=ocupado=false;
    const form=node('form'),h=node('h2',titulo),error=node('p'),acciones=node('div'),cancelar=node('button',salir),enviar=node('button',accion);
    h.id=id+'Titulo';h.tabIndex=-1;error.setAttribute('role','alert');acciones.className='acciones';cancelar.type='button';cancelar.className='boton-volver';enviar.className=peligro?'boton-peligro':'boton-principal';
@@ -19,7 +19,7 @@ export function crearVentana(contenedor,id){
    const bloque=node('fieldset');bloque.className='ventana-campos';bloque.append(...campos);acciones.append(cancelar,enviar);form.append(h,bloque,error,acciones);
    form.oninput=()=>{sucio=true;error.textContent='';};
    form.onsubmit=async e=>{e.preventDefault();if(ocupado)return;
-    const rotulo=enviar.textContent;ocupado=true;error.textContent='';enviar.textContent='Guardando…';bloque.disabled=cancelar.disabled=enviar.disabled=true;
+    const rotulo=enviar.textContent;ocupado=true;error.textContent='';enviar.textContent=espera;bloque.disabled=cancelar.disabled=enviar.disabled=true;
     try{await guardar(form);if(form.isConnected)cerrar();}
     catch(fallo){if(!form.isConnected)return;ocupado=false;enviar.textContent=rotulo;bloque.disabled=cancelar.disabled=enviar.disabled=false;
      error.textContent=esConflicto(fallo)?'Alguien más cambió estos datos. Cierra esta ventana y vuelve a abrirla para ver lo más reciente.':mensajeError(fallo);

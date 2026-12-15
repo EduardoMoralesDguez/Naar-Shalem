@@ -81,6 +81,15 @@ Aplicar `database/migrations/039_ligar_solicitud_a_perfil.sql` antes de publicar
 - Antes de capturar, obtener por escrito la autorización del padre, madre o tutor. El formulario público no pide datos de salud.
 - La ficha no se guarda en el teléfono: sin conexión no se puede consultar.
 
+## Hoja de salud para campamentos (053)
+
+- Integrantes → Hoja de salud (`#consultar/salud`). Solo Directiva; el servidor lo comprueba en `admin_hoja_salud`.
+- Se elige la actividad (eventos, prácticas y reuniones parciales por venir, o ninguna) y quiénes van: cualquier perfil activo, también consejeros y directivos. Hasta 300.
+- Se agrupa por unidad. «Cuidados especiales» cuenta a quienes tienen alergias, padecimientos o medicamentos.
+- «Sin registrar» no es «Ninguna». Las fichas incompletas se listan arriba, con enlace a cada perfil; al volver, la hoja se genera de nuevo con la misma lista. Se puede imprimir aunque falten datos.
+- Imprime el navegador, en carta horizontal; ahí mismo se guarda como PDF. El club no conserva copia: el papel y el PDF quedan a cargo de quien los generó.
+- Cada vez que se genera, `privado.hojas_salud` guarda quién, cuándo, para qué actividad y de cuántas personas. No guarda nombres ni datos de salud. Por ahora se consulta en Supabase, no en el portal.
+
 ## Flujo y permisos
 
 - Solicitud pública: fecha de nacimiento, correo personal y tutor/contacto obligatorios; teléfono personal opcional.
