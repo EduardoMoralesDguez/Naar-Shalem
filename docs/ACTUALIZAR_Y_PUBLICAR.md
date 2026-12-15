@@ -14,6 +14,8 @@ Prueba real de actualización entre versiones: `node tests/actualizacion-ui.mjs`
 
 ---
 
+> **Actualización 051:** ejecuta `database/migrations/051_telefono_directiva_perfil.sql` después de 050 y **antes** de publicar el frontend. El contacto público de cada directivo propone el teléfono de su perfil. No publica ningún número por sí sola. Ver [PORTADA_PUBLICA.md](PORTADA_PUBLICA.md).
+
 > **Actualización 050:** ejecuta `database/migrations/050_orden_directiva.sql` después de 049 y **antes** de publicar el frontend. Permite elegir el orden de la Directiva en la página pública; mientras nadie lo cambie, sigue el orden anterior. Ver [PORTADA_PUBLICA.md](PORTADA_PUBLICA.md).
 
 > **Actualización 049:** ejecuta `database/migrations/049_telefonos_mexico.sql` después de 048 y **antes** de publicar el frontend. Los teléfonos se guardan con 10 dígitos, como `921 123 45 67`. No modifica los números existentes: uno anterior de otra longitud se conserva mientras nadie lo cambie. Ver [DATOS_Y_CUENTAS.md](DATOS_Y_CUENTAS.md).

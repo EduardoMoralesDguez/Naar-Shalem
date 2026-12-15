@@ -4,7 +4,7 @@ Lista para probar la página real, en orden. Marca `[x]` si salió bien o anota 
 
 ## Antes de empezar
 
-- [ ] Migraciones 040 a 050 ejecutadas en Supabase y, después, la página publicada.
+- [ ] Migraciones 040 a 051 ejecutadas en Supabase y, después, la página publicada.
 - [ ] Cuatro cuentas de prueba: Directiva, consejero, capitán y conquistador. Cada una con correo distinto.
 - [ ] El capitán y el conquistador en la **misma unidad**, y un integrante más en **otra unidad**.
 - [ ] Datos inventados, sobre todo en salud. No usar los de un menor real.
@@ -184,6 +184,9 @@ Con Directiva, en Administración → Solicitudes → «Directiva en la página 
 - [ ] **19.3** Abrir la página pública sin sesión: la Directiva y sus teléfonos salen en ese orden.
 - [ ] **19.4** Cambiar el cargo de alguien: conserva su lugar.
 - [ ] **19.5** Sin internet, mover a alguien: avisa y la lista regresa al orden guardado.
+- [ ] **19.6** Un directivo con teléfono en su perfil y sin teléfono público: el campo ya lo trae y el botón dice «Publicar contacto». En la página pública todavía no aparece.
+- [ ] **19.7** Cambiarlo por el número del club y publicarlo: la página muestra ese y su perfil conserva el personal.
+- [ ] **19.8** Dejarlo vacío y guardar: no aparece en la página y el campo sigue vacío al volver.
 
 ## Detalles por corregir
 

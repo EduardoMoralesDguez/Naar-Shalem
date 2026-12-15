@@ -16,7 +16,7 @@ Portal y página pública del Club de Conquistadores Naar-Shalem. Maneja datos p
 | `frontend/js/services/` | RPC, consultas, fotos y colas offline |
 | `frontend/js/lib/` | Cliente Supabase único, `crearRpc`, DOM, IndexedDB (`cuotas-local.js`) |
 | `frontend/css/` | `base.css` (colores, botones, campos, tablas), `portal.css` (pantallas), `publica.css`, `actualizacion.css`, `campos.css` (bandera, iconos y errores de los campos), `identidad.css` (colores del uniforme, encabezados con foto, botones, formularios y barra inferior del celular) |
-| `database/migrations/` | Migraciones 001–050, la fuente de verdad del SQL |
+| `database/migrations/` | Migraciones 001–051, la fuente de verdad del SQL |
 | `supabase/schema.sql` | Instalador **generado** para bases nuevas |
 | `database/admin/`, `database/maintenance/` | Scripts manuales; varios borran datos |
 
@@ -74,6 +74,7 @@ Una sola suite: `node tests/<nombre>.mjs`. Las pruebas usan bases efímeras y se
 - Semana domingo–sábado; fechas en `America/Mexico_City`.
 - Una solicitud de alguien que ya está en el club se liga a su perfil (039): la revisión muestra los parecidos y Directiva decide; nunca se vincula sola ni se reemplaza un dato sin elegirlo. Cada cuenta necesita un correo distinto.
 - Teléfonos (049): 10 dígitos, guardados como `921 123 45 67`. Los revisa el disparador `a_revisar_telefonos`, que debe correr antes que `limitar_solicitudes`. Un número anterior distinto se conserva si no cambia.
+- El teléfono del perfil de un directivo es privado (051): se propone en su contacto público y solo se publica al guardarlo.
 - El formulario público admite 3 solicitudes por hora y 10 al día por conexión, 30 por hora en total (040). No guardar direcciones IP.
 - Datos personales y ficha de salud (041): Directiva edita todo. El consejero consulta los de su unidad y los de su clase; el capitán solo los de su unidad y sin padecimientos ni medicamentos. El propio titular no tiene acceso. El permiso se decide en `privado.acceso_expediente`.
 - En alergias, padecimientos y medicamentos, `NULL` es «sin registrar» y `''` es «no hay». No confundirlos.
@@ -102,9 +103,9 @@ Una sola suite: `node tests/<nombre>.mjs`. Las pruebas usan bases efímeras y se
 
 ## Documentos
 
-- `docs/AUDITORIA.md`: matriz de requisitos (RF/RNF/CU/LEV). Es del 3–5 de noviembre; no refleja 025–050.
+- `docs/AUDITORIA.md`: matriz de requisitos (RF/RNF/CU/LEV). Es del 3–5 de noviembre; no refleja 025–051.
 - `docs/OPERACION.md`: reglas de negocio detalladas (escrito para 001–024).
-- `docs/PERIODOS_E_INSCRIPCIONES.md` (026–030 y 037), `docs/PORTADA_PUBLICA.md` (031–032, 040 y 050), `docs/DATOS_Y_CUENTAS.md` (033–035, 039, 041 y 049): prevalecen sobre los anteriores en sus temas.
+- `docs/PERIODOS_E_INSCRIPCIONES.md` (026–030 y 037), `docs/PORTADA_PUBLICA.md` (031–032, 040 y 050–051), `docs/DATOS_Y_CUENTAS.md` (033–035, 039, 041 y 049): prevalecen sobre los anteriores en sus temas.
 - `docs/ESPECIALIDADES.md` (042–045): catálogo, insignias, cursos y biblioteca.
 - `docs/CLASES.md` (046–048): cuadernillo, tareas y cierre de cada clase.
 - `docs/ACTUALIZAR_Y_PUBLICAR.md`: publicación; lo vigente está arriba y lo histórico abajo.

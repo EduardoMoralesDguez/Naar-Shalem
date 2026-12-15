@@ -3,10 +3,10 @@ import {abrirPortal} from './lib/portal.mjs';
 import assert from 'node:assert/strict';
 const setup=`
 const persona=(n,nombres,apellido,rol)=>({id_usuario:'d'+n,nombres,apellido,rol,unidad:null,clase:null,es_activo:true,es_directiva:rol==='directiva'});
-window.fixture={actor:null,listener:null,llamadas:[],users:[persona(1,'Raquel','Méndez','directiva'),persona(2,'Samuel','Ortega','directiva'),persona(3,'Noemí','Lara','directiva'),persona(4,'Elías','Ortiz','directiva'),persona(5,'Ana','Pérez','conquistador')],orden:['d1','d2','d3','d4'],cargos:{d1:'Directora',d2:'Subdirector',d3:'Secretaria',d4:'Tesorero'},guardados:[]};
+window.fixture={actor:null,listener:null,llamadas:[],users:[persona(1,'Raquel','Méndez','directiva'),persona(2,'Samuel','Ortega','directiva'),persona(3,'Noemí','Lara','directiva'),persona(4,'Elías','Ortiz','directiva'),persona(5,'Ana','Pérez','conquistador')],orden:['d1','d2','d3','d4'],cargos:{d1:'Directora',d2:'Subdirector',d3:'Secretaria',d4:'Tesorero'},guardados:[],telefonos:{},perfil:{d2:'921 555 01 20'}};
 const f=window.fixture;f.emit=n=>{f.actor=n;f.listener('SIGNED_IN',{access_token:'token-'+n,user:{id:'auth-'+n}});};
-const lista=()=>f.orden.map(id=>{const u=f.users.find(u=>u.id_usuario===id);return {id_usuario:id,nombre:u.nombres+' '+u.apellido,cargo:f.cargos[id],telefono:'',foto_path:null,url_foto:null};});
-f.rpc={directiva_publicada:lista,admin_directiva_publica:lista,admin_contacto_directiva:({p_usuario,p_cargo})=>{f.cargos[p_usuario]=p_cargo;return null;},
+const lista=()=>f.orden.map(id=>{const u=f.users.find(u=>u.id_usuario===id);return {id_usuario:id,nombre:u.nombres+' '+u.apellido,cargo:f.cargos[id],telefono:f.telefonos[id]||'',foto_path:null,url_foto:null};});
+f.rpc={directiva_publicada:lista,admin_directiva_publica:()=>lista().map(d=>({...d,telefono_perfil:f.perfil[d.id_usuario]||null})),admin_contacto_directiva:({p_usuario,p_cargo,p_telefono})=>{f.cargos[p_usuario]=p_cargo;f.telefonos[p_usuario]=p_telefono;delete f.perfil[p_usuario];return null;},
  admin_ordenar_directiva:async({p_ids})=>{f.guardados.push(p_ids.join());if(f.lento)await new Promise(r=>setTimeout(r,f.lento));if(f.falla){const e=f.falla;f.falla=null;throw Object.assign(new Error(e.message),e);}f.orden=p_ids;return null;}};`;
 const t=await abrirPortal({nombre:'orden',puerto:8197,cdp:9397,setup,vista:'#vistaSolicitudes',dialogo:'soDialogo'});
 const {send,evaluate,waitFor}=t,ver=()=>evaluate("[...document.querySelectorAll('.orden-fila')].map(f=>f.dataset.id).join()"),espera=ms=>new Promise(r=>setTimeout(r,ms));
@@ -21,6 +21,12 @@ const tecla=async(key,code)=>{for(const type of ['keyDown','keyUp'])await send('
 const abrir=async()=>{await t.ir('administracion/solicitudes',"document.querySelectorAll('.orden-fila').length===4");await evaluate("document.querySelector('.so-contactos').open=true;document.getElementById('soOrden').scrollIntoView({block:'center',behavior:'instant'})");await espera(100);};
 try{
  await t.entrar(0);await abrir();assert.equal(await ver(),'d1,d2,d3,d4');
+ // El teléfono del perfil llega escrito, pero no se publica hasta guardar; se puede cambiar.
+ const deD2=x=>evaluate(`(()=>{const c=document.querySelector('#soDirectiva [data-id=d2]');return ${x};})()`);
+ assert.equal(await deD2("c.elements.telefono.value"),'921 555 01 20');assert.equal(await deD2("c.querySelector('.boton-principal').textContent"),'Publicar contacto');await deD2("c.scrollIntoView({block:'center',behavior:'instant'})");await t.shot('telefono');
+ assert.equal(await evaluate("document.querySelector('#soDirectiva [data-id=d1]').elements.telefono.value+document.querySelector('#soDirectiva [data-id=d1] .boton-principal').textContent"),'Guardar contacto');assert.equal(await evaluate("JSON.stringify(fixture.telefonos)"),'{}');
+ await evaluate("{const c=document.querySelector('#soDirectiva [data-id=d2]'),i=c.elements.telefono;i.value='9215550188';i.dispatchEvent(new Event('input',{bubbles:true}));c.requestSubmit();}");await waitFor("fixture.telefonos.d2==='921 555 01 88'");await waitFor("document.querySelector('#soDirectiva [data-id=d2] .boton-principal').textContent==='Guardar contacto'");
+ await evaluate("document.getElementById('soOrden').scrollIntoView({block:'center',behavior:'instant'})");await espera(100);
  // Ratón: hacia abajo, hacia arriba y desde cualquier parte de la fila.
  const suelta=await arrastrar('d1','d3',{soltar:false});assert.equal(await ver(),'d2,d3,d1,d4');assert.equal(await lugares(),'1,2,3,4');await t.shot('arrastrando');await suelta();await waitFor("fixture.orden.join()==='d2,d3,d1,d4'");
  await waitFor("document.querySelector('.orden-estado').textContent==='Orden guardado.'");await t.shot('escritorio');
