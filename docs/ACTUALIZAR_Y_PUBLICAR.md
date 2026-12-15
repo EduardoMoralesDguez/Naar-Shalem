@@ -14,7 +14,7 @@ Prueba real de actualización entre versiones: `node tests/actualizacion-ui.mjs`
 
 ---
 
-> **Actualización 046–047:** ejecuta, en orden, `046_cuadernillos.sql` y `047_tareas_clase.sql` **antes** de publicar el frontend. Ver [CLASES.md](CLASES.md).
+> **Actualización 046–048:** ejecuta, en orden, `046_cuadernillos.sql`, `047_tareas_clase.sql` y `048_cierre_clase.sql` **antes** de publicar el frontend. Ver [CLASES.md](CLASES.md).
 
 > **Actualización 042–045:** ejecuta, en orden y **antes** de publicar el frontend, `042_especialidades.sql`, `043_cursos_especialidades.sql`, `044_biblioteca.sql` y `045_biblioteca_enlaces.sql`. Ver [ESPECIALIDADES.md](ESPECIALIDADES.md).
 

@@ -1,6 +1,7 @@
 import {crearNodo as node} from './dom.js';
 // Lista para marcar varios integrantes, con filtros por unidad y clase. Lo marcado se conserva al filtrar.
-export function elegirIntegrantes(usuarios,{marcados=[],bloqueados=new Map(),alCambiar=()=>{}}={}){
+// detalles: texto propio de cada fila en lugar de unidad y clase.
+export function elegirIntegrantes(usuarios,{marcados=[],bloqueados=new Map(),detalles=new Map(),alCambiar=()=>{}}={}){
  const elegidos=new Set(marcados),caja=node('div');caja.className='elegir';
  const opciones=clave=>[...new Set(usuarios.map(u=>u[clave]).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'es'));
  const filtro=(titulo,clave)=>{const l=node('label',titulo),s=node('select');s.append(new Option('Todas',''),...opciones(clave).map(x=>new Option(x,x)));l.append(s);l.hidden=opciones(clave).length<2;return [l,s];};
@@ -15,7 +16,7 @@ export function elegirIntegrantes(usuarios,{marcados=[],bloqueados=new Map(),alC
  const pintar=()=>{const v=visibles();
   lista.replaceChildren(...v.map(u=>{const id=u.id_usuario,l=node('label'),c=node('input'),texto=node('span'),nota=bloqueados.get(id);
    l.className='elegir-fila';c.type='checkbox';c.value=id;c.checked=elegidos.has(id);c.disabled=Boolean(nota);c.onchange=()=>{c.checked?elegidos.add(id):elegidos.delete(id);contar();};
-   texto.append(node('strong',nombre(u)),node('small',nota||[u.unidad||'Sin unidad',u.clase||'Sin clase'].join(' · ')));l.append(c,texto);return l;}));
+   texto.append(node('strong',nombre(u)),node('small',nota||detalles.get(id)||[u.unidad||'Sin unidad',u.clase||'Sin clase'].join(' · ')));l.append(c,texto);return l;}));
   if(!v.length)lista.append(node('p','Nadie coincide con ese filtro.'));
   todos.disabled=!v.some(u=>!bloqueados.has(u.id_usuario));};
  // Filtrar no es un cambio por guardar.

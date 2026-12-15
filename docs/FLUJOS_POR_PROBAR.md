@@ -4,7 +4,7 @@ Lista para probar la página real, en orden. Marca `[x]` si salió bien o anota 
 
 ## Antes de empezar
 
-- [ ] Migraciones 040 a 047 ejecutadas en Supabase y, después, la página publicada.
+- [ ] Migraciones 040 a 048 ejecutadas en Supabase y, después, la página publicada.
 - [ ] Cuatro cuentas de prueba: Directiva, consejero, capitán y conquistador. Cada una con correo distinto.
 - [ ] El capitán y el conquistador en la **misma unidad**, y un integrante más en **otra unidad**.
 - [ ] Datos inventados, sobre todo en salud. No usar los de un menor real.
@@ -144,6 +144,18 @@ Con las mismas cuentas del flujo 14.
 - [ ] **15.7** «Deshacer» pide confirmación y la regresa a pendiente.
 - [ ] **15.8** Conquistador de otra clase: no ve la tarea.
 - [ ] **15.9** Editar la fecha, y quitar una tarea de prueba.
+
+## 16. Clases: cierre
+
+Con las mismas cuentas del flujo 14. Para probarlo, marca todo el cuadernillo a un alumno.
+
+- [ ] **16.1** Consejero: en «Alumnos», «Proponer cierre». Ese alumno ya viene marcado; agrega una nota y envía.
+- [ ] **16.2** Directiva: Inicio avisa del cierre por confirmar. Lo devuelve con una nota.
+- [ ] **16.3** Consejero: Inicio muestra la nota. Propone de nuevo, ahora con dos alumnos.
+- [ ] **16.4** Directiva: confirma con la fecha de investidura. Los dos aparecen como «Terminó el…».
+- [ ] **16.5** Conquistador: ve «Terminaste esta clase» en su cuadernillo y «Clases terminadas» en su perfil.
+- [ ] **16.6** Un capitán de otra unidad no ve esa clase terminada si no puede ver el perfil.
+- [ ] **16.7** Directiva: «Quitar cierre» a uno de prueba; desaparece de su perfil.
 
 ## Detalles por corregir
 

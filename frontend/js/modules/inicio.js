@@ -3,7 +3,7 @@ import { obtenerOrganizacion } from '../services/organizacion.js';
 import { obtenerCobrosPorRevisar } from '../services/cuotas.js';
 import { fichasPendientes } from '../services/personales.js';
 import { cursosPorConfirmar } from '../services/especialidades.js';
-import { misTareas } from '../services/clases.js';
+import { misTareas, cierresPendientes } from '../services/clases.js';
 import { obtenerEstadoCiclo } from '../services/ciclo.js';
 import { avisoCiclo } from '../lib/ciclo.js';
 import { crearNodo } from '../lib/dom.js';
@@ -94,6 +94,13 @@ export async function cargarInicio(perfil, vigente, silencioso = false) {
       const dia = proxima && fecha(proxima.entrega).toLocaleDateString('es-MX', { day: 'numeric', month: 'short' });
       avisar('tareas', m?.por_revisar ? { texto: `${m.por_revisar} ${m.por_revisar === 1 ? 'tarea' : 'tareas'} de tu clase por revisar.`, enlace: 'Revisar', ruta }
         : n ? { texto: n === 1 ? `Tarea ${proxima.devuelta ? 'por corregir' : 'pendiente'}: ${proxima.titulo}, para el ${dia}.` : `${n} tareas pendientes. La primera, ${proxima.titulo}, es para el ${dia}.`, enlace: 'Ver', ruta } : null);
+    }),
+    cierresPendientes().then(lista => {
+      if (!vigente()) return;
+      const k = lista[0], alumnos = n => n === 1 ? '1 alumno' : `${n} alumnos`;
+      avisar('cierres', !k ? null : !admin ? { texto: `La Directiva devolvió el cierre de ${k.nombre}: ${k.nota}`, enlace: 'Ver', ruta: `#clases/${k.id_clase}/alumnos` }
+        : lista.length === 1 ? { texto: `Cierre de ${k.nombre} por confirmar: ${alumnos(k.cuantos)}.`, enlace: 'Revisar', ruta: `#clases/${k.id_clase}/alumnos` }
+        : { texto: `${lista.length} cierres de clase por confirmar.`, enlace: 'Revisar', ruta: '#clases' });
     }),
     consultaCiclo.then(estado => {
       if (!vigente() || !estado) return;

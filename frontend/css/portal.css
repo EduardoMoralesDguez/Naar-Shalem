@@ -195,6 +195,18 @@ body:has(#aplicacion:not([hidden])) .portal-contenido { margin-left:var(--menu);
 .ta-enviada { background:var(--oro-suave); color:var(--oro-texto); }
 .ta-devuelta { background:var(--rojo-suave); color:var(--rojo-texto); }
 .ta-entregada { background:var(--verde-suave); color:var(--verde-texto); }
+.cla-cierre { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:12px 20px; border-left:4px solid var(--linea); }
+.cla-cierre > .es-texto { flex:1 1 280px; display:grid; gap:4px; }
+.cla-cierre[data-estado=propuesto] { border-left-color:var(--oro); }
+.cla-cierre[data-estado=devuelto] { border-left-color:var(--rojo); }
+.cla-terminada { margin-top:6px; color:var(--verde-texto); font-weight:600; }
+.perfil-terminadas { display:flex; flex-wrap:wrap; gap:10px; margin:8px 0 0; padding:0; list-style:none; }
+.perfil-terminadas li { display:flex; align-items:center; gap:10px; padding:8px 14px 8px 10px; border:1px solid var(--linea); border-radius:999px; }
+.perfil-terminadas span:last-child { display:grid; line-height:1.25; }
+.perfil-terminadas small { color:var(--suave); }
+.cla-punto { width:14px; height:14px; flex:none; border-radius:50%; background:var(--azul); }
+.perfil-clase h3 + .perfil-terminadas { margin-top:8px; }
+.perfil-clase .avance + h3 { margin-top:18px; }
 .cla-cita { padding:10px 14px; border-radius:var(--radio-campo); background:var(--azul-suave); overflow-wrap:anywhere; }
 .cla-lista { max-height:min(46vh,420px); }
 .cla-lista h3 { position:sticky; top:0; padding:8px 14px; background:var(--azul-suave); font-size:.92rem; }

@@ -1,6 +1,6 @@
 # Clases y cuadernillos
 
-Se construye en tres partes. Listas: **1, cuadernillo** (046) y **2, tareas** (047). Sigue la 3: cierre de clase e historial.
+Tres partes: **1, cuadernillo** (046); **2, tareas** (047); **3, cierre de clase** (048).
 
 ## Parte 1: cuadernillo (046)
 
@@ -76,6 +76,35 @@ Pestaña **Tareas** de cada clase (`#clases/<id>/tareas`).
 - RPC: `clase_tareas`, `clase_tarea_guardar`, `clase_tarea_quitar`, `clase_tarea_enviar`, `clase_tarea_revisar` y `mis_tareas` (avisos de Inicio).
 - El permiso es el mismo del cuadernillo: `privado.dirige_clase`.
 
+## Parte 3: cierre de clase (048)
+
+Panel **Cierre de la clase**, arriba de la pestaña Alumnos (`#clases/<id>/alumnos`).
+
+1. El consejero pulsa «Proponer cierre». Ya vienen marcados quienes cumplieron todo el cuadernillo; puede quitar o agregar y dejar una nota.
+2. La Directiva recibe el aviso en Inicio. Revisa, ajusta la lista si hace falta y confirma con la **fecha de investidura**, o la devuelve con una nota.
+3. Si la devuelve, el consejero ve el motivo en Inicio y propone de nuevo.
+
+| Quién | Puede |
+| --- | --- |
+| Consejero de la clase | Proponer, cambiar la propuesta o retirarla |
+| Directiva | Confirmar, devolver, cerrar sin propuesta y quitar un cierre hecho por error |
+| Alumno | Ver «Terminaste esta clase» en su cuadernillo y la clase en su perfil |
+
+### Reglas
+
+- Cada persona termina cada clase una sola vez. Quien ya terminó no entra en otra propuesta.
+- Completar el cuadernillo no es obligatorio: la lista lo sugiere, la Directiva decide.
+- Se puede cerrar en varias rondas: quien termine después entra en una propuesta nueva.
+- La fecha de investidura es del año del ciclo y no puede ser futura.
+- El perfil muestra **Clases terminadas** con su fecha. Las ve quien puede ver ese perfil, como las insignias.
+- El historial se conserva al cerrar el año; una propuesta sin confirmar se queda en su ciclo.
+- No da puntos.
+
+### Para desarrollo
+
+- Tablas `privado.clase_cierres` (propuesta del ciclo) y `privado.clases_terminadas` (historial por persona).
+- RPC: `clase_cierre`, `clase_cierre_proponer` (sin integrantes, retira), `clase_cierre_resolver` (`confirmar` o `devolver`), `clase_terminada_quitar`, `cierres_pendientes` (avisos de Inicio) y `clases_terminadas` (perfil).
+
 ## Verificación
 
-`tests/cuadernillos-sql.mjs`, `tests/tareas-clase-sql.mjs` y `tests/clases-ui.mjs`. En la página real, flujos 14 y 15 de `FLUJOS_POR_PROBAR.md`.
+`tests/cuadernillos-sql.mjs`, `tests/tareas-clase-sql.mjs`, `tests/cierre-clase-sql.mjs` y `tests/clases-ui.mjs`. En la página real, flujos 14 a 16 de `FLUJOS_POR_PROBAR.md`.

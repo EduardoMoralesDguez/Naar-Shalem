@@ -13,5 +13,11 @@ export const guardarTarea=(id,version,datos)=>rpc('clase_tarea_guardar',{p_id:id
 export const quitarTarea=id=>rpc('clase_tarea_quitar',{p_id:id});
 export const enviarTarea=(id,enlace)=>rpc('clase_tarea_enviar',{p_id:id,p_enlace:enlace});
 export const revisarTarea=(id,usuarios,estado,nota=null)=>rpc('clase_tarea_revisar',{p_id:id,p_usuarios:usuarios,p_estado:estado,p_nota:nota});
+export const obtenerCierre=clase=>rpc('clase_cierre',{p_clase:clase});
+export const proponerCierre=(clase,version,usuarios,nota=null)=>rpc('clase_cierre_proponer',{p_clase:clase,p_version:version,p_usuarios:usuarios,p_nota:nota});
+export const resolverCierre=(clase,version,accion,usuarios,fecha=null,nota=null)=>rpc('clase_cierre_resolver',{p_clase:clase,p_version:version,p_accion:accion,p_usuarios:usuarios,p_fecha:fecha,p_nota:nota});
+export const quitarTerminada=(usuario,clase)=>rpc('clase_terminada_quitar',{p_usuario:usuario,p_clase:clase});
+export const cierresPendientes=()=>rpc('cierres_pendientes');
+export const clasesTerminadas=usuario=>rpc('clases_terminadas',{p_usuario:usuario});
 // marcar y quitar: listas de {requisito,usuario}, solo con lo que cambió.
 export const guardarAvance=(clase,fecha,marcar,quitar)=>rpc('cuadernillo_avance',{p_clase:clase,p_fecha:fecha,p_marcar:marcar,p_quitar:quitar});
