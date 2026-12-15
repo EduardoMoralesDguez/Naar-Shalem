@@ -4,9 +4,13 @@
   --oro:#E5AD16; --oro-suave:#FFF7DF; --oro-texto:#855B00;
   --rojo:#FF1A10; --rojo-texto:#C4120A; --rojo-suave:#FFEDEC;
   --verde-texto:#1B6B3F; --verde-suave:#E6F5EC;
-  --tinta:#102B4E; --suave:#5B7090; --linea:#DCE3ED; --linea-campo:#CBD6E5;
-  --fondo:#F4F6F9; --blanco:#fff;
-  --radio:14px; --radio-campo:10px;
+  --tinta:#102B4E; --suave:#5B7090; --linea:#DCE3ED; --linea-campo:#8296B3;
+  --fondo:#F1F4F9; --blanco:#fff;
+  --radio:16px; --radio-campo:10px;
+  --vino:#8A1650; --vino-fuerte:#640E39; --vino-suave:#FBEAF2;
+  --turquesa:#0B7285; --turquesa-fuerte:#07505E; --turquesa-suave:#E3F5F8;
+  --franja:linear-gradient(90deg,#2F74C8 0 34%,var(--oro) 34% 67%,var(--rojo) 67%);
+  --sombra:0 1px 2px #0D274B14,0 6px 18px #0D274B0F;
   --letra:"Segoe UI Variable Text","Segoe UI",system-ui,-apple-system,Roboto,"Helvetica Neue",Arial,sans-serif;
 }
 *,*::before,*::after { box-sizing:border-box; }

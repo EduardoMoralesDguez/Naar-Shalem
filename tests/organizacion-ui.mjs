@@ -175,6 +175,9 @@ await evaluate("document.querySelector('#orgUnidadLista button').click();documen
 await evaluate("document.querySelector('#orgCampos [name=foto]').value='jaspe.webp';document.querySelector('#orgCampos [name=porra]').value='Nuestra unidad';document.getElementById('orgForm').requestSubmit()");await waitFor("!document.getElementById('orgDialogo').open");assert.equal(await evaluate("fixture.ultimaOperacion.a"),'identidad');
 await send('Emulation.setDeviceMetricsOverride',{width:390,height:844,deviceScaleFactor:1,mobile:true});await shot('organizacion-mobile');
 assert.equal(await evaluate("fixture.ultimaOperacion.d.url_foto"),'img/unidades/jaspe.webp');
+assert.deepEqual(await evaluate("[...document.querySelectorAll('#barraMovil > *')].map(e=>e.textContent.trim())"),['Inicio','Calendario','Competencia','Clases','Más']);assert.equal(await evaluate("document.querySelector('#barraMovil button').getBoundingClientRect().bottom<=innerHeight&&document.querySelector('#barraMovil button').offsetParent!==undefined"),true);
+await evaluate("document.querySelector('#barraMovil button').click()");assert.equal(await evaluate("document.querySelector('#barraMovil button').getAttribute('aria-expanded')"),'true');
+await evaluate("document.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape'}))");assert.equal(await evaluate("document.activeElement===document.querySelector('#barraMovil button')&&!document.body.classList.contains('panel-abierto')"),true);
 await evaluate("document.getElementById('panelMenu').click()");assert.equal(await evaluate("document.getElementById('panelMenu').getAttribute('aria-expanded')"),'true');await shot('menu-mobile');
 await evaluate("document.getElementById('panelSombra').click()");assert.equal(await evaluate("document.getElementById('panelMenu').getAttribute('aria-expanded')"),'false');
 assert.equal(await evaluate("document.documentElement.scrollWidth<=window.innerWidth"),true);

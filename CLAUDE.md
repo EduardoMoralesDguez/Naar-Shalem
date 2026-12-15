@@ -15,7 +15,7 @@ Portal y página pública del Club de Conquistadores Naar-Shalem. Maneja datos p
 | `frontend/js/modules/` | Vistas; los módulos grandes se importan al abrirse (`lib/carga-modulos.js`) |
 | `frontend/js/services/` | RPC, consultas, fotos y colas offline |
 | `frontend/js/lib/` | Cliente Supabase único, `crearRpc`, DOM, IndexedDB (`cuotas-local.js`) |
-| `frontend/css/` | `base.css` (colores, botones, campos, tablas), `portal.css` (pantallas), `publica.css`, `actualizacion.css` |
+| `frontend/css/` | `base.css` (colores, botones, campos, tablas), `portal.css` (pantallas), `publica.css`, `actualizacion.css`, `identidad.css` (se carga al final: colores del uniforme, encabezados con foto, botones, formularios y barra inferior del celular) |
 | `database/migrations/` | Migraciones 001–048, la fuente de verdad del SQL |
 | `supabase/schema.sql` | Instalador **generado** para bases nuevas |
 | `database/admin/`, `database/maintenance/` | Scripts manuales; varios borran datos |
@@ -57,7 +57,7 @@ Una sola suite: `node tests/<nombre>.mjs`. Las pruebas usan bases efímeras y se
 - `frontend/js/config.js` solo contiene valores públicos. Vercel no inyecta variables ahí.
 - `frontend/novedades.json` tiene el texto del aviso de actualización (1–4 frases breves).
 - Al cambiar el aviso de privacidad, actualizar a la vez `PRIVACIDAD_VERSION` en `portada.js` y la política de inserción SQL; si difieren, se rechazan las solicitudes.
-- Conservar identidad: azul marino `#173B70` y `#0D274B`, dorado `#E5AD16`, rojo `#FF1A10`, blanco, "Siervo de Dios". Los colores se cambian en las variables de `base.css`.
+- Conservar identidad: azul marino `#173B70` y `#0D274B`, dorado `#E5AD16`, rojo `#FF1A10`, blanco, más el vino `#8A1650` y el turquesa `#0B7285` del uniforme, "Siervo de Dios". Dorado para la acción principal de la pantalla, azul para guardar, tono suave para lo demás. Los colores se cambian en las variables de `base.css`.
 
 ## Reglas de negocio esenciales
 

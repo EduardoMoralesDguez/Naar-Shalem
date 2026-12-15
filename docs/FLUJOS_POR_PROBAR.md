@@ -157,6 +157,14 @@ Con las mismas cuentas del flujo 14. Para probarlo, marca todo el cuadernillo a 
 - [ ] **16.6** Un capitán de otra unidad no ve esa clase terminada si no puede ver el perfil.
 - [ ] **16.7** Directiva: «Quitar cierre» a uno de prueba; desaparece de su perfil.
 
+## 17. Diseño nuevo
+
+- [ ] **17.1** En el teléfono, la barra de abajo lleva a Inicio, Calendario, Competencia y Clases; «Más» abre el menú completo.
+- [ ] **17.2** La barra no tapa el último botón de ninguna pantalla, ni al abrir el teclado.
+- [ ] **17.3** Las fotos de los encabezados se ven bien en el teléfono y el título se lee.
+- [ ] **17.4** Al capturar puntos, la asistencia cambia de color: verde, amarillo o rojo.
+- [ ] **17.5** Abrir una ventana de registro en el teléfono: se ven el título, los campos y los botones.
+
 ## Detalles por corregir
 
 | Flujo | Cuenta y aparato | Qué pasó | Qué esperabas | Estado |
