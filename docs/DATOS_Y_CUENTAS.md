@@ -68,6 +68,26 @@ Aplicar `database/migrations/039_ligar_solicitud_a_perfil.sql` antes de publicar
 - Si otra persona cambió el perfil durante la revisión, se vuelve a comparar.
 - Los perfiles duplicados antes de 039 no se unen automáticamente.
 
+## Ficha completa, domicilio e iglesia (059)
+
+Prevalece sobre la tabla de 041 de abajo.
+
+| Dato | Directiva | Consejero de su unidad o clase | Capitán de su unidad | Titular |
+| --- | --- | --- | --- | --- |
+| Alergias, alergia a medicamentos, tipo de sangre y teléfono de emergencia | Edita | Consulta | Consulta | Sin acceso |
+| Resto de la ficha (seguro, lesión o enfermedad, medicamento, historia médica) | Edita | Sin acceso | Sin acceso | Sin acceso |
+| Datos personales, domicilio, bautismo e iglesia | Edita | Sin acceso | Sin acceso | Sin acceso |
+
+- **Solicitud en tres pasos** (aviso `2026-12-17`): el conquistador (fecha obligatoria, clase a cursar, correo y teléfono opcionales), tutor y domicilio (parentesco, teléfono del tutor o de emergencia, teléfono de casa opcional, calle, ciudad, estado, CP, ¿bautizado?, iglesia) y la ficha de salud. Con este aviso la ficha es obligatoria y debe venir respondida completa; con los anteriores no se acepta ficha.
+- La clase a cursar solo se muestra en la revisión; Directiva asigna la clase en Asignaciones. Sin correo no hay cuenta: solo perfil.
+- **Crear perfil** copia domicilio, iglesia y ficha; la ficha queda como «Llenada en la solicitud» con la fecha del aviso aceptado. **Ligar a un perfil** solo llena lo vacío: la ficha guardada no se reemplaza.
+- El tutor es el contacto de emergencia: `nombre_tutor`, `celular_tutor` y el parentesco se copian a los campos de emergencia que usa la hoja de salud. Para un adulto la sección se llama «Contacto de emergencia».
+- `admin_personales` solo cambia las claves que recibe e ignora `tipo_sangre`, que pertenece a la ficha. `admin_salud` exige las ocho claves de la ficha (`seguro`, `padecimientos`, `alergias`, `alergia_medicamentos`, `medicamentos`, `tipo_sangre`, `historial`, `historial_otro`).
+- Una ficha está **completa** cuando cada respuesta está registrada (`''` cuenta como «No») y hay teléfono de emergencia. Las fichas anteriores aparecen como «Incompleta» hasta terminarlas.
+- La historia médica usa la lista fija `privado.historial_opciones()`, que debe coincidir con `HISTORIAL` de `frontend/js/lib/ficha.js`.
+- El perfil muestra un resumen (Completa / Incompleta / Sin registrar y alertas); la ficha completa está en `#ficha/<id>`, solo para Directiva.
+- **Fecha de nacimiento obligatoria** al registrar (`admin_registrar_integrante`); `admin_guardar_perfil` ya no crea perfiles sin ella. Inicio avisa «N integrantes sin fecha de nacimiento» y abre `#consultar/sin-fecha`.
+
 ## Ficha de salud (041)
 
 | Dato | Directiva | Consejero de su unidad o clase | Capitán de su unidad |

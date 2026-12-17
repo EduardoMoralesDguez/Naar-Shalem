@@ -75,7 +75,7 @@ try{
  await entrar(5);await assert.rejects(op('reabrir_ciclo'),codigo('42501',/administrador/));await entrar(4);await op('reabrir_ciclo');
 
  // Salud: queda quién y de quién, nunca el contenido.
- const ficha=J({tipo_sangre:'O+',alergias:'Nueces secretas',padecimientos:'',medicamentos:'',contacto_emergencia:'',emergencia_parentesco:'',emergencia_telefono:''});await rpc(5,'admin_salud',uid(6),(await rpc(5,'perfil_personales',uid(6))).version_salud,ficha);
+ const ficha=J({seguro:'IMSS',tipo_sangre:'O+',alergias:'Nueces secretas',alergia_medicamentos:'',padecimientos:'',medicamentos:'',historial:[],historial_otro:null});await rpc(5,'admin_salud',uid(6),(await rpc(5,'perfil_personales',uid(6))).version_salud,ficha);
  const h=await rpc(4,'pagina_historial',null);assert.ok(h.hechos.some(x=>x.texto==='Cambió la ficha de salud de Laura Prueba'&&x.autor==='Ana Prueba'));assert.doesNotMatch(J(h),/Nueces|O\+/);assert.doesNotMatch(J((await dueno(()=>q('select * from privado.pagina_bitacora'))).rows),/Nueces/);
  assert.deepEqual((await textos('cargos')).slice(0,4),['Quitó de respaldo a Ana Prueba','Eligió de respaldo a Ana Prueba','Quitó el cargo de Directiva a Laura Prueba','Nombró directivo a Laura Prueba']);
  assert.deepEqual((await textos('cuentas')).filter(t=>/Luis/.test(t)),['Desbloqueó la cuenta de Luis Prueba','Bloqueó la cuenta de Luis Prueba']);assert.deepEqual(await textos('anios'),['Reabrió el año '+new Date().getFullYear()]);

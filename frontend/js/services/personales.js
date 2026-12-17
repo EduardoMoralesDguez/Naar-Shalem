@@ -5,6 +5,7 @@ export const leerPersonales=id=>rpc('perfil_personales',{p_usuario:id});
 export const guardarPersonales=(id,datos)=>rpc('admin_personales',{p_usuario:id,p_datos:datos});
 export const guardarSalud=(id,version,datos)=>rpc('admin_salud',{p_usuario:id,p_version:version,p_datos:datos});
 export const fichasPendientes=()=>rpc('admin_fichas_pendientes');
+export const sinNacimiento=()=>rpc('admin_sin_nacimiento');
 export const decidirCuenta=(id,aprobar)=>rpc('admin_decidir_cuenta',{p_usuario:id,p_aprobar:aprobar});
 export async function invitarCuenta(id){
  const {data,error}=await obtenerSupabase().functions.invoke('invitar-integrante',{body:{id_usuario:id}});

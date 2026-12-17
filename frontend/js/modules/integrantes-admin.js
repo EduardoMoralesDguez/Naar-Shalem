@@ -104,6 +104,11 @@ export async function abrirEditor(id, callback) {
     });
 
     campo('rol').disabled = registro.rol === 'directiva';
+    // Al registrar, la fecha de nacimiento es obligatoria; después se cambia en «Datos personales».
+    $('adminNacimiento').hidden = Boolean(usuario);
+    campo('fecha_nacimiento').required = !usuario;
+    campo('fecha_nacimiento').value = '';
+    campo('fecha_nacimiento').max = new Date().toLocaleDateString('en-CA');
 
     for (const [clave, lista] of [
       ['id_unidad', opciones.unidades],
@@ -195,6 +200,7 @@ form.addEventListener('submit', async evento => {
       id_clase: campo('id_clase').value || null,
       foto_path: registro.foto_path,
       url_foto: registro.url_foto,
+      fecha_nacimiento: registro.version_perfil == null ? campo('fecha_nacimiento').value : null,
     };
 
     const id = await guardarIntegrante(datos);

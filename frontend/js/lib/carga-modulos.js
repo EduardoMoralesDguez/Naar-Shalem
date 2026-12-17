@@ -18,6 +18,7 @@ export const competencia=modulo(async()=>{const [m]=await Promise.all([import('.
 
 export const clases=modulo(()=>import('../modules/clases.js'),'reiniciarClases','puedeSalirClases');
 export const especialidades=modulo(()=>import('../modules/especialidades-club.js'),'reiniciarEspecialidadesClub','puedeSalirEspecialidades');
+export const ficha=modulo(()=>import('../modules/ficha-salud.js'),'reiniciarFicha','puedeSalirFicha');
 export const hojaSalud=modulo(()=>import('../modules/hoja-salud.js'),'reiniciarHojaSalud','puedeSalirHojaSalud');
 export const retos=modulo(()=>import('../modules/retos.js'),'reiniciarRetos','puedeSalirRetos');
 export const tesoreria=modulo(()=>import('../modules/tesoreria.js'),'reiniciarTesoreria','puedeSalirTesoreria');

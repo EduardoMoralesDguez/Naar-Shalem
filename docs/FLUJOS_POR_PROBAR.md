@@ -283,6 +283,22 @@ Antes: ejecutar `database/migrations/058_clases_del_club.sql`.
 - [ ] **26.3** Los filtros «Cargo» y «Clase» siguen ese orden.
 - [ ] **26.4** En el celular, la flecha de la cabecera regresa a la pantalla anterior y «Cerrar sesión» está en tu perfil.
 
+## 27. Solicitud en tres pasos, ficha completa y fecha de nacimiento (059)
+
+Antes: ejecutar `database/migrations/059_ficha_y_datos.sql` y después publicar el frontend (la portada usa el aviso `2026-12-17`).
+
+- [ ] **27.1** Portada → Solicitar información: el paso 1 no avanza sin nombre, fecha y clase; el correo es opcional.
+- [ ] **27.2** Paso 2: un CP de menos de 5 dígitos o un teléfono incompleto no avanzan; el estado viene en Veracruz.
+- [ ] **27.3** Paso 3: no se envía sin seguro, sin responder cada «Sí / No», sin tipo de sangre (vale «No sé») o sin aceptar el aviso. Un «Sí» pide el detalle.
+- [ ] **27.4** Administración → Solicitudes muestra clase a cursar, parentesco, domicilio, bautismo, iglesia y «Ficha de salud llena». Una solicitud sin correo se acepta y queda sin cuenta.
+- [ ] **27.5** Crear perfil: el perfil muestra la ficha «Completa · Llenada en la solicitud» y los datos de domicilio e iglesia.
+- [ ] **27.6** Ligar a un perfil con ficha: la ficha anterior se conserva.
+- [ ] **27.7** Perfil → «Ver ficha de salud»: Lo urgente, Salud con historia médica e Iglesia; «Editar ficha» guarda y vuelve a la vista.
+- [ ] **27.8** Como consejero de la unidad o de la clase y como capitán de la unidad: solo la tarjeta «Salud» con alergias, alergia a medicamentos, tipo de sangre y teléfono de emergencia; ni domicilio, ni iglesia, ni datos personales.
+- [ ] **27.9** Registrar integrante pide la fecha de nacimiento; editarlo después no.
+- [ ] **27.10** Inicio: los avisos están debajo de «Accesos rápidos»; «N integrantes sin fecha de nacimiento» abre Integrantes filtrado por «Pendientes: Sin fecha de nacimiento».
+- [ ] **27.11** Hoja de salud: columnas de alergia a medicamentos e historia médica; el contacto de emergencia es el tutor.
+
 ## Detalles por corregir
 
 | Flujo | Cuenta y aparato | Qué pasó | Qué esperabas | Estado |

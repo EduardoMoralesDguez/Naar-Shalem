@@ -92,12 +92,16 @@
 #lpTelefonos small { grid-column:1; color:var(--suave); font-size:.9rem; }
 #lpTelefonos a { grid-column:2; grid-row:1/3; align-self:center; }
 #lpSolicitud { display:grid; grid-template-columns:1fr 1fr; gap:18px; padding:clamp(20px,3vw,32px); border-radius:var(--radio); background:#fff; }
-#lpSolicitud > label { display:grid; gap:6px; align-content:start; }
+#lpSolicitud .lp-paso { display:grid; grid-template-columns:1fr 1fr; gap:18px; grid-column:1/-1; }
+#lpSolicitud .lp-paso > label { display:grid; gap:6px; align-content:start; }
+#lpSolicitud .lp-subtitulo { padding-top:14px; border-top:1px solid var(--linea); font-weight:700; }
+#lpSolicitud .ficha-campos { font-size:1rem; }
 #lpSolicitud small { font-weight:400; color:var(--suave); font-size:.9rem; }
-#lpSolicitud > label:has(small) { grid-template-columns:auto 1fr; column-gap:6px; align-items:baseline; }
-#lpSolicitud > label:has(small) > :is(input,textarea) { grid-column:1/-1; }
+#lpSolicitud .lp-paso > label:has(small) { grid-template-columns:auto 1fr; column-gap:6px; align-items:baseline; }
+#lpSolicitud .lp-paso > label:has(small) > :is(input,textarea) { grid-column:1/-1; }
 #lpSolicitud .lp-ancho { grid-column:1/-1; }
-.lp-consentimiento label { display:flex; align-items:center; gap:10px; min-height:40px; font-weight:500; font-size:.97rem; }
+.lp-consentimiento label { display:flex; align-items:flex-start; gap:10px; min-height:40px; font-weight:500; font-size:.97rem; line-height:1.45; }
+.lp-consentimiento input { margin-top:4px; flex-shrink:0; }
 #portadaPublica .lp-consentimiento button { margin-left:32px; }
 #lpSolicitud > .lp-trampa { position:absolute; left:-10000px; width:1px; height:1px; overflow:hidden; }
 #lpRespuesta:empty { display:none; }
@@ -139,7 +143,7 @@
   .lp-marca small { display:none; }
   .lp-hero { min-height:76dvh; padding-block:48px 28px; }
   .lp-hero-logo { width:84px; height:84px; }
-  .lp-promesas,.lp-ideales,.lp-ley,.lp-legion ul,.lp-horarios,.lp-contacto,#lpSolicitud { grid-template-columns:minmax(0,1fr); }
+  .lp-promesas,.lp-ideales,.lp-ley,.lp-legion ul,.lp-horarios,.lp-contacto,#lpSolicitud,#lpSolicitud .lp-paso { grid-template-columns:minmax(0,1fr); }
   .lp-valores { gap:26px 18px; }
   .lp-fotos { grid-auto-rows:170px; }
   .lp-directivos { --por-fila:2; --hueco:12px; }

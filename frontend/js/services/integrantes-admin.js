@@ -46,6 +46,22 @@ export async function obtenerIntegranteEditable(id) {
 }
 
 export async function guardarIntegrante(usuario) {
+  // 059: un integrante nuevo se registra con su fecha de nacimiento.
+  if (usuario.version_perfil == null) {
+    const { data, error } = await obtenerSupabase().rpc('admin_registrar_integrante', {
+      p_id_usuario: usuario.id_usuario,
+      p_nombres: usuario.nombres,
+      p_apellido: usuario.apellido,
+      p_rol: usuario.rol,
+      p_id_unidad: usuario.id_unidad,
+      p_id_clase: usuario.id_clase,
+      p_url_foto: usuario.url_foto,
+      p_foto_path: usuario.foto_path,
+      p_fecha_nacimiento: usuario.fecha_nacimiento,
+    });
+    if (error) throw error;
+    return data;
+  }
   const { data, error } = await obtenerSupabase()
     .rpc('admin_guardar_perfil', {
       p_id_usuario: usuario.id_usuario,

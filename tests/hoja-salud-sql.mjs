@@ -13,7 +13,8 @@ try{
  const alta=async(n,nombre,rol,u,cuenta)=>{await q('insert into usuarios(id_usuario,id_ciclo,nombres,apellido,rol,id_unidad) values($1,$2,$3,$4,$5,$6)',[uid(n),ciclo.c,nombre,'Prueba',rol,u===null?null:U[u]]);if(cuenta){await q('insert into auth.users(id) values($1)',[aid(n)]);await q('select privado.vincular_cuenta($1,$2)',[uid(n),aid(n)]);}};
  await alta(40,'Zoe','conquistador',0,true);await alta(41,'Ana','conquistador',0);await alta(42,'Beto','conquistador',1);await alta(43,'Caro','consejero',1,true);await alta(44,'Dani','capitan',1,true);await alta(45,'Eva','conquistador',null);await alta(46,'Baja','conquistador',0);
  await q('update usuarios set es_activo=false where id_usuario=$1',[uid(46)]);
- await entrar(4);await q('select admin_salud($1,0,$2)',[uid(41),JSON.stringify({tipo_sangre:'O+',alergias:'Penicilina',padecimientos:'',medicamentos:'',contacto_emergencia:'Rosa',emergencia_parentesco:'mamá',emergencia_telefono:'9215550131'})]);
+ await entrar(4);await q('select admin_salud($1,0,$2)',[uid(41),JSON.stringify({seguro:'IMSS',tipo_sangre:'O+',alergias:'Penicilina',alergia_medicamentos:'',padecimientos:'',medicamentos:'',historial:['Asma'],historial_otro:null})]);
+ await q('select admin_personales($1,$2)',[uid(41),JSON.stringify({nombre_tutor:'Rosa',parentesco:'mamá',telefono_tutor:'9215550131'})]);
  await db.exec('RESET ROLE');await q("update privado.usuarios_contacto set fecha_nacimiento=$2 where id_usuario=$1",[uid(41),`${ciclo.anio-12}-06-18`]);await entrar(4);
  const act=crypto.randomUUID();await q("select calendario_guardar($1,null,$2,'08:00','Campamento',false,'evento',$3,null,null)",[act,`${ciclo.anio}-07-10`,`${ciclo.anio}-07-12`]);
 

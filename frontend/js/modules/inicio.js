@@ -1,7 +1,7 @@
 import { listarActividades } from '../services/calendario.js';
 import { obtenerOrganizacion } from '../services/organizacion.js';
 import { obtenerCobrosPorRevisar } from '../services/cuotas.js';
-import { fichasPendientes } from '../services/personales.js';
+import { fichasPendientes, sinNacimiento } from '../services/personales.js';
 import { cursosPorConfirmar } from '../services/especialidades.js';
 import { misTareas, cierresPendientes } from '../services/clases.js';
 import { obtenerMiTurno } from '../services/turnos.js';
@@ -83,7 +83,10 @@ export async function cargarInicio(perfil, vigente, silencioso = false) {
       if (vigente()) avisar('cobros', n ? { texto: `${n} ${n === 1 ? 'cobro' : 'cobros'} de capitanes por revisar.`, enlace: 'Revisar', ruta: '#administracion/finanzas' } : null);
     }),
     admin && fichasPendientes().then(({ length: n }) => {
-      if (vigente()) avisar('fichas', n ? { texto: `${n} ${n === 1 ? 'integrante' : 'integrantes'} sin ficha de salud completa.`, enlace: 'Completar', ruta: '#consultar/sin-ficha' } : null);
+      if (vigente()) avisar('fichas', n ? { texto: `${n} ${n === 1 ? 'integrante' : 'integrantes'} sin ficha de salud completa.`, enlace: 'Completar', ruta: '#consultar/sin-ficha', dibujo: 'salud' } : null);
+    }),
+    admin && sinNacimiento().then(({ length: n }) => {
+      if (vigente()) avisar('nacimiento', n ? { texto: `${n} ${n === 1 ? 'integrante' : 'integrantes'} sin fecha de nacimiento.`, enlace: 'Completar', ruta: '#consultar/sin-fecha', dibujo: 'calendario' } : null);
     }),
     admin && cursosPorConfirmar().then(n => {
       if (vigente()) avisar('cursos', n ? { texto: `${n} ${n === 1 ? 'curso' : 'cursos'} de especialidades por confirmar.`, enlace: 'Revisar', ruta: '#especialidades/cursos' } : null);

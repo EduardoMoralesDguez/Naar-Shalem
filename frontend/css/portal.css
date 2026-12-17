@@ -62,7 +62,8 @@ body:has(#aplicacion:not([hidden])) .portal-contenido { margin-left:var(--menu);
 .inicio-ciclo { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:16px 24px; margin-bottom:20px; padding:20px 22px; border-radius:var(--radio); background:var(--oro); color:#102B4E; }
 .inicio-ciclo p { margin-top:4px; }
 .inicio-avisos { display:grid; gap:10px; }
-.inicio-avisos:not(:empty) { margin-bottom:20px; }
+.inicio-lateral { display:grid; gap:20px; align-content:start; }
+.inicio-lateral > .inicio-secundario { margin:0; }
 .inicio-aviso { display:flex; align-items:center; gap:12px; min-height:54px; padding:10px 16px; border-radius:var(--radio-campo); background:var(--oro-suave); color:#102B4E; text-decoration:none; }
 .inicio-aviso > span:not(.icono) { flex:1; }
 .inicio-aviso strong { color:var(--azul); }
@@ -898,3 +899,32 @@ dialog form .te-deuda { display:grid; grid-template-columns:minmax(0,1fr) 122px;
   .pa-hecho strong { grid-area:1/1; }
   .pa-hecho span { grid-column:1/-1; }
 }
+
+/* Perfil: resumen de salud y datos personales por secciones (059) */
+.salud-resumen { display:grid; grid-template-columns:auto 1fr auto; align-items:center; gap:12px 18px; }
+.salud-icono { display:grid; place-items:center; width:52px; height:52px; border-radius:50%; background:var(--rojo-suave); color:var(--rojo-texto); }
+.salud-icono .icono svg { width:28px; height:28px; }
+.salud-resumen p { display:flex; align-items:center; flex-wrap:wrap; gap:6px 10px; margin-top:4px; color:var(--suave); }
+.salud-resumen .insignia[data-estado=completa] { background:var(--verde-suave); color:var(--verde-texto); }
+.salud-resumen .insignia[data-estado=incompleta] { background:var(--oro-suave); color:var(--oro-texto); }
+.salud-resumen .alertas { grid-column:1/-1; display:flex; flex-wrap:wrap; gap:8px; }
+.salud-resumen .alertas span { padding:5px 12px; border-radius:99px; font-weight:600; font-size:.92rem; }
+.alertas .alerta { background:var(--rojo-suave); color:var(--rojo-texto); }
+.alertas .dato { background:var(--azul-suave); color:var(--azul); }
+.salud-resumen > .ficha-grid { grid-column:1/-1; }
+.personales h3 { width:100%; margin-top:6px; padding-top:16px; border-top:1px solid var(--linea); }
+.personales-grid label > span small { font-weight:400; color:var(--suave); font-size:.9rem; }
+/* Pantalla de la ficha (#ficha/<id>) */
+#vistaFicha > .acciones { margin-bottom:16px; }
+.ficha-pagina { display:grid; gap:18px; }
+.ficha-pagina h2 { margin-bottom:14px; }
+.ficha-pagina h3 { margin:18px 0 10px; }
+.ficha-pagina .ficha-estado:empty { display:none; }
+.marcadas { display:flex; flex-wrap:wrap; gap:8px; margin:0; padding:0; list-style:none; }
+.marcadas li { padding:6px 14px; border-radius:99px; background:var(--azul-suave); color:var(--azul); font-weight:600; }
+.ficha-falta { color:var(--suave); }
+.ficha-pie { color:var(--suave); font-size:.92rem; }
+.ficha-editar { display:grid; gap:22px; }
+.ficha-editar [role=alert] { color:var(--rojo-texto); }
+.ficha-editar [role=alert]:empty { display:none; }
+@media(max-width:860px) { .salud-resumen { grid-template-columns:auto 1fr; } .salud-resumen > .boton-principal { grid-column:1/-1; } }

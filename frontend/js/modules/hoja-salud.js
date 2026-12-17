@@ -10,13 +10,15 @@ import {mensajeError} from '../lib/errores.js';
 import {obtenerUsuarios} from '../services/catalogo.js';
 import {listarActividades} from '../services/calendario.js';
 import {generarHoja} from '../services/hoja-salud.js';
-const DATOS=[['alergias','Alergias','Ninguna'],['padecimientos','Padecimientos','Ninguno'],['medicamentos','Medicamentos','Ninguno']];
+const DATOS=[['alergias','Alergias','Ninguna'],['alergia_medicamentos','Alergia a medicamentos','Ninguna'],['padecimientos','Lesión o enfermedad','Ninguna'],['medicamentos','Medicamentos','Ninguno']];
+// Historia médica: lo marcado en la ficha (059) más «otro».
+const historia=i=>i.historial==null&&!i.historial_otro?null:[...(i.historial||[]),...(i.historial_otro?[i.historial_otro]:[])].join(', ');
 let vista,ventana,imprimir,avisos,cuerpo,revision=0;
 // Solo a quiénes se eligió, para volver después de completar una ficha. Los datos de salud no se conservan.
 let seleccion=null;
 const fechas=a=>rangoFechas(a.fecha,a.fecha_fin);
-const incompleta=i=>DATOS.some(([c])=>i[c]==null)||!i.contacto_emergencia||!i.emergencia_telefono;
-const cuidados=i=>DATOS.some(([c])=>i[c]);
+const incompleta=i=>DATOS.some(([c])=>i[c]==null)||i.historial==null||!i.emergencia_telefono;
+const cuidados=i=>DATOS.some(([c])=>i[c])||Boolean(historia(i));
 const clase=(e,nombre)=>{e.className=nombre;return e;};
 
 function crear(){
@@ -82,7 +84,7 @@ function pintar(hoja){
  const marco=clase(node('div'),'hs-marco');marco.append(papel);cuerpo.append(marco);imprimir.hidden=false;
 }
 function tabla(grupo,gente){
- const t=node('table'),cabeza=node('thead'),fila=node('tr'),cuerpoTabla=node('tbody'),titulos=['Nombre','Sangre',...DATOS.map(d=>d[1]),'Emergencia'];t.setAttribute('aria-label',grupo);
+ const t=node('table'),cabeza=node('thead'),fila=node('tr'),cuerpoTabla=node('tbody'),titulos=['Nombre','Sangre',...DATOS.map(d=>d[1]),'Historia médica','Emergencia'];t.setAttribute('aria-label',grupo);
  for(const x of titulos){const th=node('th',x);th.scope='col';fila.append(th);}cabeza.append(fila);
  const sinDato=()=>clase(node('span','Sin registrar'),'hs-falta');
  for(const i of gente){
@@ -91,6 +93,7 @@ function tabla(grupo,gente){
   celda('Nombre',node('strong',i.nombre),node('small',i.edad==null?'Edad sin registrar':`${i.edad} años`));
   celda('Sangre',node('span',i.tipo_sangre||'—'));
   for(const [c,titulo,nada] of DATOS)celda(titulo,i[c]==null?sinDato():clase(node('span',i[c]||nada),i[c]?'hs-si':'hs-no'));
+  {const h=historia(i);celda('Historia médica',h==null?sinDato():clase(node('span',h||'Nada'),h?'hs-si':'hs-no'));}
   if(i.emergencia_telefono&&i.contacto_emergencia){const tel=node('a',telefonoLegible(i.emergencia_telefono));tel.href='tel:'+i.emergencia_telefono.replace(/[^+0-9]/g,'');celda('Emergencia',tel,node('small',[i.contacto_emergencia,i.emergencia_parentesco].filter(Boolean).join(', ')));}
   else celda('Emergencia',sinDato());
   cuerpoTabla.append(tr);

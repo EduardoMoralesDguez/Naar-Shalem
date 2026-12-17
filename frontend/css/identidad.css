@@ -2,7 +2,7 @@
    Se carga al final y ajusta base.css, portal.css y publica.css. Los colores están en base.css. */
 /* Cada sección tiene su foto y uno de los colores del uniforme. */
 .vista { --tono:var(--azul-fuerte); --foto:url(../img/publica/hero-club.webp); --pos:50% 55%; }
-#directorio,#editor,#vistaSalud { --tono:var(--turquesa-fuerte); --foto:url(../img/publica/galeria-02.webp); --pos:50% 28%; }
+#directorio,#editor,#vistaSalud,#vistaFicha { --tono:var(--turquesa-fuerte); --foto:url(../img/publica/galeria-02.webp); --pos:50% 28%; }
 #vistaOrganizacion { --tono:var(--vino-fuerte); --foto:url(../img/publica/galeria-08.webp); --pos:50% 62%; }
 .vista:has(#calNueva) { --foto:url(../img/login/portada.webp); --pos:50% 30%; }
 #vistaPagina { --foto:url(../img/publica/galeria-03.webp); --pos:50% 14%; }
@@ -161,7 +161,8 @@ tfoot > tr > *,.cp-matriz tfoot th:first-child { background:var(--azul-suave); }
 #portadaPublica #lpTelefonos a { color:var(--oro); }
 #lpTelefonos small { color:#DCE6F3; }
 #lpSolicitud { color:var(--tinta); border-top:6px solid var(--oro); }
-#portadaPublica #lpSolicitud .lp-boton { grid-column:1/-1; min-height:52px; }
+#portadaPublica #lpSolicitud .lp-boton { min-height:52px; }
+#portadaPublica #lpSolicitud .lp-boton.lp-contorno { background:#fff; color:var(--azul); border-color:var(--linea-campo); }
 .lp-footer { border-top:1px solid #3A5379; }
 
 /* Barra inferior del celular */

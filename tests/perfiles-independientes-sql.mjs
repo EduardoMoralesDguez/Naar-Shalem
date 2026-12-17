@@ -18,7 +18,10 @@ try {
  assert.equal((await one("select competencia_vista(null,null,null,'cortes') p")).p.id_ciclo,null);
  assert.equal(panel.id_ciclo,null);assert.deepEqual(panel.ciclos,[]);assert.ok(panel.catalogo_integrantes.length>=1);
  const id=crypto.randomUUID(),excluded=crypto.randomUUID();
- const create=uid=>run("select admin_guardar_perfil($1,null,'Nuevo','Integrante','conquistador',null,null,null,null)",[uid]);
+ const create=uid=>run("select admin_registrar_integrante($1,'Nuevo','Integrante','conquistador',null,null,null,null,'2012-01-01')",[uid]);
+ // 059: un perfil nuevo siempre lleva fecha de nacimiento.
+ await assert.rejects(run("select admin_guardar_perfil($1,null,'Sin','Fecha','conquistador',null,null,null,null)",[crypto.randomUUID()]),/fecha de nacimiento/);
+ await assert.rejects(run("select admin_registrar_integrante($1,'Sin','Fecha','conquistador',null,null,null,null,null)",[crypto.randomUUID()]),/fecha de nacimiento/);
  await create(id);await create(excluded);
  let u=await one('select * from usuarios where id_usuario=$1',[id]);assert.equal(u.id_ciclo,null);
  await run("select admin_guardar_perfil($1,$2,'Nuevo nombre','Integrante','conquistador',null,null,null,null)",[id,u.version_perfil]);

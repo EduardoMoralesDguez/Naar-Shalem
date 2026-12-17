@@ -18,8 +18,9 @@ try{
  await send('Emulation.setFocusEmulationEnabled',{enabled:true});
  // Solicitud pública: teléfono, nombre, correo y fecha.
  await evaluate("location.hash='publica-contacto'");await waitFor("document.querySelector('#lpSolicitud .campo-tel')");
- const L='#lpSolicitud ',tel=L+'[name=telefono]';
- await igual(`document.querySelectorAll('#lpSolicitud .campo-bandera').length`,2);
+ const L='#lpSolicitud ',tel=L+'[name=telefono]',pasos=v=>evaluate(`document.querySelectorAll('#lpSolicitud .lp-paso').forEach(f=>{f.hidden=${v}&&f.dataset.paso!=='1';})`);
+ // La solicitud va en tres pasos; aquí se muestran juntos para revisar cada campo.
+ await pasos(false);await igual(`document.querySelectorAll('#lpSolicitud .campo-bandera').length`,3);
  await foco(tel);await teclear('921a228-56149');assert.equal(await valor(tel),'921 228 56 14');
  await borrar();await borrar();await borrar();assert.equal(await valor(tel),'921 228 5');
  await evaluate(`document.querySelector(${s(tel)}).setSelectionRange(4,4)`);await borrar();assert.equal(await valor(tel),'922 285');await igual(`document.querySelector(${s(tel)}).selectionStart`,2);
@@ -33,20 +34,22 @@ try{
  await ponerFecha('2999-01-01');assert.equal(await error(nace),'No puede ser una fecha futura');await igual("document.querySelector('#lpSolicitud .campo-edad')",null);
  await ponerFecha('2000-01-01');assert.match(await t.texto('#lpSolicitud .campo-edad'),/^\d+ años$/);
  // Al enviar incompleto se marca lo que falta y el foco va al primero.
- await evaluate("document.querySelector('#lpSolicitud [type=submit]').click()");await igual("document.activeElement.name",'nombre_menor');assert.equal(await error(L+'[name=nombre_menor]'),'Falta este dato');assert.equal(await error(L+'[name=privacidad_aceptada]'),'Marca esta casilla');
+ await evaluate("document.querySelector('#lpSolicitud [type=submit]').click()");await igual("document.activeElement.name",'nombre_menor');assert.equal(await error(L+'[name=nombre_menor]'),'Falta este dato');
  await t.movil();await t.sinDesborde('solicitud');await t.shot('solicitud');await t.escritorio();
- await evaluate("document.getElementById('lpSolicitud').reset()");await waitFor("!document.querySelector('#lpSolicitud .campo-error')");
+ await evaluate("document.getElementById('lpSolicitud').reset()");await pasos(true);await waitFor("!document.querySelector('#lpSolicitud .campo-error')");
 
  // Datos personales: lo guardado se ve sin +52 y un número anterior no se pierde.
  await t.entrar(0);await t.ir('perfil/d0000000-0000-4000-8000-000000000002',"document.querySelector('#personalesForm .campo-tel')");
  const P='#personalesForm ',personal=P+'[name=telefono_personal]',tutor=P+'[name=telefono_tutor]',guardar=()=>evaluate("fixture.guardado=null;document.querySelector('#personalesForm button').click()");
  assert.equal(await valor(personal),'921 555 01 11');assert.equal(await valor(tutor),'+1 305 555 0199');
- await igual("document.querySelector('.ficha-grid a').textContent",'Llamar 921 555 01 22');await igual("document.querySelector('.ficha-grid a').getAttribute('href')",'tel:+529215550122');
  await guardar();await waitFor('fixture.guardado');await igual('fixture.guardado.telefono_personal','921 555 01 11');await igual('fixture.guardado.telefono_tutor','+1 305 555 0199');
  await waitFor("!document.querySelector('#personalesForm button').disabled");
  await escribir(personal,'921');await guardar();await igual('fixture.guardado',null);await igual('document.activeElement.name','telefono_personal');
  await foco(personal);await borrar();await guardar();await waitFor('fixture.guardado');await igual('fixture.guardado.telefono_personal','');
  await t.shot('personales');
+ // El teléfono del tutor es el de emergencia en la ficha.
+ await t.ir('ficha/d0000000-0000-4000-8000-000000000002',"document.querySelector('#vistaFicha .ficha-grid a')");
+ await igual("document.querySelector('#vistaFicha .ficha-grid a').getAttribute('href')",'tel:+13055550199');
 
  // Campos que se agregan después: dinero, enteros, enlace y color.
  await evaluate(`document.body.insertAdjacentHTML('beforeend','<dialog id="prueba" open><form><label>Importe<input id="cuMonto" type="number" min="0.01" max="100000" step="0.01" required></label><label>Puntos<input name="puntos" type="number" min="1" max="10000"></label><label>Enlace<input name="enlace" type="url"></label><label>Color<input name="color"></label></form></dialog>')`);

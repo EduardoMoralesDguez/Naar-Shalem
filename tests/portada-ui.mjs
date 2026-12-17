@@ -99,10 +99,13 @@ export async function publicarDirectivo(d){f.publicos=[{nombre:'Ezequiel Morales
 export async function subirFotoPublica(){return 'foto.webp'}
 `;
 const personalesMock=`const f=window.fixture;
-export async function leerPersonales(){const salud=f.salud||={version_salud:0,tipo_sangre:null,alergias:null,padecimientos:null,medicamentos:null,contacto_emergencia:null,emergencia_parentesco:null,emergencia_telefono:null,salud_actualizada_en:null};
- const d={...(f.personales||{cuenta_estado:'Sin cuenta'}),...salud};if(f.users[f.actor].rol==='capitan'){delete d.padecimientos;delete d.medicamentos;}return d;}
+const CAMPOS=['seguro','padecimientos','alergias','alergia_medicamentos','medicamentos','tipo_sangre','historial'];
+export async function leerPersonales(){const salud=f.salud||={version_salud:0,seguro:null,tipo_sangre:null,alergias:null,alergia_medicamentos:null,padecimientos:null,medicamentos:null,historial:null,historial_otro:null,salud_actualizada_en:null};
+ const d={...(f.personales||{cuenta_estado:'Sin cuenta'}),...salud};d.emergencia_telefono=d.telefono_tutor||null;d.ficha_completa=CAMPOS.every(c=>d[c]!=null)&&Boolean(d.emergencia_telefono);
+ if(f.users[f.actor].rol!=='directiva')return {acceso:'unidad',alergias:d.alergias,alergia_medicamentos:d.alergia_medicamentos,tipo_sangre:d.tipo_sangre,emergencia_telefono:d.emergencia_telefono,parentesco:d.parentesco||null};return d;}
 export async function guardarSalud(id,v,d){if(v!==f.salud.version_salud)throw {code:'40001',message:'Otra persona cambió esta ficha.'};f.salud={...d,version_salud:v+1,salud_actualizada_en:new Date().toISOString(),salud_actualizada_por:'Ezequiel Morales'};}
 export async function fichasPendientes(){return f.salud?.alergias==null?[f.users[1].id_usuario]:[];}
+export async function sinNacimiento(){return f.sinFecha||[];}
 export async function guardarPersonales(id,d){f.personales={...f.personales,...d}}
 export async function decidirCuenta(id,aprobar){f.personales.cuenta_estado=aprobar?'Aprobada':'Rechazada'}
 export async function invitarCuenta(){if(f.fallaInvitar){f.fallaInvitar=false;throw new Error('No se envió la invitación: el servicio de correos no responde. La cuenta sigue aprobada; inténtalo más tarde.');}f.personales.cuenta_estado='Invitación enviada'}
@@ -145,14 +148,26 @@ await evaluate("location.hash='publica-directiva'");await shot('directiva-perfil
 await evaluate("location.hash='publica-galeria'");await shot('galeria-desktop');
 assert.equal(await evaluate("document.querySelectorAll('.lp-fotos img[loading=lazy]').length"),7);
 await evaluate("location.hash='publica-contacto'");
-await evaluate("var f=document.getElementById('lpSolicitud');Object.entries({nombre_tutor:'María Pérez',nombre_menor:'Ana Pérez',fecha_nacimiento:'2012-05-12',telefono_personal:'',telefono:'2291234567',correo:'tutor@example.com',mensaje:'Quisiera información'}).forEach(([k,v])=>f.elements[k].value=v);f.requestSubmit()");
-assert.equal(await evaluate("fixture.solicitudes.length"),0);
-await evaluate("document.querySelector('[data-privacidad]').click()");
-assert.equal(await evaluate("document.getElementById('lpPrivacidad').open"),true);
+const llenar=o=>evaluate("var f=document.getElementById('lpSolicitud');Object.entries("+JSON.stringify(o)+").forEach(([k,v])=>f.elements[k].value=v)");
+const pasoVisible=()=>evaluate("document.querySelector('#lpSolicitud .lp-paso:not([hidden])').dataset.paso");
+// Paso 1: el conquistador; el correo es opcional, la fecha no.
+await llenar({nombre_menor:'Ana Pérez',clase:'Amigo',correo:'tutor@example.com',telefono_personal:''});await evaluate("document.getElementById('lpSiguiente').click()");assert.equal(await pasoVisible(),'1');
+await llenar({fecha_nacimiento:'2012-05-12'});await evaluate("document.getElementById('lpSiguiente').click()");assert.equal(await pasoVisible(),'2');
+assert.equal(await evaluate("document.querySelector('#lpPasos li.hecho b').textContent"),'✓');await shot('solicitud-paso-2');
+// Paso 2: tutor, domicilio e iglesia.
+await llenar({nombre_tutor:'María Pérez',parentesco:'Madre',telefono:'2291234567',domicilio_calle:'Av. Juárez 214',domicilio_ciudad:'Coatzacoalcos',domicilio_cp:'964'});
+await evaluate("document.querySelector('#lpSolicitud [name=bautizado][value=si]').click();document.getElementById('lpSiguiente').click()");assert.equal(await pasoVisible(),'2');
+await llenar({domicilio_cp:'96400'});await evaluate("document.getElementById('lpSiguiente').click()");assert.equal(await pasoVisible(),'3');
+// Paso 3: la ficha completa y el aviso aceptado.
+await evaluate("document.getElementById('lpSolicitud').requestSubmit()");assert.equal(await evaluate("document.getElementById('lpRespuesta').textContent"),'Elige el seguro médico.');
+await evaluate("var F=document.getElementById('lpFicha'),r=x=>F.querySelector(x).click();r('[value=IMSS]');for(const c of ['padecimientos','alergia_medicamentos','medicamentos'])r('[name='+c+'_si][value=no]');r('[name=alergias_si][value=si]');F.querySelector('[name=alergias]').value='Polvo';r('[value=\"O+\"]');r('[name=historial][value=Asma]');document.getElementById('lpSolicitud').requestSubmit()");
+assert.equal(await evaluate("fixture.solicitudes.length"),0);assert.equal(await evaluate("document.getElementById('lpRespuesta').textContent"),'Acepta el aviso de privacidad para enviar tu solicitud.');await shot('solicitud-paso-3');
 await evaluate("fixture.limiteSolicitud=true;document.getElementById('lpCerrarPrivacidad').click();document.getElementById('lpSolicitud').elements.privacidad_aceptada.checked=true;document.getElementById('lpSolicitud').requestSubmit()");await waitFor("document.getElementById('lpRespuesta').textContent.startsWith('Ya recibimos varias')");assert.equal(await evaluate("fixture.solicitudes.length===0&&document.getElementById('lpSolicitud').elements.nombre_menor.value==='Ana Pérez'"),true);await evaluate("document.getElementById('lpSolicitud').requestSubmit()");
 await waitFor("document.getElementById('lpRespuesta').textContent.includes('¡Gracias!')");
 assert.equal(await evaluate("fixture.solicitudes[0].privacidad_aceptada"),true);
-assert.equal(await evaluate("fixture.solicitudes[0].privacidad_version"),'2026-12-14');
+assert.equal(await evaluate("fixture.solicitudes[0].privacidad_version"),'2026-12-17');
+assert.deepEqual(await evaluate("(s=>[s.clase,s.parentesco,s.domicilio_cp,s.bautizado,s.iglesia,s.ficha.seguro,s.ficha.alergias,s.ficha.padecimientos,s.ficha.tipo_sangre,s.ficha.historial])(fixture.solicitudes[0])"),['Amigo','Madre','96400',true,null,'IMSS','Polvo','','O+',['Asma']]);
+assert.equal(await pasoVisible(),'1');
 assert.equal(await evaluate("fixture.solicitudes.length"),1);
 await shot('solicitud-confirmada');
 await evaluate("location.hash='login'");await waitFor("!document.getElementById('panelLogin').hidden");
@@ -198,34 +213,41 @@ await waitFor("location.hash==='#perfil/d0000000-0000-4000-8000-000000000099'&&d
 assert.equal(await evaluate("document.querySelector('#perfilPersonales [name=correo_personal]').value"),'tutor@example.com');
 assert.equal(await evaluate("document.querySelector('#perfilPersonales [name=fecha_nacimiento]').value"),'2012-05-12');
 await evaluate("document.getElementById('personalesForm').requestSubmit()");await waitFor("document.querySelector('#personalesForm [role=status]').textContent==='Datos guardados.'");
-// El tutor se pide a menores: desaparece al cumplir 18 y lo guardado no se pierde.
-const tutorOculto=()=>evaluate("['nombre_tutor','telefono_tutor'].map(n=>document.querySelector('#personalesForm [name='+n+']').closest('label').hidden)");
+// A los 18 años, y para un directivo, el tutor pasa a ser «Contacto de emergencia»; lo guardado no se pierde.
+const tutorOculto=()=>evaluate("[...document.querySelectorAll('#personalesForm h3')].some(h=>h.textContent==='Contacto de emergencia')");
 const nacio=f=>evaluate("(()=>{const i=document.querySelector('#personalesForm [name=fecha_nacimiento]');i.value='"+f+"';i.dispatchEvent(new Event('change',{bubbles:true}));})()");
 const hace18=d=>{const f=new Date(Date.now()-6*36e5);f.setUTCFullYear(f.getUTCFullYear()-18);f.setUTCDate(f.getUTCDate()+d);return f.toISOString().slice(0,10);};
-assert.deepEqual(await tutorOculto(),[false,false]);const tutorAntes=await evaluate("document.querySelector('#personalesForm [name=nombre_tutor]').value");
-await nacio(hace18(1));assert.deepEqual(await tutorOculto(),[false,false]);await nacio(hace18(0));assert.deepEqual(await tutorOculto(),[true,true]);
-assert.equal(await evaluate("new FormData(document.getElementById('personalesForm')).get('nombre_tutor')"),tutorAntes);await nacio('2012-05-12');assert.deepEqual(await tutorOculto(),[false,false]);assert.equal(await evaluate("document.getElementById('asignarCicloPerfil').hidden"),false);
+assert.equal(await tutorOculto(),false);const tutorAntes=await evaluate("document.querySelector('#personalesForm [name=nombre_tutor]').value");
+await nacio(hace18(1));assert.equal(await tutorOculto(),false);await nacio(hace18(0));assert.equal(await tutorOculto(),true);
+assert.equal(await evaluate("new FormData(document.getElementById('personalesForm')).get('nombre_tutor')"),tutorAntes);await nacio('2012-05-12');assert.equal(await tutorOculto(),false);assert.equal(await evaluate("document.getElementById('asignarCicloPerfil').hidden"),false);
 // Un directivo no lleva tutor ni se le asigna unidad o clase.
 const perfilAntes=await evaluate('location.hash'),idDirectivo=await evaluate('fixture.users[0].id_usuario'),nacimientoAntes=await evaluate("fixture.personales.fecha_nacimiento");await evaluate("fixture.personales.fecha_nacimiento=null;location.hash='perfil/'+fixture.users[0].id_usuario");await waitFor("document.getElementById('editarPerfil').hash==='#editar/"+idDirectivo+"'&&document.querySelector('#personalesForm [name=nombre_tutor]')");
-assert.deepEqual(await tutorOculto(),[true,true]);assert.equal(await evaluate("document.getElementById('asignarCicloPerfil').hidden"),true);await shot('perfil-directivo');
+assert.equal(await tutorOculto(),true);assert.equal(await evaluate("document.getElementById('asignarCicloPerfil').hidden"),true);await shot('perfil-directivo');
 await evaluate("fixture.personales.fecha_nacimiento='"+nacimientoAntes+"';location.hash='"+perfilAntes+"'");await waitFor("document.getElementById('editarPerfil').hash==='#editar/'+location.hash.split('/')[1]&&document.querySelector('#personalesForm [name=nombre_tutor]')");
 // Si el correo no sale, la cuenta queda aprobada: aviso en español y botón para reintentar, sin recargar.
 await evaluate("window.confirm=()=>true;fixture.fallaInvitar=true;[...document.querySelectorAll('.personales-cuenta button')].find(b=>b.textContent==='Invitar a crear cuenta').click()");
 await waitFor("document.querySelector('.personales-cuenta [role=alert]')?.textContent.includes('no responde')");assert.deepEqual(await evaluate("[...document.querySelectorAll('.personales-cuenta button')].map(b=>b.textContent)"),['Enviar invitación']);
 await evaluate("document.querySelector('.personales-cuenta button').click()");await waitFor("document.querySelector('.personales-cuenta button')?.textContent==='Reenviar invitación'");await waitFor("document.querySelector('.personales-cuenta [role=alert]')?.textContent.startsWith('Correo enviado a ')");
 assert.equal(await evaluate("'tipo_sangre' in fixture.personales&&fixture.personales.tipo_sangre!==null"),false);
-// Ficha de salud: lo no registrado se distingue de «ninguna».
-const ficha=()=>evaluate("Object.fromEntries([...document.querySelectorAll('.ficha-grid > div')].map(d=>[d.querySelector('dt').textContent,d.querySelector('dd').textContent]))");
+// Ficha de salud: el perfil muestra el estado y la ficha completa abre en su pantalla.
+const ficha=(donde='#vistaFicha')=>evaluate("Object.fromEntries([...document.querySelectorAll('"+donde+" .ficha-grid > div')].map(d=>[d.querySelector('dt').textContent,d.querySelector('dd').textContent]))");
+assert.equal(await evaluate("document.querySelector('#perfilSaludResumen .insignia').textContent"),'Sin registrar');
+await evaluate("document.getElementById('perfilVerFicha').click()");await waitFor("location.hash.startsWith('#ficha/')&&document.getElementById('fichaEditar')");
 assert.equal((await ficha()).Alergias,'Sin registrar');assert.equal(await evaluate("document.getElementById('fichaEditar').textContent"),'Completar ficha');await shot('ficha-vacia');
-await evaluate("document.getElementById('fichaEditar').click();var f=document.getElementById('fichaForm').elements;f.alergias_estado.value='si';f.alergias_estado.onchange();f.alergias.value='   ';f.padecimientos_estado.value='no';f.medicamentos_estado.value='no';f.tipo_sangre.value='O+';f.contacto_emergencia.value='Rosa Pérez';document.getElementById('fichaForm').requestSubmit()");
-assert.equal(await evaluate("document.querySelector('#fichaForm [role=alert]').textContent"),'Escribe cuáles.');
-await evaluate("f.alergias.value='Penicilina y picadura de abeja';document.getElementById('fichaForm').requestSubmit()");assert.match(await evaluate("document.querySelector('#fichaForm [role=alert]').textContent"),/nombre y el teléfono/);
-await evaluate("f.emergencia_parentesco.value='Abuela';f.emergencia_telefono.value='228 123 4567'");await evaluate("document.getElementById('perfilPersonales').scrollIntoView()");await shot('ficha-editar');
-await evaluate("document.getElementById('fichaForm').requestSubmit()");await waitFor("document.querySelector('.ficha [role=status]')?.textContent==='Ficha guardada.'");
-assert.deepEqual(await ficha(),{Alergias:'Penicilina y picadura de abeja',Padecimientos:'Ninguno',Medicamentos:'Ninguno','Tipo de sangre':'O+','Contacto de emergencia':'Rosa Pérez, Abuela'});
-assert.equal(await evaluate("document.querySelector('.ficha a').getAttribute('href')"),'tel:2281234567');assert.equal(await evaluate("document.querySelector('.ficha [data-tipo=alerta] dt').textContent"),'Alergias');
+await evaluate("document.getElementById('fichaEditar').click()");await waitFor("document.getElementById('fichaForm')");
+await evaluate("var F=document.getElementById('fichaForm'),r=x=>F.querySelector(x).click();r('[value=IMSS]');r('[name=alergias_si][value=si]');F.elements.alergias.value='   ';for(const c of ['padecimientos','alergia_medicamentos','medicamentos'])r('[name='+c+'_si][value=no]');r('[value=\"O+\"]');r('[name=historial][value=Asma]');F.requestSubmit()");
+assert.equal(await evaluate("document.querySelector('#fichaForm [role=alert]').textContent"),'Escribe los detalles de la respuesta «Sí».');await shot('ficha-editar');
+await evaluate("F.elements.alergias.value='Penicilina y picadura de abeja';F.requestSubmit()");await waitFor("document.querySelector('#vistaFicha [role=status]')?.textContent==='Ficha guardada.'");
+let vista=await ficha();assert.deepEqual([vista.Alergias,vista['Alergia a medicamentos'],vista['Tipo de sangre'],vista['Seguro médico'],vista['Lesión o enfermedad que limite su participación']],['Penicilina y picadura de abeja','No','O+','IMSS','No']);
+assert.equal(await evaluate("[...document.querySelectorAll('#vistaFicha .marcadas li')].map(l=>l.textContent).join()"),'Asma');assert.equal(await evaluate("document.querySelector('#vistaFicha [data-tipo=alerta] dt').textContent"),'Alergias');
+assert.equal(await evaluate("document.getElementById('fichaEditar').textContent"),'Editar ficha');await shot('ficha-completa');
 // Otra persona guardó antes: se muestran sus datos y no se pisan.
-await evaluate("document.getElementById('fichaEditar').click();fixture.salud={...fixture.salud,version_salud:9,padecimientos:'Asma'};document.getElementById('fichaForm').requestSubmit()");await waitFor("document.querySelector('.ficha [role=status]')?.textContent.startsWith('Otra persona cambió')");assert.equal((await ficha()).Padecimientos,'Asma');
+await evaluate("document.getElementById('fichaEditar').click();fixture.salud={...fixture.salud,version_salud:9,padecimientos:'Asma'};document.getElementById('fichaForm').requestSubmit()");await waitFor("document.querySelector('#vistaFicha [role=status]')?.textContent.startsWith('Otra persona cambió')");
+assert.equal((await ficha())['Lesión o enfermedad que limite su participación'],'Asma');
+await send('Emulation.setDeviceMetricsOverride',{width:390,height:844,deviceScaleFactor:1,mobile:true});await shot('ficha-mobile');assert.equal(await evaluate("document.documentElement.scrollWidth<=innerWidth"),true);
+await send('Emulation.setDeviceMetricsOverride',{width:1440,height:1000,deviceScaleFactor:1,mobile:false});
+await evaluate("document.querySelector('#vistaFicha .boton-volver').click()");await waitFor("location.hash.startsWith('#perfil/')&&document.querySelector('#perfilSaludResumen .insignia')");
+assert.equal(await evaluate("document.querySelector('#perfilSaludResumen .alertas').textContent"),'Alergia: Penicilina y picadura de abejaSangre O+');
 await evaluate("document.getElementById('perfilPersonales').scrollIntoView({block:'center'})");
 await shot('perfil-datos-personales');
 await send('Emulation.setDeviceMetricsOverride',{width:390,height:844,deviceScaleFactor:1,mobile:true});
@@ -244,12 +266,16 @@ assert.match(await evaluate("document.querySelector('#soDirectiva .orden-fija').
 await evaluate("fixture.salud={...fixture.salud,alergias:null};location.hash='inicio'");await waitFor("document.getElementById('inicioAvisos').textContent.includes('1 integrante sin ficha de salud completa.')");
 await evaluate("document.querySelector('#inicioAvisos a[href=\"#consultar/sin-ficha\"]').click()");await waitFor("document.getElementById('filtroFicha').value==='incompleta'&&document.querySelectorAll('#listaIntegrantes li').length===1&&location.hash==='#consultar'");
 await evaluate("document.getElementById('limpiarFiltros').click()");assert.equal(await evaluate("document.querySelectorAll('#listaIntegrantes li').length>1"),true);
+await evaluate("fixture.sinFecha=[fixture.users[1].id_usuario];location.hash='inicio'");await waitFor("document.getElementById('inicioAvisos').textContent.includes('1 integrante sin fecha de nacimiento.')");
+assert.equal(await evaluate("document.getElementById('inicioAvisos').parentElement.className"),'inicio-lateral');assert.equal(await evaluate("document.querySelector('.inicio-lateral > :first-child').getAttribute('aria-labelledby')"),'inicioAccionesTitulo');await shot('inicio-avisos');
+await evaluate("document.querySelector('#inicioAvisos a[href=\"#consultar/sin-fecha\"]').click()");await waitFor("document.getElementById('filtroFicha').value==='sin-fecha'&&document.querySelectorAll('#listaIntegrantes li').length===1&&location.hash==='#consultar'");
+await evaluate("fixture.sinFecha=[];document.getElementById('limpiarFiltros').click()");
 await evaluate("fixture.salud={...fixture.salud,alergias:'Penicilina'}");
-for(const [rol,completa] of [['consejero',true],['capitan',false]]){
+for(const rol of ['consejero','capitan']){
  await evaluate(`fixture.rolAnterior=fixture.users[2].rol;fixture.users[2].rol='${rol}';fixture.emit(2)`);await waitFor(`document.getElementById('miPerfil').textContent.includes('${rol==='consejero'?'Consejero':'Capitán'}')`);
- await evaluate("location.hash='perfil/'+fixture.users[1].id_usuario");await waitFor("document.querySelector('.ficha-grid')");
- const d=await ficha();assert.equal(d.Alergias,'Penicilina');assert.equal('Padecimientos' in d,completa);assert.equal('Medicamentos' in d,completa);
- assert.equal(await evaluate("document.querySelectorAll('#perfilPersonales input,#perfilPersonales select,#fichaEditar').length"),0);await evaluate("document.getElementById('perfilPersonales').scrollIntoView()");await shot('ficha-'+rol);
+ await evaluate("location.hash='perfil/'+fixture.users[1].id_usuario");await waitFor("document.querySelector('#perfilSaludResumen .ficha-grid')");
+ const d=await ficha('#perfilSaludResumen');assert.deepEqual(Object.keys(d),['Alergias','Alergia a medicamentos','Tipo de sangre','Teléfono de emergencia']);assert.equal(d.Alergias,'Penicilina');
+ assert.equal(await evaluate("document.querySelectorAll('#perfilPersonales input,#perfilPersonales select,#fichaEditar').length"),0);await evaluate("document.getElementById('perfilSaludResumen').scrollIntoView()");await shot('ficha-'+rol);
  await evaluate("fixture.users[2].rol=fixture.rolAnterior;location.hash='inicio'");await waitFor("!document.getElementById('inicio').hidden");await evaluate("fixture.emit(1)");await waitFor("document.getElementById('miPerfil').textContent.includes('Conquistador')");
 }
 await evaluate("fixture.emit(1)");await waitFor("document.getElementById('vistaSolicitudes').hidden");

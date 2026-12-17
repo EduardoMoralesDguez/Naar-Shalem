@@ -1,53 +1,78 @@
-// Ficha de salud del perfil. null = nadie lo ha registrado; '' = la familia confirmó que no hay.
+// Ficha de salud de un integrante, en su propia pantalla (#ficha/<id>). Solo Directiva.
+// null = nadie lo ha registrado; '' = la familia respondió que no.
 import {crearNodo as node} from '../lib/dom.js';
 import {telefonoLegible} from '../lib/campos.js';
 import {mensajeError,esConflicto} from '../lib/errores.js';
+import {crearCamposFicha,sangreLegible} from '../lib/ficha.js';
 import {guardarSalud,leerPersonales} from '../services/personales.js';
-const SANGRE=['A+','A-','B+','B-','AB+','AB-','O+','O-'];
-const DATOS=[['alergias','Alergias','Ninguna'],['padecimientos','Padecimientos','Ninguno'],['medicamentos','Medicamentos','Ninguno']];
-const fecha=valor=>new Date(valor).toLocaleDateString('es-MX',{day:'numeric',month:'short',year:'numeric'});
-const completa=d=>DATOS.every(([campo])=>d[campo]!=null)&&Boolean(d.contacto_emergencia&&d.emergencia_telefono);
+let vista,revision=0,editando=false,sucio=false,ocupado=false;
+const dia=valor=>new Date(valor).toLocaleDateString('es-MX',{day:'numeric',month:'long',year:'numeric'});
+const clase=(e,nombre)=>{e.className=nombre;return e;};
 
-export function crearFicha(id,datos,admin,vigente){
- const caja=node('section');caja.className='ficha';
- function pintar(mensaje=''){
-  const titulo=node('h2','Ficha de salud'),grid=node('dl');grid.className='ficha-grid';
-  const dato=(nombre,valor,tipo='')=>{const fila=node('div');if(tipo)fila.dataset.tipo=tipo;fila.append(node('dt',nombre),node('dd',valor));grid.append(fila);return fila;};
-  // El servidor no envía al capitán padecimientos ni medicamentos.
-  for(const [campo,nombre,vacio] of DATOS)if(campo in datos)dato(nombre,datos[campo]==null?'Sin registrar':datos[campo]||vacio,datos[campo]==null?'falta':datos[campo]&&campo==='alergias'?'alerta':'');
-  dato('Tipo de sangre',datos.tipo_sangre||'Sin registrar',datos.tipo_sangre?'':'falta');
-  const contacto=dato('Contacto de emergencia',datos.contacto_emergencia?[datos.contacto_emergencia,datos.emergencia_parentesco].filter(Boolean).join(', '):'Sin registrar',datos.contacto_emergencia?'':'falta');
-  if(datos.emergencia_telefono){const llamar=node('a','Llamar '+telefonoLegible(datos.emergencia_telefono));llamar.href='tel:'+datos.emergencia_telefono.replace(/[^+0-9]/g,'');llamar.className='boton-volver';contacto.append(llamar);}
-  const estado=node('p',mensaje);estado.setAttribute('role','status');
-  caja.replaceChildren(titulo,grid,estado);
-  if(!admin)return;
-  if(datos.salud_actualizada_en){const nota=node('p','Actualizada el '+fecha(datos.salud_actualizada_en)+(datos.salud_actualizada_por?' por '+datos.salud_actualizada_por:''));nota.className='ficha-nota';caja.append(nota);}
-  const abrir=node('button',completa(datos)?'Editar ficha':'Completar ficha');abrir.type='button';abrir.id='fichaEditar';abrir.className=completa(datos)?'boton-volver':'boton-principal';abrir.onclick=editar;caja.append(abrir);
- }
- function editar(){
-  const form=node('form');form.id='fichaForm';
-  for(const [campo,nombre] of DATOS){const grupo=node('div');grupo.className='ficha-campo';const etiqueta=node('label',nombre),opcion=node('select');opcion.name=campo+'_estado';
-   for(const [valor,texto] of [['','Sin registrar'],['no','No hay, confirmado con la familia'],['si','Sí hay']]){const o=node('option',texto);o.value=valor;opcion.append(o);}
-   opcion.value=datos[campo]==null?'':datos[campo]?'si':'no';etiqueta.append(opcion);
-   const cual=node('label','¿Cuáles?'),texto=node('textarea');texto.name=campo;texto.rows=2;texto.maxLength=500;texto.value=datos[campo]||'';cual.append(texto);
-   const mostrar=()=>{cual.hidden=opcion.value!=='si';texto.required=!cual.hidden;};opcion.onchange=()=>{mostrar();if(!cual.hidden)texto.focus();};mostrar();
-   grupo.append(etiqueta,cual);form.append(grupo);}
-  const grid=node('div');grid.className='personales-grid';
-  const sangre=node('label','Tipo de sangre (opcional)'),lista=node('select');lista.name='tipo_sangre';for(const s of ['',...SANGRE]){const o=node('option',s||'Sin registrar');o.value=s;lista.append(o);}lista.value=datos.tipo_sangre||'';sangre.append(lista);grid.append(sangre);
-  for(const [campo,nombre,tipo,max] of [['contacto_emergencia','Contacto de emergencia','text',150],['emergencia_parentesco','Parentesco (opcional)','text',60],['emergencia_telefono','Teléfono de emergencia','tel',20]]){const l=node('label',nombre),i=node('input');i.name=campo;i.type=tipo;i.maxLength=max;i.value=datos[campo]||'';l.append(i);grid.append(l);}
-  const estado=node('p');estado.setAttribute('role','alert');const acciones=node('div');acciones.className='so-acciones';const cancelar=node('button','Cancelar'),guardar=node('button','Guardar ficha');cancelar.type='button';cancelar.className='boton-volver';cancelar.onclick=()=>pintar();guardar.className='boton-principal';acciones.append(cancelar,guardar);
-  form.append(grid,estado,acciones);caja.replaceChildren(node('h2','Ficha de salud'),form);form.elements.alergias_estado.focus();
-  let ocupado=false;
-  form.onsubmit=async e=>{e.preventDefault();if(ocupado||!vigente())return;const f=form.elements,nuevos={};
-   for(const [campo] of DATOS){const opcion=f[campo+'_estado'].value;nuevos[campo]=opcion===''?null:opcion==='no'?'':f[campo].value.trim();if(opcion==='si'&&!nuevos[campo]){estado.textContent='Escribe cuáles.';f[campo].focus();return;}}
-   for(const campo of ['tipo_sangre','contacto_emergencia','emergencia_parentesco','emergencia_telefono'])nuevos[campo]=f[campo].value.trim()||null;
-   if(Boolean(nuevos.contacto_emergencia)!==Boolean(nuevos.emergencia_telefono)){estado.textContent='Escribe el nombre y el teléfono del contacto de emergencia.';return;}
-   ocupado=true;guardar.disabled=cancelar.disabled=true;estado.textContent='';
-   try{await guardarSalud(id,datos.version_salud,nuevos);const leidos=await leerPersonales(id).catch(()=>null);if(!vigente())return;Object.assign(datos,leidos||{...nuevos,version_salud:datos.version_salud+1});pintar('Ficha guardada.');}
-   catch(error){if(!vigente())return;
-    if(esConflicto(error)){const leidos=await leerPersonales(id).catch(()=>null);if(!vigente())return;if(leidos){Object.assign(datos,leidos);pintar('Otra persona cambió esta ficha. Estos son los datos actuales.');return;}}
-    estado.textContent=mensajeError(error);ocupado=false;guardar.disabled=cancelar.disabled=false;}
-  };
- }
- pintar();return caja;
+export function reiniciarFicha(){revision++;editando=sucio=ocupado=false;vista?.replaceChildren();}
+export function puedeSalirFicha(){return !ocupado&&(!editando||!sucio||confirm('¿Salir sin guardar la ficha?'));}
+
+function cabecera(nombre,datos,accion){
+ const h=clase(node('header'),'vista-cabecera'),t=node('div'),h1=node('h1','Ficha de salud');h1.id='fichaTitulo';h1.tabIndex=-1;
+ const partes=[nombre];
+ if(datos.version_salud>0&&datos.salud_actualizada_en)partes.push(datos.salud_origen==='solicitud'?'Llenada en la solicitud el '+dia(datos.salud_actualizada_en):'Actualizada el '+dia(datos.salud_actualizada_en)+(datos.salud_actualizada_por?' por '+datos.salud_actualizada_por:''));
+ t.append(h1,clase(node('p',partes.join(' · ')),'fecha'));h.append(t);if(accion)h.append(accion);return h;
+}
+function seccion(titulo,...hijos){const s=clase(node('section'),'tarjeta-panel');s.append(node('h2',titulo),...hijos);return s;}
+function lista(){return clase(node('dl'),'ficha-grid');}
+function dato(grid,titulo,valor,{alerta=false,si='Sí',no='No'}={}){
+ const f=node('div'),dd=node('dd');
+ if(valor==null){f.dataset.tipo='falta';dd.textContent='Sin registrar';}
+ else if(valor instanceof Node)dd.append(valor);
+ else{dd.textContent=valor===''?no:valor===true?si:valor===false?no:valor;if(alerta&&valor)f.dataset.tipo='alerta';}
+ f.append(node('dt',titulo),dd);grid.append(f);
+}
+
+function pintar(id,nombre,datos,mensaje=''){
+ editando=sucio=false;
+ const editar=clase(node('button',datos.ficha_completa?'Editar ficha':'Completar ficha'),'boton-principal sin-mas');editar.type='button';editar.id='fichaEditar';editar.onclick=()=>formulario(id,nombre,datos);
+ const barra=clase(node('nav'),'acciones'),volver=clase(node('a','← Perfil'),'boton-volver');volver.href='#perfil/'+id;barra.append(volver);
+ const estado=node('p',mensaje);estado.setAttribute('role','status');estado.className='ficha-estado';
+ const urgente=lista();
+ dato(urgente,'Alergias',datos.alergias,{alerta:true});dato(urgente,'Alergia a medicamentos',datos.alergia_medicamentos,{alerta:true});dato(urgente,'Tipo de sangre',sangreLegible(datos.tipo_sangre));
+ if(datos.telefono_tutor){const t=node('span'),a=node('a',telefonoLegible(datos.telefono_tutor));a.href='tel:'+datos.telefono_tutor.replace(/[^+0-9]/g,'');t.append(a);const quien=[datos.nombre_tutor,datos.parentesco?.toLowerCase()].filter(Boolean).join(', ');if(quien)t.append(' · '+quien);dato(urgente,'Teléfono de emergencia',t);}
+ else dato(urgente,'Teléfono de emergencia',null);
+ const salud=lista();
+ dato(salud,'Seguro médico',datos.seguro);dato(salud,'Lesión o enfermedad que limite su participación',datos.padecimientos);dato(salud,'Medicamento actual',datos.medicamentos);
+ const historia=[];
+ if(datos.historial==null&&!datos.historial_otro)historia.push(clase(node('p','Sin registrar'),'ficha-falta'));
+ else{const ul=clase(node('ul'),'marcadas');for(const h of [...(datos.historial||[]),...(datos.historial_otro?[datos.historial_otro]:[])])ul.append(node('li',h));if(!ul.children.length)historia.push(node('p','Nada marcado'));else historia.push(ul);}
+ const iglesia=lista();
+ dato(iglesia,'Bautizado',datos.bautizado==null?null:datos.bautizado==='si'?'Sí':'No');dato(iglesia,'Iglesia de membresía',datos.iglesia||null);
+ const pagina=clase(node('div'),'ficha-pagina');
+ pagina.append(estado,seccion('Lo urgente',urgente),seccion('Salud',salud,node('h3','Historia médica'),...historia),seccion('Iglesia',iglesia));
+ if(datos.salud_aceptada_en)pagina.append(clase(node('p','Aviso de privacidad aceptado el '+dia(datos.salud_aceptada_en)+'.'),'ficha-pie'));
+ vista.replaceChildren(barra,cabecera(nombre,datos,editar),pagina);
+}
+
+function formulario(id,nombre,datos){
+ editando=true;sucio=false;
+ const rev=revision,campos=crearCamposFicha(datos);
+ const form=clase(node('form'),'tarjeta-panel ficha-editar');form.id='fichaForm';form.noValidate=true;
+ const estado=node('p');estado.setAttribute('role','alert');
+ const acciones=clase(node('div'),'acciones-pasos'),cancelar=clase(node('button','Cancelar'),'boton-volver'),guardar=clase(node('button','Guardar ficha'),'boton-principal');cancelar.type='button';
+ cancelar.onclick=()=>{if(!ocupado&&(!sucio||confirm('¿Descartar los cambios?')))pintar(id,nombre,datos);};acciones.append(cancelar,guardar);
+ form.append(campos.nodo,estado,acciones);form.addEventListener('input',()=>{sucio=true;});form.addEventListener('change',()=>{sucio=true;});
+ vista.replaceChildren(cabecera(nombre,datos),form);form.querySelector('input')?.focus();
+ form.onsubmit=async e=>{e.preventDefault();if(ocupado||rev!==revision)return;estado.textContent='';
+  const {ficha,error,foco}=campos.leer();if(error){estado.textContent=error;foco?.focus();return;}
+  ocupado=true;guardar.disabled=cancelar.disabled=true;
+  try{await guardarSalud(id,datos.version_salud,ficha);const leidos=await leerPersonales(id).catch(()=>null);if(rev!==revision)return;ocupado=false;
+   Object.assign(datos,leidos||{...ficha,version_salud:datos.version_salud+1});pintar(id,nombre,datos,'Ficha guardada.');}
+  catch(error){if(rev!==revision)return;ocupado=false;
+   if(esConflicto(error)){const leidos=await leerPersonales(id).catch(()=>null);if(rev!==revision)return;if(leidos){Object.assign(datos,leidos);pintar(id,nombre,datos,'Otra persona cambió esta ficha. Estos son los datos actuales.');return;}}
+   estado.textContent=mensajeError(error);guardar.disabled=cancelar.disabled=false;}
+ };
+}
+
+export async function abrirFicha(id,nombre){
+ vista=document.getElementById('vistaFicha');const rev=++revision;editando=sucio=false;
+ vista.replaceChildren(clase(node('p','Cargando…'),'ficha-estado'));
+ try{const datos=await leerPersonales(id);if(rev!==revision)return;pintar(id,nombre,datos);vista.querySelector('h1')?.focus();}
+ catch(error){if(rev!==revision)return;const volver=clase(node('a','← Perfil'),'boton-volver');volver.href='#perfil/'+id;vista.replaceChildren(volver,node('p',mensajeError(error,'No se pudo abrir la ficha.')));}
 }

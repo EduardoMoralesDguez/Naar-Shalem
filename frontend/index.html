@@ -130,7 +130,6 @@
           <a id="inicioNueva" href="#calendario/nueva" class="boton-principal" hidden>Nueva actividad</a>
         </header>
         <section id="inicioCiclo" class="inicio-ciclo" role="status" hidden><div><h2 id="inicioCicloTitulo"></h2></div><a id="inicioCicloEnlace" href="#periodos" class="boton-principal"></a></section>
-        <div id="inicioAvisos" class="inicio-avisos" role="status"></div>
         <section class="inicio-indicadores" aria-label="Resumen del club">
           <a href="#consultar"><span>Integrantes</span><strong id="inicioIntegrantes"></strong></a>
           <a href="#organizacion"><span>Unidades</span><strong id="inicioUnidades"></strong></a>
@@ -145,6 +144,7 @@
             </section>
             <div id="inicioPublicacion"></div>
           </div>
+          <div class="inicio-lateral">
           <section class="tarjeta-panel inicio-secundario" aria-labelledby="inicioAccionesTitulo">
             <header><h2 id="inicioAccionesTitulo">Accesos rápidos</h2></header>
             <nav class="inicio-accesos" aria-label="Accesos rápidos">
@@ -154,6 +154,8 @@
               <a href="#organizacion"><span class="icono" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M5 21V4M5 4h13l-3 4 3 4H5"/></svg></span>Ver unidades y clases</a>
             </nav>
           </section>
+            <div id="inicioAvisos" class="inicio-avisos" role="status"></div>
+          </div>
         </div>
       </section>
 
@@ -202,10 +204,11 @@
               </div>
 
               <div class="filtro-campo" id="campoFiltroFicha" hidden>
-                <label for="filtroFicha" class="etiqueta">Ficha de salud</label>
+                <label for="filtroFicha" class="etiqueta">Pendientes</label>
                 <select id="filtroFicha">
-                  <option value="">Todas</option>
-                  <option value="incompleta">Incompleta</option>
+                  <option value="">Todos</option>
+                  <option value="incompleta">Sin ficha de salud completa</option>
+                  <option value="sin-fecha">Sin fecha de nacimiento</option>
                 </select>
               </div>
 
@@ -230,6 +233,7 @@
       </section>
 
       <section id="vistaSalud" class="vista" aria-labelledby="saludTitulo" hidden></section>
+      <section id="vistaFicha" class="vista" aria-labelledby="fichaTitulo" hidden></section>
 
       <section id="vistaPerfil" class="vista" hidden>
         <nav id="navegacionPerfil" class="acciones" aria-label="Acciones del perfil">
@@ -363,6 +367,11 @@
                 <label>
                   Apellidos
                   <input name="apellido" maxlength="100" required autocomplete="off">
+                </label>
+
+                <label id="adminNacimiento" hidden>
+                  Fecha de nacimiento
+                  <input name="fecha_nacimiento" type="date" min="1900-01-01" autocomplete="off">
                 </label>
 
                 <label>

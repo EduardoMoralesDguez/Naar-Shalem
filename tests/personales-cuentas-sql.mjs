@@ -15,15 +15,20 @@ try{
  assert.equal((await one("select admin_aceptar_solicitud($1,'Persona','Prueba',$2) id",[s.id,datos])).id,id);
  let personal=(await one('select perfil_personales($1) d',[id])).d;assert.equal(personal.nombre_tutor,datos.nombre_tutor);assert.equal(personal.fecha_nacimiento,datos.fecha_nacimiento);assert.equal(personal.tipo_sangre,null);assert.equal(personal.cuenta_estado,'Sin cuenta');
  assert.equal((await one('select id_ciclo from usuarios where id_usuario=$1',[id])).id_ciclo,null);
- await db.query('select admin_personales($1,$2)',[id,{...datos,tipo_sangre:'O+'}]);assert.equal((await one('select perfil_personales($1) d',[id])).d.tipo_sangre,'O+');
- await assert.rejects(db.query('select admin_personales($1,$2)',[id,{...datos,tipo_sangre:'X'}]));
+ // 059: solo cambia lo que viene; el tipo de sangre pertenece a la ficha y aquí se ignora.
+ await db.query('select admin_personales($1,$2)',[id,{domicilio_cp:'96400',domicilio_estado:'Veracruz',bautizado:'si',iglesia:'Iglesia Central',parentesco:'Madre',telefono_casa:'9211234567',tipo_sangre:'O+'}]);
+ personal=(await one('select perfil_personales($1) d',[id])).d;assert.equal(personal.tipo_sangre,null);assert.equal(personal.nombre_tutor,datos.nombre_tutor);assert.equal(personal.fecha_nacimiento,datos.fecha_nacimiento);
+ assert.deepEqual([personal.domicilio_cp,personal.domicilio_estado,personal.bautizado,personal.iglesia,personal.parentesco,personal.telefono_casa],['96400','Veracruz','si','Iglesia Central','Madre','921 123 45 67']);
+ await db.query('select admin_personales($1,$2)',[id,{bautizado:'no'}]);assert.equal((await one('select perfil_personales($1) d',[id])).d.bautizado,'no');
+ await assert.rejects(db.query('select admin_personales($1,$2)',[id,{domicilio_cp:'964'}]),/código postal/);
+ await assert.rejects(db.query('select admin_personales($1,$2)',[id,{bautizado:'quizá'}]),/bautizado/);
  await assert.rejects(db.query('select admin_personales($1,$2)',[id,{...datos,telefono_personal:'-------'}]),/teléfono/);
  await assert.rejects(db.query('select admin_personales($1,$2)',[otra,datos]),/otro perfil/);
  await db.query('select admin_decidir_cuenta($1,false)',[id]);assert.equal((await one('select perfil_personales($1) d',[id])).d.cuenta_estado,'Rechazada');
  await assert.rejects(one('select cuenta_invitacion_preparar($1)',[id]),e=>e.code==='42501');
  await db.query('select admin_decidir_cuenta($1,true)',[id]);
  await assert.rejects(db.query('select admin_personales($1,$2)',[id,{...datos,correo_personal:'otro@example.com'}]),/invitación/);
- await actor(capAuth);assert.ok((await one('select perfil_personales($1) d',[propia])).d);await assert.rejects(one('select perfil_personales($1)',[otra]),e=>e.code==='42501');await assert.rejects(one('select perfil_personales($1)',[id]),e=>e.code==='42501');
+ await actor(capAuth);assert.deepEqual(Object.keys((await one('select perfil_personales($1) d',[propia])).d).sort(),['acceso','alergia_medicamentos','alergias','emergencia_telefono','parentesco','tipo_sangre']);await assert.rejects(one('select perfil_personales($1)',[otra]),e=>e.code==='42501');await assert.rejects(one('select perfil_personales($1)',[id]),e=>e.code==='42501');
  await assert.rejects(db.query('select admin_personales($1,$2)',[propia,datos]),e=>e.code==='42501');await assert.rejects(db.query('select admin_decidir_cuenta($1,true)',[id]),e=>e.code==='42501');await assert.rejects(one('select * from privado.usuarios_contacto'),e=>e.code==='42501');
  await db.exec('reset role');await db.query("update privado.inscripciones set id_unidad='a0000000-0000-4000-8000-000000000002' where id_usuario=$1",[cap]);await actor(capAuth);await assert.rejects(one('select perfil_personales($1)',[propia]),e=>e.code==='42501');assert.ok((await one('select perfil_personales($1) d',[otra])).d);
  await db.exec('reset role');await db.query("update privado.inscripciones set id_unidad='a0000000-0000-4000-8000-000000000001' where id_usuario=$1",[cap]);

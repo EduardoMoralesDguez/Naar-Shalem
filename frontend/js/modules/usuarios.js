@@ -22,7 +22,8 @@ const normalizar = texto => String(texto || '')
 
 let filas = [];
 let esAdmin = false;
-let sinFicha = null;
+// Pendientes que Directiva resuelve desde Inicio: ficha de salud incompleta y fecha de nacimiento.
+const pendientes = { incompleta: null, 'sin-fecha': null };
 
 export function nombreRol(rol) {
   return roles[rol] || '';
@@ -92,12 +93,13 @@ export function limpiarUsuarios() {
   });
 }
 
-// ids: integrantes con la ficha de salud incompleta; null oculta el filtro.
-export function mostrarFiltroFichas(ids, aplicar = false) {
-  sinFicha = ids && new Set(ids);
-  $('campoFiltroFicha').hidden = !sinFicha;
-  if (!sinFicha) $('filtroFicha').value = '';
-  if (sinFicha && aplicar) { $('buscarIntegrante').value = ''; filtros.forEach(id => { $(id).value = ''; }); $('filtroEstado').value = 'activos'; $('filtroFicha').value = 'incompleta'; }
+// ids: integrantes con ese pendiente; null oculta la opción. aplicar deja la lista filtrada por él.
+export function mostrarFiltroFichas(ids, aplicar = false, tipo = 'incompleta') {
+  pendientes[tipo] = ids && new Set(ids);
+  for (const opcion of $('filtroFicha').options) if (opcion.value) opcion.hidden = !pendientes[opcion.value];
+  $('campoFiltroFicha').hidden = !Object.values(pendientes).some(Boolean);
+  if (!pendientes[$('filtroFicha').value]) $('filtroFicha').value = '';
+  if (pendientes[tipo] && aplicar) { $('buscarIntegrante').value = ''; filtros.forEach(id => { $(id).value = ''; }); $('filtroEstado').value = 'activos'; $('filtroFicha').value = tipo; }
   if (filas.length) renderizar();
 }
 
@@ -164,7 +166,7 @@ function renderizar() {
         usuario[['unidad', 'rol', 'clase'][indice]] || '__sin__'
       )
     ) &&
-    (!sinFicha || !$('filtroFicha').value || sinFicha.has(usuario.id_usuario)) &&
+    (!$('filtroFicha').value || pendientes[$('filtroFicha').value]?.has(usuario.id_usuario)) &&
     (
       estado === 'todos' ||
       (estado === 'activos' ? usuario.es_activo : !usuario.es_activo)
