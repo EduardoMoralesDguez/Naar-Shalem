@@ -34,6 +34,8 @@
 .cuenta strong { font-size:.95rem; }
 .cuenta small { color:var(--suave); font-size:.85rem; }
 .panel-menu { display:none; }
+body:has(#aplicacion:not([hidden])) #botonSalir { display:none; }
+#botonRegresar { margin-left:-10px; }
 .panel-sombra { display:none; }
 .panel-lateral { position:fixed; inset:0 auto 0 0; z-index:30; display:flex; flex-direction:column; width:var(--menu); padding:18px 14px; overflow-y:auto; background:var(--azul-fuerte); color:#fff; }
 .panel-marca { display:flex; align-items:center; gap:12px; padding:4px 8px 22px; color:#fff; font-weight:700; font-size:1.05rem; line-height:1.25; text-decoration:none; }

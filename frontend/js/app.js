@@ -113,6 +113,8 @@ let authRevision = 0;
 let vistaRevision = 0;
 let rutaActual = '';
 let rutaPrevia = '';
+// Rutas abiertas en esta sesión: la flecha de regresar vuelve por ellas sin salir del portal.
+let recorrido = [];
 let token;
 let temporizador;
 let cerrando = false;
@@ -151,6 +153,7 @@ function limpiar() {
   usuarios = [];
   rutaActual = '';
   rutaPrevia = '';
+  recorrido = [];
 
   reiniciarCuotas();
   reiniciarCalendario();
@@ -277,6 +280,8 @@ async function renderRuta(forzar = false) {
   history.replaceState(null, '', `#${ruta}`);
   if (rutaActual !== ruta) rutaPrevia = rutaActual;
   rutaActual = ruta;
+  if (recorrido.at(-2) === ruta) recorrido.pop(); else if (recorrido.at(-1) !== ruta) recorrido.push(ruta);
+  $('botonRegresar').hidden = ruta === 'inicio';
   actualizarPanel(ruta);
 
   const actual = ++vistaRevision;
@@ -405,6 +410,8 @@ async function renderRuta(forzar = false) {
         $('editarPerfil').hidden = !admin() || !usuario.es_activo;
         $('editarPerfil').href = `#editar/${id}`;
 
+        $('perfilSalir').hidden = id !== perfil.id_usuario;
+
         $('estadoPerfil').hidden =
           !admin() || id === perfil.id_usuario || (directivo && !permiso.cargos);
 
@@ -501,6 +508,7 @@ async function aplicarSesion(nueva, forzar = false) {
     limpiar();
 
     $('barraSesion').hidden = false;
+    $('botonRegresar').hidden = true;
     $('miPerfil').removeAttribute('href');
 
     estado(
@@ -554,6 +562,12 @@ $('formLogin').addEventListener('submit', async evento => {
 ponerOjito($('loginPassword'));
 pintarEspera();
 
+$('botonRegresar').addEventListener('click', () => {
+  if (recorrido.length > 1) history.back();
+  else location.hash = 'inicio';
+});
+$('perfilSalir').addEventListener('click', () => $('botonSalir').click());
+
 $('botonSalir').addEventListener('click', async () => {
   if (
     cerrando ||
@@ -572,7 +586,7 @@ $('botonSalir').addEventListener('click', async () => {
   clearTimeout(temporizador);
   limpiar();
   estado('Cerrando sesión…');
-  $('botonSalir').disabled = true;
+  $('botonSalir').disabled = $('perfilSalir').disabled = true;
   await soltarAvisos(navigator.onLine);
 
   try {
@@ -591,7 +605,7 @@ $('botonSalir').addEventListener('click', async () => {
     estado('No se pudo cerrar la sesión. Inténtalo de nuevo.');
   } finally {
     cerrando = false;
-    $('botonSalir').disabled = false;
+    $('botonSalir').disabled = $('perfilSalir').disabled = false;
   }
 });
 

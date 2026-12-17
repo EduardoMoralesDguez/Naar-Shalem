@@ -39,7 +39,10 @@ const botones=n=>evaluate(`[...document.querySelectorAll('[data-cuenta="${uid(n)
 try{
  await waitFor('navigator.serviceWorker.controller');
  // Directiva: yo primero, sin botones sobre mí.
- await t.entrar(0);await waitFor("!document.getElementById('panelPagina').hidden");assert.equal(await t.texto('#sesionRol'),'Directiva');await t.ir('pagina',listo);
+ await t.entrar(0);await waitFor("!document.getElementById('panelPagina').hidden");assert.equal(await t.texto('#sesionRol'),'Directiva');const flecha="document.getElementById('botonRegresar')";assert.equal(await evaluate(flecha+'.hidden'),true);
+ // La flecha regresa por donde se vino, sin salir del portal; en Inicio no aparece.
+ await t.ir('pagina/historial',listo);await t.ir('pagina/estado',listo);assert.equal(await evaluate(flecha+'.hidden'),false);await evaluate(flecha+'.click()');await waitFor("location.hash==='#pagina/historial'");
+ await evaluate(flecha+'.click()');await waitFor("location.hash==='#inicio'&&"+flecha+'.hidden');await t.ir('pagina',listo);
  assert.deepEqual(await evaluate("[...document.querySelectorAll('#paContenido .pa-fila strong')].map(s=>s.textContent)"),['Raquel Méndez','Elena Fuentes','Marcos Salinas','Raquel Méndez','Sin respaldo']);assert.match(await contenido(),/Raquel MéndezTúEntró hoy, \d+:\d\d/);assert.equal(await evaluate("[...document.querySelectorAll('#paContenido button')].filter(b=>b.textContent==='Quitar cargo').length"),2);await t.shot('directiva');
  // Nombrar: dice qué podrá ver y qué deja.
  await abrir('Nombrar directivo');assert.match(await t.texto(V+'select'),/Laura Mendoza · Consejero/);await t.poner('integrante',uid(7));assert.equal(await t.texto(V+'.pa-efecto'),`Podrá ver fichas de salud, dinero y cuentas.Dejará la unidad Diamante y la clase ${clase.nombre}.`);await t.shot('nombrar');

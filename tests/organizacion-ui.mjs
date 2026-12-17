@@ -188,7 +188,8 @@ assert.equal(await evaluate("document.querySelector('.inicio-aviso').getAttribut
 await evaluate("document.querySelector('.inicio-aviso').click()");await waitFor("!document.getElementById('orgAsignaciones').hidden&&!document.getElementById('orgNuevaClase').disabled");
 assert.equal(await evaluate("document.getElementById('orgFiltro').value"),'sin-unidad');assert.equal(await evaluate("document.querySelectorAll('#orgMiembros tr').length"),1);
 assert.equal(await evaluate("document.documentElement.scrollWidth<=window.innerWidth"),true);
-await evaluate("location.hash='perfil/'+fixture.sinUnidad.id_usuario");await waitFor("!document.getElementById('tarjeta').hidden&&!document.getElementById('asignarCicloPerfil').hidden");
+await evaluate("location.hash='perfil/'+fixture.sinUnidad.id_usuario");await waitFor("!document.getElementById('tarjeta').hidden&&!document.getElementById('asignarCicloPerfil').hidden");assert.equal(await evaluate("document.getElementById('perfilSalir').hidden"),true);
+
 assert.equal(await evaluate("document.getElementById('volverPerfil').getAttribute('href')"),'#administracion/asignaciones/sin-unidad');
 await evaluate("document.getElementById('asignarCicloPerfil').click()");await waitFor("!document.getElementById('orgAsignaciones').hidden&&document.getElementById('orgBuscar').value!==''");
 assert.equal(await evaluate("document.querySelector('#orgMiembros th').textContent"),await evaluate("fixture.sinUnidad.nombre"));
@@ -218,5 +219,8 @@ await evaluate("location.hash='registrar'");await waitFor("!document.getElementB
 assert.equal(await evaluate("document.querySelector('[name=id_unidad]').closest('label').hidden"),true);
 assert.equal(await evaluate("document.querySelector('[name=id_clase]').closest('label').hidden"),true);
 await shot('perfil-sin-ciclo');
+// «Cerrar sesión» solo está en el perfil propio; arriba ya no hay botón de salir.
+await evaluate("document.getElementById('miPerfil').click()");await waitFor("!document.getElementById('perfilSalir').hidden&&!document.getElementById('tarjeta').hidden");assert.equal(await evaluate("getComputedStyle(document.getElementById('botonSalir')).display"),'none');
+await send('Emulation.setDeviceMetricsOverride',{width:390,height:844,deviceScaleFactor:1,mobile:true});await evaluate('scrollTo(0,0)');await shot('perfil-propio-celular');
 console.log('Organización UI OK: altas, asignación por ID, conflicto conservado, permisos, identidad, móvil y ciclo. Capturas: '+output);
 } catch (e) { console.error(await evaluate('document.body.innerText')); await shot('error'); console.error(output); throw e; } finally { ws.close();chrome.kill();server.close(); }
