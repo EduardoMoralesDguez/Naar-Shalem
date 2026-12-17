@@ -2,6 +2,23 @@
 
 Tres partes: **1, cuadernillo** (046); **2, tareas** (047); **3, cierre de clase** (048).
 
+## Las seis clases (058)
+
+La migración 058 deja activas las seis clases con su color. Si ya existía una con el mismo nombre (aunque cambien acentos o mayúsculas), la reutiliza y solo le pone el color; no toca integrantes, cuadernillos ni tareas, ni otras clases. Se puede ejecutar de nuevo.
+
+| Clase | Color |
+| --- | --- |
+| Amigo | `#1E6FD9` azul |
+| Compañero | `#D7261E` rojo |
+| Explorador | `#2E7D1E` verde |
+| Orientador | `#6B6B6B` gris |
+| Viajero | `#7B1FA2` morado |
+| Guía | `#9C7F00` amarillo oscuro |
+
+Orientador y Guía van más oscuros que el parche: el color también pinta nombres sobre fondo blanco y el amarillo claro no se leería. Cada color se puede cambiar en Administración → Clases.
+
+En Integrantes, Competencia y Cuotas la lista va por cargo (conquistadores y capitanes, después consejeros, al final Directiva), luego por clase de Amigo a Guía y luego por nombre. Los filtros de cargo y clase siguen ese mismo orden.
+
 ## Parte 1: cuadernillo (046)
 
 Menú **Clases** (`#clases`). El consejero y los alumnos entran directo a su clase; Directiva elige cuál abrir.

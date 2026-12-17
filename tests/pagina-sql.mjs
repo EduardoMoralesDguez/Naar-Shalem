@@ -1,3 +1,4 @@
+import {readdirSync} from 'node:fs';
 import assert from 'node:assert/strict';
 import {randomUUID as id} from 'node:crypto';
 import {readFileSync} from 'node:fs';
@@ -85,7 +86,7 @@ try{
  const pago=id();await dueno(()=>q("insert into privado.tesoreria_pagos(id,id_ciclo,id_usuario,fecha,forma,anotado_por) values($1,$2,$3,current_date,'efectivo',$4)",[pago,ciclo,uid(6),uid(5)]));await rpc(4,'tesoreria_pago_anular',pago);assert.deepEqual(await textos('dinero'),['Anuló un pago de $0.00 de Laura Prueba']);
 
  // Estado: cuenta vueltas, envíos y espacio.
- let e=await rpc(4,'pagina_estado');assert.equal(e.version,'057_pagina');assert.equal(e.avisos.al_dia,false);assert.ok(e.espacio.datos>0);assert.equal(e.espacio.fotos,0);
+ let e=await rpc(4,'pagina_estado');assert.equal(e.version,readdirSync(new URL('../database/migrations/',import.meta.url)).filter(f=>f.endsWith('.sql')).sort().at(-1).slice(0,-4));assert.equal(e.avisos.al_dia,false);assert.ok(e.espacio.datos>0);assert.equal(e.espacio.fotos,0);
  await dueno(()=>q("insert into privado.invitaciones_cuenta(id_usuario,correo,estado) values($1,'x@club.test','Aprobada')",[uid(6)]));assert.equal((await rpc(4,'pagina_estado')).correos.pendientes[0].nombre,'Laura Prueba');assert.equal((await textos('cuentas'))[0],'Invitó a Laura Prueba');
  await dueno(async()=>{await q('insert into privado.avisos_servidor(llave) select gen_random_uuid() where not exists(select 1 from privado.avisos_servidor)').catch(()=>{});const k=(await one('select llave l from privado.avisos_servidor')).l;await db.exec('SET ROLE service_role');await q('select avisos_tomar($1)',[k]);});assert.equal((await rpc(4,'pagina_estado')).avisos.al_dia,true);
  await entrar(4);await assert.rejects(q('select avisos_tomar($1)',[id()]),codigo('42501'));

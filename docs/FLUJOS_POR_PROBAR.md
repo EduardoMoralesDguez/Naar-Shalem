@@ -274,6 +274,15 @@ Antes: ejecutar `database/admin/nombrar_administrador.sql` con tu correo. Usar c
 - [ ] **25.9** Historial: aparece lo hecho en los pasos anteriores. Cambiar una ficha de salud: sale quién y de quién, sin los datos.
 - [ ] **25.10** Con el año cerrado, otro directivo no ve «Reabrir ciclo»; tú sí.
 
+## 26. Clases del club y orden de integrantes (058)
+
+Antes: ejecutar `database/migrations/058_clases_del_club.sql`.
+
+- [ ] **26.1** Administración → Clases muestra Amigo, Compañero, Explorador, Orientador, Viajero y Guía con su color, sin clases repetidas.
+- [ ] **26.2** Integrantes: primero conquistadores y capitanes, luego consejeros y al final Directiva; dentro de cada grupo, de Amigo a Guía y por nombre.
+- [ ] **26.3** Los filtros «Cargo» y «Clase» siguen ese orden.
+- [ ] **26.4** En el celular, la flecha de la cabecera regresa a la pantalla anterior y «Cerrar sesión» está en tu perfil.
+
 ## Detalles por corregir
 
 | Flujo | Cuenta y aparato | Qué pasó | Qué esperabas | Estado |

@@ -16,7 +16,7 @@ Portal y página pública del Club de Conquistadores Naar-Shalem. Maneja datos p
 | `frontend/js/services/` | RPC, consultas, fotos y colas offline |
 | `frontend/js/lib/` | Cliente Supabase único, `crearRpc`, DOM, IndexedDB (`cuotas-local.js`) |
 | `frontend/css/` | `base.css` (colores, botones, campos, tablas), `portal.css` (pantallas), `publica.css`, `actualizacion.css`, `campos.css` (bandera, iconos y errores de los campos), `identidad.css` (colores del uniforme, encabezados con foto, botones, formularios y barra inferior del celular) |
-| `database/migrations/` | Migraciones 001–057, la fuente de verdad del SQL |
+| `database/migrations/` | Migraciones 001–058, la fuente de verdad del SQL |
 | `supabase/schema.sql` | Instalador **generado** para bases nuevas |
 | `database/admin/`, `database/maintenance/` | Scripts manuales; varios borran datos |
 
@@ -83,6 +83,7 @@ Una sola suite: `node tests/<nombre>.mjs`. Las pruebas usan bases efímeras y se
 - Biblioteca (044–045): solo enlaces; no subir archivos a Supabase, por espacio. El permiso se decide en `privado.ve_material`.
 - Cuadernillo (046): lo capturan y marcan Directiva y el consejero de esa clase; el alumno solo consulta lo suyo. El permiso se decide en `privado.dirige_clase`. El avance es por ciclo y no da puntos.
 - Tareas de clase (047): mismo permiso. El alumno avisa, quien dirige la clase confirma; si la tarea tiene requisito, confirmarla lo marca.
+- Clases del club (058): Amigo, Compañero, Explorador, Orientador, Viajero y Guía, en ese orden (`clases` de `lib/colores.js`). Integrantes se ordena por cargo (conquistadores con capitanes, consejeros, Directiva), luego clase y luego nombre.
 - Cierre de clase (048): quien dirige la clase propone quiénes terminaron; solo Directiva confirma, con fecha de investidura. Cada persona termina cada clase una vez y queda en su perfil.
 - Turnos de programa (052): solo reuniones regulares y solo Directiva los cambia. Los reparte `privado.turnos_repartir` con disparadores al cambiar reuniones o unidades; lo pasado no se mueve y dirigir no da puntos.
 - Retos (054): la meta es por integrante; una unidad necesita meta × sus conquistadores y capitanes. Anotan Directiva y el consejero de la unidad. El premio en puntos se agrega como extra (`Reto: <nombre>`) solo al terminar el reto, en una reunión con puntos guardados y periodo abierto. Barras de unidad visibles a todos; el avance personal, a su titular, su consejero y Directiva.

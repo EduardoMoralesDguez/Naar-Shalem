@@ -59,7 +59,7 @@ try{
  await t.pulsar('Desbloquear a Luis Cruz');await estado('Luis Cruz ya puede entrar');assert.equal(await botones(9),'Bloquear');
 
  // Estado: la versión la informa el propio programa instalado.
- await ruta('estado');assert.match(await contenido(),/NotificacionesSin configurar/);assert.match(await contenido(),/Correos1 sin enviar.*Sin enviarSara PonceVer cuenta/);assert.match(await contenido(),/Espacio✓ Con espacioDatos\d+ MB de 500 MBFotos0 MB de 1 GB/);assert.match(await contenido(),/Versión✓ Al díaPágina\d+ de \w+Base de datos057/);assert.equal(await evaluate("document.querySelector('#paContenido a').getAttribute('href')"),'#perfil/'+uid(11));await t.shot('estado');
+ await ruta('estado');assert.match(await contenido(),/NotificacionesSin configurar/);assert.match(await contenido(),/Correos1 sin enviar.*Sin enviarSara PonceVer cuenta/);assert.match(await contenido(),/Espacio✓ Con espacioDatos\d+ MB de 500 MBFotos0 MB de 1 GB/);assert.match(await contenido(),/Versión✓ Al díaPágina\d+ de \w+Base de datos05\d/);assert.equal(await evaluate("document.querySelector('#paContenido a').getAttribute('href')"),'#perfil/'+uid(11));await t.shot('estado');
 
  // Historial: lo de hoy y lo que ya existía, por grupo.
  await ruta('historial');const hechos=()=>evaluate("[...document.querySelectorAll('.pa-hecho strong')].map(s=>s.textContent)");

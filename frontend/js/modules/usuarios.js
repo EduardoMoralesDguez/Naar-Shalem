@@ -1,4 +1,4 @@
-import {colorearNombre,colorearAvatar,ordenarIntegrantes} from '../lib/colores.js';
+import {colorearNombre,colorearAvatar,ordenarIntegrantes,ordenClase,rangoCargo} from '../lib/colores.js';
 import {vacio} from '../lib/vacio.js';
 // frontend/js/modules/usuarios.js
 
@@ -124,7 +124,13 @@ export function mostrarUsuarios(usuarios, admin) {
 
     const valores = [...new Set(
       filas.map(usuario => usuario[clave] || '__sin__')
-    )].sort((a, b) => a.localeCompare(b, 'es'));
+    )].sort((a, b) =>
+      // Los filtros siguen el mismo orden que la lista; «Sin asignar» va al final.
+      (a === '__sin__') - (b === '__sin__') ||
+      (clave === 'rol' ? rangoCargo({rol: a}) - rangoCargo({rol: b}) : 0) ||
+      (clave === 'clase' ? ordenClase(a) - ordenClase(b) : 0) ||
+      a.localeCompare(b, 'es')
+    );
 
     $(id).replaceChildren(new Option(etiqueta, ''));
 
