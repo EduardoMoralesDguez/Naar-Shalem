@@ -85,8 +85,8 @@ export async function mostrarPersonales(id,rol,vigente,esDirectivo=false,aviso='
  bloque.append(form);
  const cuenta=node('section');cuenta.className='personales-cuenta';cuenta.append(node('h3','Cuenta de acceso'));const status=node('p',datos.cuenta_estado||'Sin cuenta');cuenta.append(status);if(aviso){const a=node('p',aviso);a.setAttribute('role','alert');cuenta.append(a);}const acciones=node('div');acciones.className='so-acciones';cuenta.append(acciones);bloque.append(cuenta);
  const accion=(texto,fn)=>{const b=node('button',texto);b.type='button';b.className='boton-volver';b.onclick=async()=>{if(!vigente())return;acciones.querySelectorAll('button').forEach(x=>x.disabled=true);try{if(await fn()!==true&&vigente())await mostrarPersonales(id,rol,vigente,esDirectivo);}catch(e){if(vigente())status.textContent=mensajeError(e,'No se pudo completar. Inténtalo de nuevo.');acciones.querySelectorAll('button').forEach(x=>x.disabled=false);}};acciones.append(b);};
- if(datos.cuenta_estado!=='Cuenta vinculada'){
-  if(datos.cuenta_estado==='Invitación enviada'||datos.cuenta_estado==='Aprobada')accion(datos.cuenta_estado==='Aprobada'?'Enviar invitación':'Reenviar invitación',async()=>{await invitarCuenta(id);if(vigente())await mostrarPersonales(id,rol,vigente,esDirectivo,'Correo enviado a '+datos.correo_personal+'.');return true;});
+ if(!['Cuenta vinculada','Bloqueada'].includes(datos.cuenta_estado)){
+  if(datos.cuenta_estado==='Invitación enviada'||datos.cuenta_estado==='Falta crear su contraseña'||datos.cuenta_estado==='Aprobada')accion(datos.cuenta_estado==='Aprobada'?'Enviar invitación':'Reenviar invitación',async()=>{await invitarCuenta(id);if(vigente())await mostrarPersonales(id,rol,vigente,esDirectivo,'Correo enviado a '+datos.correo_personal+'.');return true;});
   else if(!datos.correo_personal)status.textContent=(datos.cuenta_estado||'Sin cuenta')+' · Sin correo para invitarlo';
   else{accion('Invitar a crear cuenta',async()=>{if(!confirm('¿Enviar la invitación a '+datos.correo_personal+'?'))return;await decidirCuenta(id,true);
   // Ya quedó aprobada: si el envío falla, se repinta para ofrecer «Enviar invitación».

@@ -117,12 +117,37 @@
 #lpPrivacidad p + p { margin-top:10px; }
 #lpPrivacidad .lp-nota { margin:18px 0; color:var(--suave); font-size:.92rem; }
 
+#lpEnviada[open] { display:grid; justify-items:center; gap:14px; width:min(420px,calc(100vw - 32px)); padding-top:30px; text-align:center; }
+#lpEnviada > h2:first-of-type { margin:0; font-size:1.5rem; }
+#lpEnviada p { color:var(--suave); }
+#lpEnviada dl { display:grid; width:100%; margin:4px 0; padding:4px 18px; border-radius:var(--radio-campo); background:var(--azul-suave); text-align:left; }
+#lpEnviada dl > div { display:flex; justify-content:space-between; gap:16px; padding:11px 0; }
+#lpEnviada dl > div + div { border-top:1px solid var(--linea); }
+#lpEnviada dt { color:var(--suave); }
+#lpEnviada dd { margin:0; font-weight:600; text-align:right; overflow-wrap:anywhere; }
+#lpEnviada .lp-boton { width:100%; min-height:50px; }
+.lp-enviada-marca,.sin-acceso-marca { display:grid; place-items:center; width:72px; height:72px; border-radius:50%; }
+.lp-enviada-marca { background:var(--verde-suave); color:var(--verde-texto); }
+.sin-acceso-marca { background:var(--rojo-suave); color:var(--rojo-texto); }
+:is(.lp-enviada-marca,.sin-acceso-marca) svg { width:36px; height:36px; }
 .activacion-cuenta { display:grid; justify-items:center; gap:16px; width:min(440px,calc(100vw - 32px)); margin:10vh auto 40px; padding:32px 28px; border:1px solid var(--linea); border-radius:18px; background:#fff; }
 .activacion-cuenta form { display:grid; gap:16px; width:100%; }
 .activacion-cuenta form > div { display:grid; gap:6px; }
 .activacion-cuenta small { color:var(--suave); }
 .activacion-cuenta [role=status] { color:var(--rojo-texto); }
 .activacion-cuenta .enviado { color:var(--verde-texto); text-align:center; }
+.sin-acceso { text-align:center; }
+.sin-acceso[hidden] { display:none; }
+.sin-acceso h1 { font-size:1.5rem; }
+.sin-acceso h1:focus { outline:none; }
+.sin-acceso > p { color:var(--suave); }
+.sin-acceso ul { display:grid; width:100%; margin:0; padding:0; list-style:none; text-align:left; }
+.sin-acceso ul[hidden] { display:none; }
+.sin-acceso li { display:flex; align-items:center; justify-content:space-between; gap:14px; padding:12px 0; border-top:1px solid var(--linea); }
+.sin-acceso li small { display:block; }
+.sin-acceso li a { color:var(--azul); font-weight:600; white-space:nowrap; }
+.sin-acceso-acciones { display:flex; flex-wrap:wrap; gap:12px; width:100%; }
+.sin-acceso-acciones button { flex:1 1 150px; min-height:48px; }
 .activacion-cuenta form[hidden] { display:none; }
 .activacion-cuenta [role=status]:empty { display:none; }
 

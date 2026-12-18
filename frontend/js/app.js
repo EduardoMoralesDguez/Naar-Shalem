@@ -3,6 +3,8 @@ import {iniciarActualizaciones} from './modules/actualizacion.js';
 import {mostrarPersonales,limpiarPersonales} from './modules/personales.js';
 import {fichasPendientes,sinNacimiento} from './services/personales.js';
 import {mostrarActivacion,esActivacion,abrirActivacion} from './modules/activar-cuenta.js';
+import {mostrarSinAcceso,ocultarSinAcceso,impideEntrar} from './modules/sin-acceso.js';
+import {cuentaSituacion} from './services/acceso.js';
 import {mostrarAcceso} from './modules/recuperar.js';
 import {mostrarPortada} from './modules/portada.js';
 import {obtenerEstadoCiclo,invalidarCiclo} from './services/ciclo.js';
@@ -143,6 +145,7 @@ function ocultarVistas() {
 }
 
 function limpiar() {
+  ocultarSinAcceso();
   limpiarPersonales();
   limpiarResultados();
   invalidarCatalogo();
@@ -182,6 +185,7 @@ function limpiar() {
 }
 
 function estado(texto, reintentar = false) {
+  ocultarSinAcceso();
   mostrarPortada(false);
   $('panelLogin').hidden = true;
   $('panelEstadoAcceso').hidden = false;
@@ -457,6 +461,29 @@ async function renderRuta(forzar = false) {
   }
 }
 
+// Con sesión, pero sin permiso para usar el portal.
+function sinEntrada(situacion) {
+  $('panelEstadoAcceso').hidden = true;
+  // Tampoco se abre sin internet con lo que quedó guardado en el dispositivo.
+  olvidarCuenta();
+  mostrarSinAcceso(impideEntrar(situacion) ? situacion : 'desconocida', {
+    salir: () => cerrarPortal(),
+    reintentar: () => aplicarSesion(sesion, true),
+  });
+}
+
+// Si se bloquea a alguien con el portal abierto, el siguiente rechazo del servidor le muestra por qué.
+let comprobando = false;
+window.addEventListener('acceso-negado', async () => {
+  if (comprobando || !perfil || !navigator.onLine) return;
+  comprobando = true;
+  const actual = authRevision;
+  try {
+    const situacion = await cuentaSituacion();
+    if (actual === authRevision && perfil && impideEntrar(situacion)) { limpiar(); sinEntrada(situacion); }
+  } finally { comprobando = false; }
+});
+
 async function aplicarSesion(nueva, forzar = false) {
   if (cerrando && nueva) return;
 
@@ -484,7 +511,15 @@ async function aplicarSesion(nueva, forzar = false) {
   try {
     const cache = !navigator.onLine ? await localCuotas(sesion.user.id) : null;
     if (cache && !cache.perfil) throw new Error('Abre la app con conexión antes de usar este dispositivo sin internet.');
-    const propio = cache ? cache.perfil : await obtenerMiPerfil();
+    // La situación va a la par del perfil para no alargar la entrada.
+    const [propio, situacion] = cache ? [cache.perfil, null] : await Promise.all([obtenerMiPerfil().catch(async error => {
+      if (error.code !== 'SIN_EXPEDIENTE') throw error;
+      return null;
+    }), cuentaSituacion()]);
+    if (actual !== authRevision) return;
+    if (!propio) { sinEntrada(situacion); return; }
+    // Entró con el enlace de la invitación y cerró sin crear su contraseña.
+    if (situacion === 'sin_clave') { abrirActivacion(); $('panelEstadoAcceso').hidden = true; mostrarActivacion(sesion); return; }
     const lista = [{...propio,color_clase:cache?.colores?.find(u=>u.id_usuario===propio.id_usuario)?.color_clase}];
     if (actual !== authRevision) return;
 
@@ -522,9 +557,7 @@ async function aplicarSesion(nueva, forzar = false) {
     $('miPerfil').removeAttribute('href');
 
     estado(
-      error.code === 'SIN_EXPEDIENTE'
-        ? error.message
-        : 'No pudimos abrir tu cuenta. Revisa tu conexión.',
+      'No pudimos abrir tu cuenta. Revisa tu conexión.',
       true
     );
   }
@@ -569,6 +602,8 @@ $('formLogin').addEventListener('submit', async evento => {
   }
 });
 
+$('formLogin').addEventListener('invalid', () => { $('errorLogin').hidden = true; }, true);
+
 ponerOjito($('loginPassword'));
 pintarEspera();
 
@@ -578,7 +613,7 @@ $('botonRegresar').addEventListener('click', () => {
 });
 $('perfilSalir').addEventListener('click', () => $('botonSalir').click());
 
-$('botonSalir').addEventListener('click', async () => {
+const cerrarPortal = async () => {
   if (
     cerrando ||
     cambiandoEstado ||
@@ -617,7 +652,8 @@ $('botonSalir').addEventListener('click', async () => {
     cerrando = false;
     $('botonSalir').disabled = $('perfilSalir').disabled = false;
   }
-});
+};
+$('botonSalir').addEventListener('click', cerrarPortal);
 
 $('reintentarAcceso').addEventListener('click', async () => {
   try {

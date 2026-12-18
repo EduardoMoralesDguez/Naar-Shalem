@@ -27,9 +27,11 @@ function problema(e){
  return '';
 }
 function avisar(e,texto){
- const etiqueta=e.closest('label')||e.parentElement;let aviso=etiqueta.querySelector(':scope > .campo-error');
+ // Sin etiqueta que lo envuelva, el error va justo después del campo y no al final del formulario.
+ const etiqueta=e.closest('label'),caja=e.closest('.campo-caja,.password-campo')||e;
+ let aviso=etiqueta?etiqueta.querySelector(':scope > .campo-error'):caja.nextElementSibling?.matches('.campo-error')?caja.nextElementSibling:null;
  if(!texto){aviso?.remove();e.removeAttribute('aria-invalid');e.removeAttribute('aria-describedby');return;}
- if(!aviso){aviso=document.createElement('span');aviso.className='campo-error';aviso.id='e'+crypto.randomUUID();aviso.setAttribute('role','alert');etiqueta.append(aviso);}
+ if(!aviso){aviso=document.createElement('span');aviso.className='campo-error';aviso.id='e'+crypto.randomUUID();aviso.setAttribute('role','alert');if(etiqueta)etiqueta.append(aviso);else caja.after(aviso);}
  if(aviso.textContent!==texto)aviso.textContent=texto;e.setAttribute('aria-invalid','true');e.setAttribute('aria-describedby',aviso.id);
 }
 const validar=e=>{if(['tel','email','url'].includes(e.type)||e.name==='color'){e.setCustomValidity('');if(e.value)e.setCustomValidity(problema(e));}};

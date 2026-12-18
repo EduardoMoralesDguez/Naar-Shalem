@@ -156,5 +156,5 @@ dialog form > .acciones,dialog .pe-acciones,dialog .so-acciones { justify-conten
 .casillas label:has(input:checked) { background:var(--azul-suave); font-weight:600; }
 .historial > input { margin-top:10px; }
 .acciones-pasos { display:flex; justify-content:space-between; flex-wrap:wrap; gap:12px; }
-.acciones-pasos > :last-child { margin-left:auto; }
+.acciones-pasos > :last-child,#lpSiguiente { margin-left:auto; }
 @media(max-width:600px) { .pasos li { flex-direction:column; align-items:flex-start; gap:6px; font-size:.8rem; } }

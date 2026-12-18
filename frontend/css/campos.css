@@ -16,7 +16,7 @@ input.campo-enlace:not([type=checkbox]) { background-image:url("data:image/svg+x
 .campo-edad { position:absolute; right:46px; top:50%; transform:translateY(-50%); padding:3px 10px; border-radius:99px; background:var(--turquesa-suave); color:var(--turquesa-fuerte); font-size:.82rem; font-weight:700; pointer-events:none; }
 .campo-opcional { color:var(--suave); font-weight:500; font-size:.84rem; }
 label:has(> .campo-opcional) { grid-template-columns:auto 1fr; column-gap:6px; align-items:baseline; }
-label:has(> .campo-opcional) > :is(input,select,textarea,.campo-caja,.campo-error),#lpSolicitud > label:has(small) > :is(.campo-caja,.campo-error) { grid-column:1/-1; }
+label:has(> .campo-opcional) > :is(input,select,textarea,.campo-caja,.campo-error),#lpSolicitud .lp-paso > label:has(small) > :is(.campo-caja,.campo-error) { grid-column:1/-1; }
 .campo-error { display:flex; align-items:center; gap:6px; color:var(--rojo-texto); font-size:.86rem; font-weight:600; }
 .campo-error::before { content:"!"; flex:none; display:grid; place-items:center; width:17px; height:17px; border-radius:50%; background:var(--rojo-texto); color:#fff; font-size:.72rem; font-weight:800; }
 :is(input:not([type=checkbox],[type=radio],[type=color]),select,textarea)[aria-invalid=true] { border-color:var(--rojo-texto); background-color:#FFF7F6; }

@@ -117,7 +117,9 @@ Prevalece sobre la tabla de 041 de abajo.
 - Solicitud pública: fecha de nacimiento, correo personal y tutor/contacto obligatorios; teléfono personal opcional.
 - Directiva revisa y corrige todos los campos; aceptar crea el perfil, copia sus datos privados y abre el perfil. Sangre inicia como «No registrado».
 - Datos personales y de salud: ver «Ficha de salud (041)». La base comprueba el permiso en cada lectura.
-- Desde el perfil, Directiva aprueba y envía la invitación, o rechaza la cuenta conservando el perfil. Estados: Sin cuenta, Aprobada (envío pendiente/reintento), Invitación enviada, Cuenta vinculada o Rechazada.
+- Desde el perfil, Directiva aprueba y envía la invitación, o rechaza la cuenta conservando el perfil. Estados: Sin cuenta, Aprobada (envío pendiente/reintento), Invitación enviada, Falta crear su contraseña, Cuenta vinculada, Bloqueada o Rechazada.
+- El estado sale de `privado.cuenta_estado` (060). Abrir el enlace de la invitación ya inicia sesión, por eso «entró» no significa que haya terminado: mientras no cree su contraseña dice «Falta crear su contraseña» y se puede reenviar. Si alguien entra con contraseña, `cuenta_situacion()` lo pasa a «Cuenta vinculada»; si entra con el enlace y sin crearla, el portal se la pide.
+- Los directivos activos aparecen en el directorio de todos aunque no estén inscritos al ciclo (060).
 - El correo de una cuenta vinculada no se cambia desde datos personales: hay que coordinarlo con Auth para no desvincular identidades.
 - No se inscribe automáticamente a un ciclo. Las cuentas no conceden acceso a los datos de otros integrantes.
 - Las solicitudes antiguas no se convierten de edad a fecha de nacimiento: Directiva debe completar la fecha real. No se inventaron datos en perfiles reales.

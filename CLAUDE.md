@@ -16,7 +16,7 @@ Portal y página pública del Club de Conquistadores Naar-Shalem. Maneja datos p
 | `frontend/js/services/` | RPC, consultas, fotos y colas offline |
 | `frontend/js/lib/` | Cliente Supabase único, `crearRpc`, DOM, IndexedDB (`cuotas-local.js`) |
 | `frontend/css/` | `base.css` (colores, botones, campos, tablas), `portal.css` (pantallas), `publica.css`, `actualizacion.css`, `campos.css` (bandera, iconos y errores de los campos), `identidad.css` (colores del uniforme, encabezados con foto, botones, formularios y barra inferior del celular) |
-| `database/migrations/` | Migraciones 001–059, la fuente de verdad del SQL |
+| `database/migrations/` | Migraciones 001–060, la fuente de verdad del SQL |
 | `supabase/schema.sql` | Instalador **generado** para bases nuevas |
 | `database/admin/`, `database/maintenance/` | Scripts manuales; varios borran datos |
 
@@ -78,6 +78,7 @@ Una sola suite: `node tests/<nombre>.mjs`. Las pruebas usan bases efímeras y se
 - El formulario público admite 3 solicitudes por hora y 10 al día por conexión, 30 por hora en total (040). No guardar direcciones IP.
 - Datos personales y ficha de salud (041, 059): Directiva edita todo y es la única que ve la ficha completa, el domicilio, el bautismo y la iglesia. Consejeros de unidad y de clase y el capitán de la unidad solo ven alergias, alergia a medicamentos, tipo de sangre y teléfono de emergencia. El propio titular no tiene acceso. El permiso se decide en `privado.acceso_expediente` y la ficha completa está en `#ficha/<id>`. El tutor es el contacto de emergencia.
 - Solicitud en tres pasos (059): con el aviso `2026-12-17` trae domicilio, iglesia y la ficha completa; el correo es opcional. Registrar un integrante exige fecha de nacimiento (`admin_registrar_integrante`). La lista de historia médica de `privado.historial_opciones()` y `HISTORIAL` de `lib/ficha.js` deben coincidir.
+- Cuentas (060): el estado se calcula en `privado.cuenta_estado`; abrir la invitación inicia sesión sin contraseña, así que «entró» no es «Cuenta vinculada». `cuenta_situacion()` dice por qué alguien no puede entrar y lo muestra `modules/sin-acceso.js`. Los directivos activos salen en el directorio aunque no estén en el ciclo.
 - Hoja de salud (053): solo Directiva la genera, en `#consultar/salud`; cada vez queda en `privado.hojas_salud` quién, cuándo y cuántos, nunca de quiénes ni sus datos. No se guarda en el dispositivo.
 - En alergias, padecimientos y medicamentos, `NULL` es «sin registrar» y `''` es «no hay». No confundirlos.
 - Solo Directiva entrega insignias, directo o al confirmar un curso; el instructor propone. No dan puntos (042–043).
@@ -113,7 +114,7 @@ Una sola suite: `node tests/<nombre>.mjs`. Las pruebas usan bases efímeras y se
 
 - `docs/AUDITORIA.md`: matriz de requisitos (RF/RNF/CU/LEV). Es del 3–5 de noviembre; no refleja 025–057.
 - `docs/OPERACION.md`: reglas de negocio detalladas (escrito para 001–024).
-- `docs/PERIODOS_E_INSCRIPCIONES.md` (026–030 y 037), `docs/PORTADA_PUBLICA.md` (031–032, 040 y 050–051), `docs/DATOS_Y_CUENTAS.md` (033–035, 039, 041, 049, 053 y 059): prevalecen sobre los anteriores en sus temas.
+- `docs/PERIODOS_E_INSCRIPCIONES.md` (026–030 y 037), `docs/PORTADA_PUBLICA.md` (031–032, 040 y 050–051), `docs/DATOS_Y_CUENTAS.md` (033–035, 039, 041, 049, 053, 059 y 060): prevalecen sobre los anteriores en sus temas.
 - `docs/ESPECIALIDADES.md` (042–045): catálogo, insignias, cursos y biblioteca.
 - `docs/CLASES.md` (046–048): cuadernillo, tareas y cierre de cada clase.
 - `docs/TURNOS.md` (052): reparto, recorrido e intercambio de los turnos de programa.

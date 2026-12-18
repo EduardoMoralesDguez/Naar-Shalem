@@ -59,7 +59,7 @@ try{
  await t.pulsar('Desbloquear a Luis Cruz');await estado('Luis Cruz ya puede entrar');assert.equal(await botones(9),'Bloquear');
 
  // Estado: la versión la informa el propio programa instalado.
- await ruta('estado');assert.match(await contenido(),/NotificacionesSin configurar/);assert.match(await contenido(),/Correos1 sin enviar.*Sin enviarSara PonceVer cuenta/);assert.match(await contenido(),/Espacio✓ Con espacioDatos\d+ MB de 500 MBFotos0 MB de 1 GB/);assert.match(await contenido(),/Versión✓ Al díaPágina\d+ de \w+Base de datos05\d/);assert.equal(await evaluate("document.querySelector('#paContenido a').getAttribute('href')"),'#perfil/'+uid(11));await t.shot('estado');
+ await ruta('estado');assert.match(await contenido(),/NotificacionesSin configurar/);assert.match(await contenido(),/Correos1 sin enviar.*Sin enviarSara PonceVer cuenta/);assert.match(await contenido(),/Espacio✓ Con espacioDatos\d+ MB de 500 MBFotos0 MB de 1 GB/);assert.match(await contenido(),/Versión✓ Al díaPágina\d+ de \w+Base de datos0[56]\d/);assert.equal(await evaluate("document.querySelector('#paContenido a').getAttribute('href')"),'#perfil/'+uid(11));await t.shot('estado');
 
  // Historial: lo de hoy y lo que ya existía, por grupo.
  await ruta('historial');const hechos=()=>evaluate("[...document.querySelectorAll('.pa-hecho strong')].map(s=>s.textContent)");
@@ -81,5 +81,16 @@ try{
  await t.entrar(2);await t.entrar(1);await evaluate("location.hash='pagina/cuentas'");await waitFor("location.hash==='#inicio'");assert.equal(await fuera('solo para el administrador'),true);assert.equal(await evaluate("document.getElementById('panelPagina').hidden"),true);
  await t.ir('registrar',"!document.getElementById('editor').hidden&&document.querySelector('#editor [name=rol] [value=directiva]').disabled");
  await t.entrar(2);await evaluate("location.hash='pagina'");await waitFor("location.hash==='#inicio'");assert.equal(await evaluate("document.getElementById('panelPagina').hidden"),true);
+ // Bloqueo con el portal abierto: el siguiente rechazo del servidor lleva a la pantalla que lo explica.
+ await evaluate("fixture.rpc.cuenta_situacion=()=>fixture.situacion;fixture.rpc.directiva_publicada=()=>[{nombre:'Raquel Méndez',cargo:'Directora',telefono:'921 555 01 11'},{nombre:'Marcos Salinas',cargo:'Tesorero',telefono:null}];fixture.situacion='bloqueada';fixture.sinPerfil=true;window.dispatchEvent(new Event('acceso-negado'))");
+ const aviso="document.getElementById('sinAcceso')";await waitFor(aviso+".querySelector('li')");assert.equal(await t.texto('#sinAcceso h1'),'Tu cuenta está bloqueada');assert.deepEqual(await evaluate("[...document.querySelectorAll('#sinAcceso a')].map(a=>a.getAttribute('href'))"),['tel:9215550111']);assert.equal(await evaluate("document.getElementById('aplicacion').hidden&&document.getElementById('panelEstadoAcceso').hidden"),true);
+ await t.shot('cuenta-bloqueada');await t.movil();await t.sinDesborde('cuenta bloqueada');await t.shot('cuenta-bloqueada-celular');await t.escritorio();
+ // Volver a intentar: sigue bloqueada y después ya puede entrar.
+ const otra=()=>t.pulsar('Volver a intentar','#sinAcceso');await otra();await waitFor(aviso+".querySelector('li')&&!"+aviso+".hidden");
+ await evaluate("fixture.situacion='inactiva'");await otra();await waitFor(aviso+".querySelector('h1')?.textContent==='Tu perfil está desactivado'");
+ await evaluate("fixture.situacion='activa';fixture.sinPerfil=false");await otra();await waitFor("!document.getElementById('aplicacion').hidden&&"+aviso+".hidden");
+ await evaluate("fixture.situacion='bloqueada';fixture.sinPerfil=true;fixture.emit(1)");await waitFor(aviso+".querySelector('li')");await t.pulsar('Cerrar sesión','#sinAcceso');await waitFor(aviso+".hidden&&!document.getElementById('portadaPublica').hidden");
+ // Entró con el enlace de la invitación sin crear su contraseña: se le pide antes de abrir el portal.
+ await evaluate("fixture.situacion='sin_clave';fixture.sinPerfil=false;fixture.emit(2)");await waitFor("document.querySelector('#activarCuenta h1')?.textContent==='Crea tu contraseña'");assert.equal(await evaluate("document.getElementById('aplicacion').hidden&&location.search==='?activar=1'"),true);await t.shot('falta-contrasena');
  assert.deepEqual(t.excepciones,[]);console.log('Página UI OK: cargos, respaldo, cuentas, estado, historial, celular y accesos. Capturas: '+t.output);
 }finally{t.cerrar();servidor.close();await db.close();}

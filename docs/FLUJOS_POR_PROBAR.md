@@ -299,6 +299,16 @@ Antes: ejecutar `database/migrations/059_ficha_y_datos.sql` y después publicar 
 - [ ] **27.10** Inicio: los avisos están debajo de «Accesos rápidos»; «N integrantes sin fecha de nacimiento» abre Integrantes filtrado por «Pendientes: Sin fecha de nacimiento».
 - [ ] **27.11** Hoja de salud: columnas de alergia a medicamentos e historia médica; el contacto de emergencia es el tutor.
 
+## 28. Directiva visible, estado de la cuenta y cuenta bloqueada (060)
+
+Antes: ejecutar `database/migrations/060_directiva_y_cuentas.sql` y después publicar el frontend.
+
+- [ ] **28.1** Como consejero, capitán y conquistador: Integrantes muestra a todos los directivos activos, estén o no en el ciclo.
+- [ ] **28.2** Quien abrió la invitación sin crear contraseña sale como «Falta crear su contraseña»; al entrar con contraseña pasa a «Cuenta vinculada».
+- [ ] **28.3** Cuenta bloqueada: pantalla propia con los teléfonos publicados; al desbloquear, «Volver a intentar» abre el portal.
+- [ ] **28.4** Iniciar sesión con campos vacíos: cada error sale debajo de su campo.
+- [ ] **28.5** Enviar una solicitud: ventana «¡Solicitud enviada!» con nombre, clase y teléfono.
+
 ## Detalles por corregir
 
 | Flujo | Cuenta y aparato | Qué pasó | Qué esperabas | Estado |
